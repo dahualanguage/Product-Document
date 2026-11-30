@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>v18 — Free response 拿掉題庫 · Chinese Modules</title>
+  <!-- 2026-11-30 使用者「先寫 spec」（包 v18 前）。格式照 v23 spec.html 七節；規則照 ITERATION.md 到 11/30 -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; background: #f8fafc; line-height: 1.7; font-size: 14px; }
+    .topbar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 40px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+    .topbar a { color: #64748b; text-decoration: none; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .topbar a:hover { color: #1e293b; }
+    .topbar .sep { color: #cbd5e1; }
+    .topbar .current { color: #059669; font-weight: 700; font-size: 13px; }
+    .topbar .num { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 7px; border-radius: 5px; }
+    .page-layout { display: flex; min-height: calc(100vh - 49px); }
+    .sidebar { width: 240px; flex-shrink: 0; background: #fff; border-right: 1px solid #e2e8f0; position: sticky; top: 49px; height: calc(100vh - 49px); overflow-y: auto; padding: 24px 0; }
+    .sidebar-title { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: .5px; text-transform: uppercase; padding: 0 20px; margin-bottom: 12px; }
+    .sidebar ol { list-style: none; margin: 0; }
+    .sidebar li { margin: 0; }
+    .sidebar a { display: block; padding: 6px 20px; color: #64748b; text-decoration: none; font-size: 13px; font-weight: 500; border-left: 3px solid transparent; }
+    .sidebar a.sub { padding-left: 34px; font-size: 12px; }
+    .sidebar a:hover { color: #0f172a; background: #f8fafc; }
+    .main-content { flex: 1; min-width: 0; max-width: 1080px; padding: 40px 48px 80px; }
+    .doc-header { margin-bottom: 36px; padding-bottom: 24px; border-bottom: 2px solid #e2e8f0; }
+    .doc-header h1 { font-size: 28px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .doc-header .subtitle { color: #64748b; font-size: 14px; }
+    .doc-header .meta { margin-top: 12px; display: flex; gap: 10px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+    .doc-header .meta span { background: #f1f5f9; padding: 3px 10px; border-radius: 4px; }
+    h2 { font-size: 18px; font-weight: 800; color: #0f172a; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; }
+    h2 .num { font-size: 11px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 8px; border-radius: 4px; }
+    h3 { font-size: 15px; font-weight: 700; color: #334155; margin: 24px 0 10px; }
+    h4 { font-size: 13px; font-weight: 800; color: #0f172a; margin: 18px 0 6px; }
+    p { margin-bottom: 10px; }
+    ul, ol { margin: 0 0 12px 20px; }
+    li { margin-bottom: 4px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 3px; font-size: 12px; font-family: "SF Mono", "Fira Code", monospace; }
+    strong { color: #0f172a; }
+    a.inline { color: #00A749; font-weight: 600; text-decoration: none; }
+    a.inline:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border: 1px solid #e2e8f0; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; font-size: 12px; }
+    td { color: #475569; background: #fff; }
+    .callout { border-radius: 8px; padding: 14px 18px; margin: 12px 0 16px; font-size: 13px; line-height: 1.6; }
+    .callout-info { background: #eff6ff; border-left: 4px solid #3b82f6; color: #1e40af; }
+    .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+    .preview { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin: 14px 0 6px; background: #eef0f3; height: 540px; position: relative; }
+    .preview iframe { width: 1400px; height: 860px; border: 0; transform: scale(.685); transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+    /* 老師端：嵌整頁中段（--y＝原始像素） */
+    .preview.at iframe { width: 1440px; height: 4400px; transform: scale(.685) translateY(calc(var(--y) * -1px)); }
+    .preview-cap { font-size: 12px; color: #94a3b8; margin: 0 0 20px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .preview-cap a { color: #00A749; font-weight: 600; text-decoration: none; }
+    .now { color:#64748b; } .to { color:#0f172a; }
+    table.fix { table-layout: fixed; } table.fix code { word-break: break-all; }
+    .part { display:inline-block; font-size:11px; font-weight:800; padding:1px 8px; border-radius:6px; margin-right:6px; vertical-align:middle; }
+    .pt { background:#dbeafe; color:#1e40af; } .ps { background:#dcfce7; color:#166534; }
+    .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; border:1px solid rgba(0,0,0,.08); }
+    /* 流程：一格一格 */
+    .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0 16px; font-size:12px; }
+    .flow span { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:4px 10px; font-weight:700; color:#334155; }
+    .flow span.r { border-color:#93c5fd; background:#eff6ff; } .flow span.s { border-color:#86efac; background:#f0fdf4; }
+    .flow i { font-style:normal; color:#94a3b8; }
+    footer { text-align: center; padding: 24px 0; color: #94a3b8; font-size: 12px; border-top: 1px solid #e2e8f0; margin-top: 40px; }
+    @media (max-width: 860px) { .page-layout { flex-direction: column; } .sidebar { width: 100%; position: static; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; } .main-content { padding: 24px; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="../../../../index.html">Home</a><span class="sep">/</span>
+    <a href="../index.html"><span class="num">2.4</span> Versions &amp; Iteration</a><span class="sep">/</span>
+    <span class="current">v18 · Free response 拿掉題庫</span>
+  </div>
+
+  <div class="page-layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">目錄</div>
+      <ol>
+        <li><a href="#files">1 原型與檔案</a></li>
+        <li><a href="#scope">2 範圍</a></li>
+        <li><a href="#spec">3 設計規格</a></li>
+        <li><a class="sub" href="#s1">3.1 第一步：有專案</a></li>
+        <li><a class="sub" href="#ask">3.2 What to ask 卡</a></li>
+        <li><a class="sub" href="#ready">3.3 Ready-made questions</a></li>
+        <li><a class="sub" href="#none">3.4 第一步：沒有專案</a></li>
+        <li><a class="sub" href="#s2">3.5 第二步：題卡</a></li>
+        <li><a class="sub" href="#own">3.6 手寫題卡</a></li>
+        <li><a class="sub" href="#cond">3.7 Answer conditions</a></li>
+        <li><a class="sub" href="#more">3.8 Generate more</a></li>
+        <li><a class="sub" href="#s3">3.9 第三步、第四步</a></li>
+        <li><a href="#changes">4 要改的地方</a></li>
+        <li><a href="#open">5 要問工程</a></li>
+        <li><a href="#accept">6 驗收</a></li>
+        <li><a href="#terms">7 名詞對照</a></li>
+      </ol>
+    </aside>
+
+    <main class="main-content">
+      <div class="doc-header">
+        <h1>Free response · 拿掉題庫、在練習裡出題</h1>
+        <p class="subtitle">建立 Free response（原 Open-ended Questions）不用先做題庫：選專案（或不選）→ 自己寫、AI 從課文出、從內建題庫勾 → 在練習裡改題 → 設定 → 指派。</p>
+        <div class="meta"><span>v18</span><span>2026-11-30</span><span>狀態：設計定案、待工程回</span><span>程式碼基準：dahua-dash origin/develop @ 7398740c</span></div>
+      </div>
+
+      <h2 id="files"><span class="num">1</span> 原型與檔案</h2>
+      <table>
+        <tr><th>檔案</th><th>是什麼</th><th>看什麼</th></tr>
+        <tr><td><a class="inline" href="proposal.html?step=1&amp;proj=0">proposal.html</a></td><td>建立流程提案，四步都能點</td><td><code>?step=1|2|3|4</code>；<code>&amp;proj=0</code> 有課文的專案、<code>proj=2</code> 沒課文的專案、<code>proj=none</code> 沒有專案；<code>&amp;filled=1</code> 題數已填；<code>&amp;gen=1</code> 生成中；<code>&amp;open=1</code> 第一題編輯中；<code>&amp;own=1</code> 一題手寫題、<code>&amp;ownstate=empty|typed|answer|ai|saved</code> 手寫題卡停在哪一步；<code>&amp;starter=N</code> 勾 N 題內建題；<code>&amp;theme=T1</code>、<code>&amp;topic=Family</code> 打開某個主題、小節；<code>&amp;more=1</code> Generate more；<code>&amp;lang=student</code> 語言照學生設定；<code>&amp;audio=1</code> Audio only</td></tr>
+        <tr><td><a class="inline" href="starter-bank.js">starter-bank.js</a></td><td>內建題的資料（12 個主題、2139 題），原型直接讀</td><td>每題：題目、拼音、Suggested answer、Must cover、Not required</td></tr>
+        <tr><td><a class="inline" href="../v13-open-ended-questions/create-qa.html">v13 create-qa.html</a></td><td>現行建立流程的複刻（對照用）</td><td>選題庫 → 設定 → 指派</td></tr>
+        <tr><td><a class="inline" href="../../../../handoff/free-response/HANDOFF.md">handoff/free-response/</a></td><td>交接包：HANDOFF.md＋原型複本＋內建題原始資料（question-bank/ 的 JSON、CSV、README）</td><td>給工程</td></tr>
+        <tr><td><a class="inline" href="ITERATION.md">ITERATION.md</a></td><td>逐輪紀錄、change log</td><td>要追來龍去脈時</td></tr>
+      </table>
+
+      <h2 id="scope"><span class="num">2</span> 範圍</h2>
+      <p>現在要出一份 Free response，老師得先到題庫頁做一個題庫（選專案、生成題目、改題），再回來建練習選那個題庫；要改題目還得按 <i>Edit Questions &amp; Answers in Question Bank</i> 跳回題庫。這一版把題庫拿掉，題目直接存在練習上，出題、改題都在建立流程裡做完。</p>
+      <table>
+        <tr><th style="width:150px">步驟</th><th>現在</th><th>改成</th></tr>
+        <tr><td>1 Content</td><td>選一個題庫</td><td>選專案（或 No project）→ 名稱 → 課文 → What to ask：自己寫幾題、AI 從課文出幾題、從內建題庫勾哪幾題 → Generate／Next</td></tr>
+        <tr><td>2 Edit Questions</td><td>沒有這一步</td><td>一題一張卡：改題目、建議答案、Answer conditions；刪、拖曳排序；Generate more 加題</td></tr>
+        <tr><td>3 Settings &amp; Preview</td><td>設定＋學生預覽，底下列課文和題目</td><td>設定＋學生預覽照舊，底下的課文和題目清單拿掉</td></tr>
+        <tr><td>4 Assign Practice</td><td>照舊</td><td>照舊</td></tr>
+      </table>
+      <p>題型只剩 <strong>Extension</strong>（延伸題，答案不一定在課文裡）。考課文內容的 Content Base 題搬到 Comprehension Quiz（v17），這裡不出。</p>
+
+      <h2 id="spec"><span class="num">3</span> 設計規格</h2>
+
+      <h3 id="s1">3.1 第一步：有專案</h3>
+      <div class="preview at" style="--y:150; height:540px"><iframe src="proposal.html?step=1&amp;proj=0" title="第一步：Project、Practice name、Article" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>選了專案：Practice name 帶入專案名，底下 Article 是課文全文</span><a href="proposal.html?step=1&amp;proj=0" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>標題</td><td><strong>New Free response</strong>；Stepper 四步：Content → Edit Questions → Settings &amp; Preview → Assign Practice。</td></tr>
+        <tr><td>Project</td><td>單選下拉，每列：語言膠囊（zh-CN／zh-TW）＋專案名＋等級膠囊。最後一項 <strong>No project</strong>（<i>You write the questions</i>），見 3.4。</td></tr>
+        <tr><td>Practice name</td><td>選專案後帶入專案名，可改；老師改過就不再跟著換專案變。</td></tr>
+        <tr><td>Article</td><td>小標 ARTICLE，底下專案名＋等級、課文全文（唯讀）。</td></tr>
+        <tr><td>沒課文的專案</td><td>Article 那塊換成黃色提醒；What to ask 的 <i>Let AI write questions from the article</i> 那列停用，只能自己寫或勾內建題。</td></tr>
+        <tr><td>主鈕</td><td>AI 那列大於 0 時是 <strong>Generate</strong>（按了整頁換 <i>Generating questions...</i>）；只有手寫題或內建題時是 <strong>Next</strong>，不跑生成。總題數 0 時停用。</td></tr>
+        <tr><td>生成後回第一步</td><td>主鈕變 Next；回頭多加的只補新的（第二步掛 New），減掉或取消勾的題跟著從第二步拿掉。</td></tr>
+      </table>
+
+      <h3 id="ask">3.2 What to ask 卡</h3>
+      <div class="preview at" style="--y:880; height:500px"><iframe src="proposal.html?step=1&amp;proj=0&amp;filled=1" title="What to ask：手寫、AI、Ready-made questions" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>AI 填 5 題：卡上 5 questions；三列由上而下 手寫 → AI → 內建題</span><a href="proposal.html?step=1&amp;proj=0&amp;filled=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>總數</td><td>卡片左上大字 <code>N questions</code>＝三列相加。</td></tr>
+        <tr><td>提醒</td><td>總數底下一行藍字（info 圖示）：<i>Answers don't have to come from the article. To check the article, use Comprehension Quiz.</i></td></tr>
+        <tr><td>上列</td><td>左邊約 1/3 是插圖（淡綠底）；右邊兩列，字 15px 粗體深色、圖示 19px：
+          <ol>
+            <li><strong>Write your own questions</strong>（鉛筆）——−／數字／＋</li>
+            <li><strong>Let AI write questions from the article</strong>（✦）——−／數字／＋；沒有課文時停用</li>
+          </ol>數字最少 0、沒有上限；預設都是 0。</td></tr>
+        <tr><td>下列</td><td><strong>Ready-made questions</strong>，橫跨整張卡，見 3.3。</td></tr>
+        <tr><td>色彩</td><td>整張卡用產品的 primary token（<code>--primary</code>／<code>--primary-dark</code>／<code>--primary-lighter</code>），不用練習型別色。</td></tr>
+      </table>
+
+      <h3 id="ready">3.3 Ready-made questions（內建題）</h3>
+      <div class="preview at" style="--y:1080; height:440px"><iframe src="proposal.html?step=1&amp;proj=0&amp;starter=3" title="Ready-made questions：Theme 下拉、左小節、右題目" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>勾了 3 題：右邊數字框 3、左邊小節旁綠色 3</span><a href="proposal.html?step=1&amp;proj=0&amp;starter=3" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>標題列</td><td>一列：清單圖示＋<strong>Ready-made questions</strong> → 緊接 <strong>Theme</strong> 下拉（約 340px）→ 最右邊勾選數（跟上面兩列一樣大的數字框，只顯示、不能加減）。</td></tr>
+        <tr><td>Theme</td><td>12 個主題，中英並列：入门基础 Basics、食 Food、衣 Clothing、住 Housing、行 Transport、育 Education、乐 Entertainment，以及 IB 五個（前面掛小 IB 標）：身份与关系 Identities、个人与文化表达 Expression、全球化与可持续发展 Globalization、公平与发展 Fairness、科学与技术创新 Innovation。下拉選項後面標這裡勾了幾題 <code>(2)</code>。預設打開第一個主題。</td></tr>
+        <tr><td>清單框</td><td>一個框分兩欄、框高 360px、兩欄各自捲：
+          <ul>
+            <li>左 240px：這個主題的小節直列，中文＋英文小字；有勾的右邊綠色數字；選中的白底＋左邊綠線。預設選第一個小節，換 Theme 帶那個主題的第一個小節。</li>
+            <li>右：那個小節的題目，兩欄；一列只有勾選框＋題目，不放拼音、不放答案。</li>
+          </ul></td></tr>
+        <tr><td>不做</td><td>不分級別、沒有整組全選。</td></tr>
+        <tr><td>簡繁</td><td>題庫是簡體；專案（或老師選的語言）是繁體時，題目、答案、條件轉繁體顯示。</td></tr>
+        <tr><td>窄螢幕</td><td>左邊小節改成上面一排橫向捲動。</td></tr>
+      </table>
+
+      <h3 id="none">3.4 第一步：沒有專案</h3>
+      <div class="preview at" style="--y:150; height:580px"><iframe src="proposal.html?step=1&amp;proj=none" title="沒有專案：Test Type、Level、Target Language，只能手寫或勾內建題" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>No project：多一列三個下拉；沒有 Article、沒有 AI 那列</span><a href="proposal.html?step=1&amp;proj=none" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>Practice name</td><td>不帶入，要老師自己填；空的時候主鈕停用。</td></tr>
+        <tr><td>三個下拉</td><td>Practice name 底下一列三欄，照產品建立專案第一步的樣子（左邊 icon）：
+          <ul>
+            <li><strong>Test Type</strong>：同建立專案的六種</li>
+            <li><strong>Level</strong>：跟著 Test Type 變</li>
+            <li><strong>Target Language</strong>：Chinese (Simplified)／Chinese (Traditional)／<strong>Each student’s setting</strong>（照每個學生 profile 的語言）</li>
+          </ul></td></tr>
+        <tr><td>What to ask</td><td>只有 Write your own questions 一列＋Ready-made questions；沒有 AI 那列。</td></tr>
+        <tr><td>Article</td><td>不顯示。</td></tr>
+        <tr><td>主鈕</td><td>永遠是 Next。</td></tr>
+      </table>
+
+      <h3 id="s2">3.5 第二步：題卡</h3>
+      <div class="preview at" style="--y:220; height:460px"><iframe src="proposal.html?step=2&amp;proj=0&amp;own=1&amp;starter=2" title="第二步：手寫、AI、內建題三種來源 tag" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>順序照第一步：手寫 → AI → 內建題</span><a href="proposal.html?step=2&amp;proj=0&amp;own=1&amp;starter=2" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>眉標</td><td><code>QUESTIONS · N</code>。</td></tr>
+        <tr><td>順序</td><td>Written by you → AI from article → Ready-made；不加段頭。Generate more 加的接在最後。可以拖曳（左邊 ⋮⋮ 和上下箭頭）改順序。</td></tr>
+        <tr><td>卡頭第一行</td><td>左：Q 號＋來源 tag（灰底，同一種顏色）——<strong>Written by you</strong>／<strong>AI from article</strong>／<strong>Ready-made</strong>；剛加的另掛 <strong>New</strong>、改過的 AI 題另掛 <strong>Edited</strong>。右：鉛筆（編輯）、紅色垃圾桶（刪除）。只剩一題時刪除停用。</td></tr>
+        <tr><td>問句</td><td>自己一行，粗體；<strong>不放拼音</strong>。</td></tr>
+        <tr><td>SUGGESTED ANSWER</td><td>灰底一條，小標＋答案。</td></tr>
+        <tr><td>Answer conditions</td><td>見 3.7。</td></tr>
+        <tr><td>編輯</td><td>按鉛筆展開：Question、Suggested answer 兩個輸入框，底下 <strong>Save</strong>，再下面 Answer conditions 可改。按 Save 存起來並收起。改了題目，拼音和音檔在存檔時重產。</td></tr>
+        <tr><td>主鈕</td><td>Next；有手寫題還沒寫完題目和答案時停用。</td></tr>
+      </table>
+
+      <h3 id="own">3.6 手寫題卡（一步一步出現）</h3>
+      <div class="preview at" style="--y:250; height:450px"><iframe src="proposal.html?step=2&amp;proj=0&amp;own=1&amp;ownstate=ai" title="手寫題：AI 寫好答案和條件、還沒存" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>按了 Write the answer and conditions with AI 之後：答案和條件都在、可改，底下 Save</span><a href="proposal.html?step=2&amp;proj=0&amp;own=1&amp;ownstate=ai" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">階段</th><th>畫面</th></tr>
+        <tr><td>1 一開始</td><td>卡片綠框、直接打開；只有 <strong>Question</strong> 輸入框（<i>Type your question</i>）。卡頭不重複題目。</td></tr>
+        <tr><td>2 打了題目</td><td>Question 框正下方一行 <strong>✦ Write the answer and conditions with AI</strong>；空 16px 後是 <strong>Suggested answer</strong> 輸入框（<i>What a good answer looks like</i>）。</td></tr>
+        <tr><td>3a 自己打答案</td><td>答案有字後，最底下出現 <strong>Save</strong>。</td></tr>
+        <tr><td>3b 按 Write with AI</td><td>AI 寫好 Suggested answer 和 Answer conditions，兩塊都出現在卡上、可改；最底下出現 Save。</td></tr>
+        <tr><td>4 Save</td><td>按一次就存、收起。自己打答案沒按 AI 的，存檔時 AI 補條件（卡上先灰色佔位，好了才出現）。</td></tr>
+      </table>
+
+      <h3 id="cond">3.7 Answer conditions</h3>
+      <div class="preview at" style="--y:220; height:440px"><iframe src="proposal.html?step=2&amp;proj=0&amp;open=1" title="第一題編輯中：條件可改" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>編輯中：每條一個輸入框、✕ 刪、各組底下 Add</span><a href="proposal.html?step=2&amp;proj=0&amp;open=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">狀態</th><th>規則</th></tr>
+        <tr><td>是什麼</td><td>AI 批改學生答案時對照的條件，分兩組：<strong>Must cover</strong>（綠勾）、<strong>Not required</strong>（灰圈）。產品題庫頁本來就有、唯讀；題庫拿掉之後這張卡是唯一看得到的地方。</td></tr>
+        <tr><td>收起時</td><td>淡紫底一塊，小標 ANSWER CONDITIONS，兩組清單，唯讀。</td></tr>
+        <tr><td>編輯時</td><td>每條一個輸入框＋✕；每組底下 <strong>+ Add</strong>；最底下一行灰字 <i>The AI grades the student’s answer against these</i>。收起時空白的條目丟掉。</td></tr>
+        <tr><td>學生端</td><td>不顯示。</td></tr>
+      </table>
+
+      <h3 id="more">3.8 Generate more</h3>
+      <div class="preview at" style="--y:2070; height:540px"><iframe src="proposal.html?step=2&amp;proj=0&amp;more=1" title="Generate more：同一張 What to ask 卡" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>題卡清單底下：小標 GENERATE MORE＋同一張卡＋Cancel／Add N questions</span><a href="proposal.html?step=2&amp;proj=0&amp;more=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>入口</td><td>題卡清單最底下一顆 <strong>✦ Generate more</strong>（沒有專案時叫 <strong>Add questions</strong>）。</td></tr>
+        <tr><td>面板</td><td>同 3.2 的卡（預設都是 0）；內建題已經在題目裡的灰掉、標 <strong>Added</strong>、不能勾。</td></tr>
+        <tr><td>按鈕</td><td>右下 Cancel＋<strong>Add N questions</strong>（0 時停用）；左下一行 <i>New questions go to the end of the list</i>。加的題接在最後、掛 New。</td></tr>
+      </table>
+
+      <h3 id="s3">3.9 第三步、第四步</h3>
+      <div class="preview at" style="--y:220; height:560px"><iframe src="proposal.html?step=3&amp;proj=0" title="第三步：工具列＋學生視窗" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>工具列和學生視窗照現行；底下不再列課文和題目</span><a href="proposal.html?step=3&amp;proj=0" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>工具列</td><td>照現行：Practice mode（Text visible／Audio only）、Pinyin、Speed、Voice、Guide phrase language。</td></tr>
+        <tr><td>學生視窗</td><td>照現行；用視窗裡的 <i>Question N of M</i> 看每一題。</td></tr>
+        <tr><td>拿掉</td><td>學生視窗底下的課文與題目清單（題目在第二步處理完了）。</td></tr>
+        <tr><td>沒有專案</td><td>學生視窗左欄 Content 收掉，只剩題目；Voice 清單照老師選的語言。選 Each student’s setting 時，視窗上方可切換用簡體／繁體學生看，Voice 兩組都列。</td></tr>
+        <tr><td>第四步</td><td>Assign Practice 照現行。</td></tr>
+      </table>
+
+      <h2 id="changes"><span class="num">4</span> 要改的地方</h2>
+      <p>對的是 <code>7398740c</code>（2026-11-29）的程式。</p>
+      <table class="fix">
+        <tr><th style="width:38px">#</th><th style="width:130px">改什麼</th><th>現在</th><th>改成</th><th style="width:210px">改哪個檔</th></tr>
+        <tr><td>F1</td><td><strong>名稱、步驟</strong></td><td class="now">Open-ended Questions；三步，第一步選題庫</td><td class="to">Free response；四步（2、3.1）</td><td><code>src/utils/practice-type-labels.js</code>、<code>src/sections/practice/view/unified/practice-unified-view.js</code></td></tr>
+        <tr><td>F2</td><td><strong>第一步</strong></td><td class="now"><code>SourceSelect</code> 選 Question bank</td><td class="to">Project（含 No project）、Practice name、Article、What to ask（3.1–3.4）</td><td><code>steps/step-one-qa.js</code>、<code>src/sections/practice/view/qa/create/article-preview-section.js</code></td></tr>
+        <tr><td>F3</td><td><strong>內建題</strong></td><td class="now">沒有</td><td class="to">12 個主題 2139 題可勾（3.3）；資料見原型 <code>starter-bank.js</code></td><td>新元件；資料放哪見第 5 節第 3 題</td></tr>
+        <tr><td>F4</td><td><strong>沒有專案</strong></td><td class="now">一定要有題庫（題庫一定掛專案）</td><td class="to">Test Type、Level、Target Language 三個下拉（3.4）</td><td><code>step-one-qa.js</code>；下拉照 <code>project-create-step-setup.js</code></td></tr>
+        <tr><td>F5</td><td><strong>第二步 Edit Questions</strong></td><td class="now">沒有；改題要按 <i>Edit Questions &amp; Answers in Question Bank</i> 跳題庫</td><td class="to">題卡清單、編輯、手寫題卡、Generate more（3.5、3.6、3.8）；那顆鈕拿掉</td><td><code>steps/qa-question-list.js</code>、<code>components/edit-in-question-bank-button.js</code>（刪）、<code>steps/shared/use-question-bank-step.js</code></td></tr>
+        <tr><td>F6</td><td><strong>Answer conditions</strong></td><td class="now">題庫頁唯讀顯示</td><td class="to">題卡上顯示、編輯時可改（3.7）</td><td>沿用 <code>src/sections/questionsBank/view/generate/questions/answer-conditions.js</code> 的樣子，加編輯</td></tr>
+        <tr><td>F7</td><td><strong>第三步</strong></td><td class="now">設定＋學生預覽＋底下課文與題目清單</td><td class="to">清單拿掉；沒有專案時預覽左欄收掉（3.9）</td><td><code>steps/qa-step-two-section.js</code>、<code>steps/qa-student-preview.js</code></td></tr>
+        <tr><td>F8</td><td><strong>學生端</strong></td><td class="now">沒有專案內容時把題目文字當課文印在左欄</td><td class="to">沒有專案時不顯示左欄</td><td><code>src/sections/assignments/content/qa/content-window.js</code></td></tr>
+      </table>
+
+      <h2 id="open"><span class="num">5</span> 要問工程</h2>
+      <table>
+        <tr><th style="width:28px">#</th><th style="width:60px">問誰</th><th>問題</th><th style="width:200px">影響</th></tr>
+        <tr><td>1</td><td>後端</td><td>題目改存在練習上：每題要存題目、Suggested answer、Answer conditions（Must cover／Not required）、來源（手寫／AI／內建）。現在條件存在題庫題目 <code>question.answerConditions</code>，練習的 <code>updatedArticleArray</code> 沒有這個欄位，要加。</td><td>F5、F6</td></tr>
+        <tr><td>2</td><td>後端</td><td>要三支生成：①AI 從課文出 N 題（現在題庫頁那支能不能直接給練習用）②手寫題的 Write with AI：給題目，回建議答案＋條件 ③只給題目＋答案，回條件。各要多久？</td><td>F2、F5</td></tr>
+        <tr><td>3</td><td>後端</td><td>內建題 2139 題放哪：後端一張表（之後能改題）還是前端檔案？繁體版本誰轉（後端 OpenCC，或存兩份）？拼音誰產？</td><td>F3</td></tr>
+        <tr><td>4</td><td>後端</td><td>老師改過的條件，之後改題目或答案時，後端重產會不會蓋掉？建議：老師改過就不再自動重產。重產要幾秒、卡上要不要顯示「更新中」？</td><td>F6</td></tr>
+        <tr><td>5</td><td>後端</td><td>沒有專案的練習：①練習要自己存 <code>targetLanguage</code>、<code>levelType</code>、<code>level</code>（現在語音、拼音、評分語言都從專案查）②沒有課文時評分能不能跑 ③音檔 voice 照練習的語言選可以嗎</td><td>F4、F8</td></tr>
+        <tr><td>6</td><td>後端</td><td>Target Language 選 Each student’s setting：練習存什麼值？學生端怎麼拿到自己的語言？題目、答案、拼音、條件要不要簡繁各一份？評分照學生的版本？</td><td>F4、F7</td></tr>
+        <tr><td>7</td><td>前端</td><td>已經存在的 Open-ended 練習（掛題庫的）打開編輯時，題目要不要搬到練習上？</td><td>F5</td></tr>
+      </table>
+
+      <h2 id="accept"><span class="num">6</span> 驗收</h2>
+      <table>
+        <tr><th style="width:28px">#</th><th style="width:280px">老師做什麼</th><th>畫面應該怎樣</th></tr>
+        <tr><td>1</td><td>New practice → Free response</td><td>標題 New Free response；四步；不用選題庫</td></tr>
+        <tr><td>2</td><td>選「我的一天」</td><td>Practice name 帶入「我的一天」；Article 出現課文；What to ask 0 questions</td></tr>
+        <tr><td>3</td><td>AI 那列加到 5</td><td>總數 5；主鈕 Generate</td></tr>
+        <tr><td>4</td><td>Theme 換「食 Food」</td><td>左邊小節換成食的，選第一個；右邊兩欄題目、沒有拼音</td></tr>
+        <tr><td>5</td><td>勾 2 題、換小節再勾 1 題</td><td>數字框 3、總數 8；兩個小節旁綠色 2、1；Theme 選項後面 (3)</td></tr>
+        <tr><td>6</td><td>Write your own 加 1、按 Generate</td><td>Generating questions... → 第二步 8 張卡：Written by you 1、AI from article 5、Ready-made 2</td></tr>
+        <tr><td>7</td><td>看手寫那張</td><td>綠框、打開、只有 Question</td></tr>
+        <tr><td>8</td><td>打題目</td><td>出現 ✦ Write the answer and conditions with AI 和 Suggested answer；還沒有 Save</td></tr>
+        <tr><td>9</td><td>按 Write with AI</td><td>答案、Must cover、Not required 都填好、可改；底下 Save</td></tr>
+        <tr><td>10</td><td>Save</td><td>收起；看得到答案和條件</td></tr>
+        <tr><td>11</td><td>AI 題按鉛筆，改一條 Must cover、加一條 Not required、Save</td><td>收起後顯示新的條件；卡頭多 Edited</td></tr>
+        <tr><td>12</td><td>Generate more → 勾內建題</td><td>已加的 2 題灰掉標 Added；Add N questions 後接在最後、掛 New</td></tr>
+        <tr><td>13</td><td>刪到剩一題</td><td>最後一題的刪除鈕停用</td></tr>
+        <tr><td>14</td><td>Next 到第三步</td><td>工具列＋學生視窗；底下沒有課文和題目清單</td></tr>
+        <tr><td>15</td><td>重來，Project 選 No project</td><td>Practice name 空白；多 Test Type／Level／Target Language；沒有 Article、沒有 AI 那列；主鈕 Next</td></tr>
+        <tr><td>16</td><td>Target Language 選 Chinese (Traditional)，勾內建題</td><td>題目顯示繁體</td></tr>
+        <tr><td>17</td><td>No project 一路到第三步</td><td>學生視窗沒有左欄 Content；Voice 只列繁體的聲音</td></tr>
+        <tr><td>18</td><td>選一個沒課文的專案</td><td>Article 黃色提醒；AI 那列停用</td></tr>
+      </table>
+
+      <h2 id="terms"><span class="num">7</span> 名詞對照</h2>
+      <p>這份文件一律用左欄的詞。</p>
+      <table>
+        <tr><th style="width:170px">用詞</th><th style="width:320px">程式裡是什麼</th><th>意思</th></tr>
+        <tr><td>Free response</td><td>練習型別 <code>QA</code>（現在叫 Open-ended Questions）</td><td>學生用說的回答開放題</td></tr>
+        <tr><td>Extension</td><td>題庫 Q&amp;A 的 Extension 類</td><td>延伸題，答案不一定在課文裡；這個練習唯一的題型</td></tr>
+        <tr><td>Written by you</td><td>新的來源標記</td><td>老師自己寫的題</td></tr>
+        <tr><td>AI from article</td><td>新的來源標記</td><td>AI 從專案課文出的題</td></tr>
+        <tr><td>Ready-made questions</td><td>新的；原型資料 <code>starter-bank.js</code></td><td>內建題庫；第一步叫 Ready-made questions，第二步卡上 tag 叫 Ready-made</td></tr>
+        <tr><td>Theme／小節</td><td><code>STARTER_BANK[]</code>／<code>.secs[]</code></td><td>內建題的兩層分類</td></tr>
+        <tr><td>Suggested answer</td><td><code>suggestedAnswer</code></td><td>好答案的樣子，AI 批改時參考</td></tr>
+        <tr><td>Answer conditions</td><td><code>answerConditions.requiredConditions</code>／<code>notRequiredConditions</code></td><td>Must cover／Not required 兩組條件</td></tr>
+        <tr><td>No project</td><td><code>projectConfigSk</code> 空</td><td>不掛專案、只手寫或勾內建題的練習</td></tr>
+        <tr><td>Each student’s setting</td><td>新的 Target Language 選項</td><td>照每個學生 profile 的 <code>targetLanguage</code> 顯示簡體或繁體</td></tr>
+      </table>
+
+      <footer>DAHUA AI · Product Spec · Chinese Modules · v18 Free response · November 2026</footer>
+    </main>
+  </div>
+</body>
+</html>

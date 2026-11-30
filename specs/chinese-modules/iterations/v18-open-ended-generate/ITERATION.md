@@ -33,6 +33,12 @@
 
 | 日期 | 改了什麼 | 說明 |
 |---|---|---|
+| 2026-11-30 | 第二步內建題的來源 tag **Common → Ready-made**（跟第一步標題同字）；入门基础「问候与礼貌」打招呼那幾題**先留**；spec、交接包的「等 PM」整節拿掉 | 使用者「一起改」「先留」 |
+| 2026-11-30 | 內建題那區標題**定案 Ready-made questions**（不再是暫用）；spec、交接包的「等 PM」拿掉這條 | 使用者「確定 Ready-made questions」 |
+| 2026-11-30 | **打包 handoff/free-response/**：HANDOFF.md（11 節＋驗收 18 步＋要問後端 6 條）、free-response.html（原型複本）、starter-bank.js、question-bank/（口說題庫 artifact 6K4kVuWHH5FqF5BRMviXLh 全部 2127 題轉成 speaking-question-bank.json＋.csv＋README.md，含句型、人工改標記、從 2127 處理成 2139 的七條規則）；spec.html 第 1 節連過去 | 使用者「把這份的內容也包進去，不要用 artifact 的方式，通常會用什麼放在 github」→ 資料用 JSON（程式）＋CSV（人看）＋README |
+| 2026-11-30 | **寫 spec**：spec.html（照 v23 spec 七節：原型與檔案／範圍／設計規格 3.1 第一步～3.9 第三四步／要改的地方 F1–F8 對 origin/develop 7398740c／要問工程 7 條／驗收 18 步／名詞對照），準備打包交接 | 使用者「先寫 spec」「我們不是在包 v18 嗎」 |
+| 2026-11-30 | 第一步現成題那區標題 Choose from common questions → **Ready-made questions**（先用，PM 還沒定；候選另有 Browse questions by theme／Question library／Starter questions／Sample questions） | 使用者「先改成 2」 |
+| 2026-11-27 | Choose from common questions：Theme 下拉搬到標題同一列（標題 → 下拉緊接在後、340px → 勾選數靠最右） | 使用者「把類別跟標題放在同一列」 |
 | 2026-11-26 | Write with AI 改成**緊貼 Question 框底下一行**「✦ Write the answer and conditions with AI」（寫明會寫哪些），再下面才是 Suggested answer；取代放在標題列右邊（A）；答案框提示字改回「What a good answer looks like」（AI 已經有自己那顆鈕） | 使用者改選 B |
 | 2026-11-26 | 手寫題的 **Save 等答案有了才出現**（自己打了答案，或 Write with AI 寫好答案＋條件後）；一開始只剩 Question，打了題目出 Suggested answer＋Write with AI。「答案留空直接 Save 由 AI 補」這條路跟著沒了 | 使用者「最後答案都出來之後再出現 save」 |
 | 2026-11-26 | **Write with AI** 從答案框裡移到「Suggested answer」標題列右邊（緊接在 Question 框底下），答案框變回一般輸入框 | 使用者「讓 Write with AI 離問題近一點」：三案（標題列右邊／Question 框底下一行／Question 框裡）選 A |
