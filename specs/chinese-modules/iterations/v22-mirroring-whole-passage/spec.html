@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>v22 — Content Mirroring 整篇朗讀 · Chinese Modules</title>
-  <!-- 2026-12-02 使用者「v22 Content Mirroring 整篇朗讀的也整理給我」：整份重寫成 v18 那套七節（原本只有 Max tries 待定一題，已定案併進 3.9）。
+  <!-- 2026-12-02 晚 使用者「修改 spec 到最新的、學生端畫面也放進去」：結果頁改版（左清單右分數、三顆按鈕、返回箭頭＋離開提醒）、Improve my score（3.9）、單練 My recording、拿掉三句提示；每節多嵌學生端畫面。
+       2026-12-02 使用者「v22 Content Mirroring 整篇朗讀的也整理給我」：整份重寫成 v18 那套七節（原本只有 Max tries 待定一題，已定案併進 3.9）。
        老師端原型在本資料夾 proposal-teacher.html；學生端以 v26 mirroring-proposal.html 為準（v22 proposal-student.html 是舊樣式、規則較早） -->
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -55,6 +56,12 @@
     .preview.st { height: 589px; }   /* 學生端：整頁 1400×860 縮 .685 */
     .preview-cap { font-size: 12px; color: #94a3b8; margin: 0 0 20px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .preview-cap a { color: #00A749; font-weight: 600; text-decoration: none; }
+    /* 兩欄小圖：1400×860 縮 .35 */
+    .pgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:14px 0 18px; }
+    .pgrid figure { margin:0; }
+    .preview.st.sm { height:301px; margin:0 0 6px; } .preview.st.sm iframe { transform:scale(.35); pointer-events:none; }
+    .pgrid figcaption { font-size:12px; color:#64748b; display:flex; justify-content:space-between; gap:8px; }
+    .pgrid figcaption a { color:#00A749; font-weight:600; text-decoration:none; white-space:nowrap; }
     .now { color:#64748b; } .to { color:#0f172a; }
     table.fix { table-layout: fixed; } table.fix code { word-break: break-all; }
     .part { display:inline-block; font-size:11px; font-weight:800; padding:1px 8px; border-radius:6px; margin-right:6px; vertical-align:middle; }
@@ -91,8 +98,9 @@
         <li><a class="sub" href="#read">3.6 學生端：唸整篇</a></li>
         <li><a class="sub" href="#result">3.7 學生端：結果頁</a></li>
         <li><a class="sub" href="#drill">3.8 學生端：單練一句</a></li>
-        <li><a class="sub" href="#tries">3.9 次數</a></li>
-        <li><a class="sub" href="#sent">3.10 學生端：Sentence 模式</a></li>
+        <li><a class="sub" href="#improve">3.9 學生端：Improve my score</a></li>
+        <li><a class="sub" href="#tries">3.10 次數</a></li>
+        <li><a class="sub" href="#sent">3.11 學生端：Sentence 模式</a></li>
         <li><a href="#changes">4 要改的地方</a></li>
         <li><a href="#open">5 要問工程與 PM</a></li>
         <li><a href="#accept">6 驗收</a></li>
@@ -103,20 +111,21 @@
     <main class="main-content">
       <div class="doc-header">
         <h1>Content Mirroring · 整篇朗讀＋學生端新樣式（老師端＋學生端）</h1>
-        <p class="subtitle">老師在 Settings 把 Reading unit 切成 Whole passage，學生先聽整篇（可選）→ 整篇唸一次 → 每句一個分數、平均是總分 → 想加強的句子單獨練。學生端用學生端設計系統。</p>
-        <div class="meta"><span>v22</span><span>2026-12-02</span><span>狀態：設計定案、待工程與 PM 回</span><span>程式碼基準：dahua-dash origin/develop @ 1c1870bb（老師端）・d85245c8（評分回饋）</span></div>
+        <p class="subtitle">老師在 Settings 把 Reading unit 切成 Whole passage，學生先聽整篇（可選）→ 整篇唸一次 → 每句一個分數、平均是總分 → 想加強的句子單獨練，或按 Improve my score 把沒唸好的句子依序練一輪。兩種模式交卷後都到統一結果頁。學生端用學生端設計系統。</p>
+        <div class="meta"><span>v22</span><span>2026-12-02</span><span>狀態：設計定案、交接包已更新（4191c1f），待工程與 PM 回</span><span>程式碼基準：dahua-dash origin/develop @ 1c1870bb（老師端）・d85245c8（評分回饋）</span></div>
       </div>
 
       <h2 id="files"><span class="num">1</span> 原型與檔案</h2>
       <table>
         <tr><th>檔案</th><th>是什麼</th><th>看什麼</th></tr>
         <tr><td><a class="inline" href="../v22-mirroring-whole-passage/proposal-teacher.html?step=3&amp;unit=whole">proposal-teacher.html</a></td><td>老師端提案：Content → Edit Sentences → Settings 都能點</td><td><code>?step=1|2|3</code>；<code>&amp;unit=whole</code> Whole passage；<code>&amp;audio=1</code> Audio only（Reading unit 變灰）；<code>&amp;tfirst=1</code> Translation first</td></tr>
-        <tr><td><a class="inline" href="../v26-student-screens/mirroring-proposal.html">v26 mirroring-proposal.html</a></td><td><strong>學生端提案（以這份為準）</strong>，從開始到交卷都能點，有聲音和真的錄音</td><td><code>?screen=start|listen|ready|record|recorded|scoring|result|drill|done</code>；<code>&amp;t=秒</code> 停在聽／錄的那一刻；<code>&amp;tfirst=1&amp;phase=meaning</code> 先聽英文；<code>&amp;open=N</code> 結果頁展開第 N 句；<code>&amp;s=N&amp;d=ready|record|recorded|scoring|scored</code> 單練第 N 句；<code>&amp;tts=0</code> 不出聲</td></tr>
-        <tr><td><a class="inline" href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=idle">v26 mirroring-sentence-proposal.html</a></td><td>學生端 Sentence 模式（一句一句）套新樣式；一格一格的流程見 <a class="inline" href="../v26-student-screens/mirroring-sentence-flow.html">mirroring-sentence-flow.html</a></td><td>狀態照現行複刻：<code>?screen=start|practice</code>、<code>&amp;state=meaning|playing|idle|countdown|recording|recorded|uploading|scoring|failed|scored</code>、<code>&amp;result=perfect|ok|retry</code>、<code>&amp;panel=1</code> 左欄展開、<code>&amp;audio=1</code> 純聽力</td></tr>
-        <tr><td><a class="inline" href="../v26-student-screens/mirroring-flow.html">v26 mirroring-flow.html</a></td><td>學生端一格一格的流程（12 格）</td><td>給 review 用</td></tr>
+        <tr><td><a class="inline" href="../v26-student-screens/mirroring-proposal.html">v26 mirroring-proposal.html</a></td><td><strong>學生端提案（以這份為準）</strong>，從開始到交卷都能點，有聲音和真的錄音</td><td><code>?screen=start|listen|ready|record|recorded|scoring|result|drill|done</code>；<code>&amp;t=秒</code> 停在聽／錄的那一刻；<code>&amp;tfirst=1&amp;phase=meaning</code> 先聽英文；<code>&amp;open=N</code> 結果頁展開第 N 句；<code>&amp;s=N&amp;d=ready|record|recorded|scoring|scored</code> 單練第 N 句；<code>&amp;leave=1</code> 離開提醒；<code>&amp;improve=1</code>（配 <code>screen=drill</code>）Improve 依序練；<code>&amp;improved=1</code> Improve 練完回結果頁；<code>&amp;tts=0</code> 不出聲</td></tr>
+        <tr><td><a class="inline" href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=idle">v26 mirroring-sentence-proposal.html</a></td><td>學生端 Sentence 模式（一句一句）套新樣式；一格一格的流程見 <a class="inline" href="../v26-student-screens/mirroring-sentence-flow.html">mirroring-sentence-flow.html</a></td><td>狀態照現行複刻：<code>?screen=start|practice</code>、<code>&amp;state=meaning|playing|idle|countdown|recording|recorded|uploading|scoring|failed|scored</code>、<code>&amp;result=perfect|ok|retry</code>、<code>&amp;panel=1</code> 左欄展開、<code>&amp;audio=1</code> 純聽力、<code>&amp;improve=3,5,11</code> Improve 只練這幾句</td></tr>
+        <tr><td><a class="inline" href="../v26-student-screens/result-proposal.html?type=cm">v26 result-proposal.html</a></td><td>統一結果頁（九種練習共用）；Sentence 模式交卷後到這頁</td><td><code>?type=cm</code>；<code>&amp;leave=1</code> 離開提醒；<code>&amp;improved=1</code> Improve 練完回來；<code>&amp;perfect=1</code> 全部通過；<code>&amp;submitted=1</code> 已交</td></tr>
+        <tr><td><a class="inline" href="../v26-student-screens/mirroring-flow.html">v26 mirroring-flow.html</a></td><td>學生端一格一格的流程（Whole passage，含 Improve my score 一段）</td><td>給 review 用</td></tr>
         <tr><td><a class="inline" href="../v22-mirroring-whole-passage/teacher-settings.html">teacher-settings.html</a>／<a class="inline" href="../v26-student-screens/content-mirroring.html">v26 content-mirroring.html</a></td><td>現行老師端、學生端的複刻（對照用）</td><td>一句一句的現況</td></tr>
         <tr><td><a class="inline" href="../v22-mirroring-whole-passage/proposal-student.html">proposal-student.html</a></td><td>學生端舊樣式版（11/19 為止的規則）</td><td>只留著對照，不照這份做</td></tr>
-        <tr><td><a class="inline" href="../../../../handoff/content-mirroring-whole-passage/HANDOFF.md">handoff/content-mirroring-whole-passage/</a></td><td>交接包：HANDOFF.md＋老師端、學生端（Whole passage、Sentence）原型複本</td><td>給工程</td></tr>
+        <tr><td><a class="inline" href="../../../../handoff/content-mirroring-whole-passage/HANDOFF.md">handoff/content-mirroring-whole-passage/</a></td><td>交接包：HANDOFF.md＋老師端、學生端（Whole passage、Sentence、結果頁）原型複本</td><td>給工程</td></tr>
         <tr><td><a class="inline" href="../v22-mirroring-whole-passage/ITERATION.md">ITERATION.md</a>、<a class="inline" href="../v26-student-screens/ITERATION.md">v26 ITERATION.md</a></td><td>逐輪紀錄</td><td>要追來龍去脈時</td></tr>
       </table>
 
@@ -128,11 +137,11 @@
         <tr><td>學生開始頁</td><td>白卡；Show Pinyin／Show Translation／Translation First</td><td>統一起始卡；多一列 Listen first（3.4）</td></tr>
         <tr><td>聽</td><td>每句自動播一次</td><td>整篇攤開，播到哪句亮哪句；點句可跳（3.5）</td></tr>
         <tr><td>唸</td><td>一句錄一次</td><td>整篇錄一次，高亮照速度自己往前走（3.6）</td></tr>
-        <tr><td>結果</td><td>每句當下出 V2 回饋；最後完成卡</td><td>整頁結果頁：每句一列＋平均；點開看音高圖和詞卡（3.7）</td></tr>
-        <tr><td>重練</td><td>沒過就重錄那句</td><td>結果頁點 Practice 單練那句（3.8）</td></tr>
-        <tr><td>次數</td><td>每句 Max tries</td><td>每句 Max tries，整篇唸那次也算一次（3.9）</td></tr>
+        <tr><td>結果</td><td>每句當下出 V2 回饋；最後完成卡</td><td>整頁結果頁：左邊每句一列、右邊平均＋三顆按鈕；點開看音高圖和詞卡（3.7）</td></tr>
+        <tr><td>重練</td><td>沒過就重錄那句</td><td>結果頁點 Practice 單練那句（3.8）；或按 Improve my score 依序練所有沒唸好的句子（3.9）</td></tr>
+        <tr><td>次數</td><td>每句 Max tries</td><td>每句 Max tries，整篇唸那次也算一次（3.10）</td></tr>
       </table>
-      <p>Reading unit 是 Sentence 時，流程跟現在一樣，學生端換成同一套新樣式（3.10）。</p>
+      <p>Reading unit 是 Sentence 時，流程跟現在一樣，學生端換成同一套新樣式，結果頁和 Improve my score 跟 Whole passage 共用（3.11）。</p>
 
       <h2 id="spec"><span class="num">3</span> 設計規格</h2>
 
@@ -155,7 +164,7 @@
         <tr><td>位置</td><td>工具列第一行，Practice mode 旁邊同一組：<strong>Reading unit</strong>，兩段切換 <i>Sentence｜Whole passage</i>，預設 Sentence。跟 Practice mode 分開兩軸（不是第三個 mode、不是新題型）。</td></tr>
         <tr><td>Audio only</td><td>Practice mode 選 Audio only 時 Reading unit 變灰、固定 Sentence（整篇朗讀要看得到課文）。</td></tr>
         <tr><td>Translation first</td><td>照舊三選一。整篇模式開著時，學生先聽整篇英文、再聽整篇中文（不是每句交替）；Student view 的 Play 寫 <i>Play · English first · Normal · Xiaorou (Female)</i>。</td></tr>
-        <tr><td>Max tries</td><td>數字照舊 1–5、預設 3。整篇模式的 ⓘ 改成：<i>How many times a student may read each sentence. Reading the whole passage counts as one; the rest are for practicing that sentence on its own.</i>（規則見 3.9）</td></tr>
+        <tr><td>Max tries</td><td>數字照舊 1–5、預設 3。整篇模式的 ⓘ 改成：<i>How many times a student may read each sentence. Reading the whole passage counts as one; the rest are for practicing that sentence on its own.</i>（規則見 3.10）</td></tr>
         <tr><td>Student view</td><td>換成學生看到的整篇課文卡；<i>Sentence x of N</i> 選單拿掉；底下計數 <i>6 sentences · read as one passage</i>。</td></tr>
       </table>
 
@@ -170,7 +179,7 @@
         <tr><td>句方塊</td><td>34×34、圓角 11、不能點。聽、錄時跟著走：唸過＝淡綠 <code>#DCF7E6</code>、正在唸＝白底 2px 綠框；單練時亮那一句；結果頁全淡綠。<strong>「Read the passage」四個畫面（輪到你、錄音中、錄好了、評分中）不放句方塊。</strong></td></tr>
         <tr><td>標題列</td><td>左：這一畫面的標題（Listen to the passage／Understand the meaning／Read the passage）；右：<i>Attempt n / N</i>＋齒輪（Pinyin、Translation、Translation first、Speed）。</td></tr>
         <tr><td>課文高亮</td><td>一次亮一整句：正在唸＝綠字 <code>#12A150</code>＋淡綠底 <code>#E3F6EA</code>；還沒到＝灰 <code>#A3B5AA</code>；唸過＝墨綠 <code>#243B2E</code>。拼音在字上；Translation 開著時每句底下一行英文。</td></tr>
-        <tr><td>提示</td><td>課文卡左上一句提示，依狀態換顏色：聽＝藍 <code>#2F80ED</code>、錄＝珊瑚 <code>#FF5A6E</code>、回聽／送出＝綠 <code>#12A150</code>；錄音中不放。文字見 3.5、3.6。</td></tr>
+        <tr><td>提示</td><td>課文卡左上一句提示（藍 <code>#2F80ED</code>）。<strong>Whole passage 只有先聽英文那一句</strong>（3.5）；聽中文、輪到你、錄音中、錄好了、評分中、單練都不放。</td></tr>
         <tr><td>字型、顏色</td><td>Fredoka（標題、數字）＋Nunito（內文）；品牌綠 <span class="sw" style="background:#12A150"></span><code>#12A150</code>、墨綠 <span class="sw" style="background:#243B2E"></span><code>#243B2E</code>、次要字 <span class="sw" style="background:#5B7266"></span><code>#5B7266</code>。</td></tr>
       </table>
 
@@ -189,10 +198,14 @@
       <div class="preview st"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=listen&amp;tfirst=1&amp;phase=meaning&amp;t=14&amp;tts=0" title="先聽英文" loading="lazy"></iframe></div>
       <p class="preview-cap"><span>Translation first 開著：先整篇英文</span><a href="../v26-student-screens/mirroring-proposal.html?screen=listen&amp;tfirst=1&amp;phase=meaning&amp;t=14&amp;tts=0" target="_blank">開原型 ↗</a></p>
 
+      <div class="pgrid">
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=listen&amp;t=20&amp;tts=0" title="聽中文：沒有提示，一次亮一句" loading="lazy"></iframe></div><figcaption><span>聽中文：沒有提示，一次亮一句</span><a href="../v26-student-screens/mirroring-proposal.html?screen=listen&amp;t=20&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=listen&amp;t=20&amp;tr=1&amp;tts=0" title="聽中文＋Translation 開著" loading="lazy"></iframe></div><figcaption><span>聽中文＋Translation 開著</span><a href="../v26-student-screens/mirroring-proposal.html?screen=listen&amp;t=20&amp;tr=1&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
       <table>
         <tr><th style="width:170px">部位</th><th>規則</th></tr>
         <tr><td>先聽英文</td><td>Translation first 開著：標題 <i>Understand the meaning</i>，課文卡換成整篇英文、一次亮一句（藍）；播完自動接中文。提示：藍 translate・<i>Listen to the English meaning first. Tap a sentence to jump to it.</i></td></tr>
-        <tr><td>聽中文</td><td>標題 <i>Listen to the passage</i>；一次亮一整句。提示：藍 headphones・<i>Listen to the passage. Tap a sentence to jump to it.</i></td></tr>
+        <tr><td>聽中文</td><td>標題 <i>Listen to the passage</i>；一次亮一整句。<strong>不放提示。</strong></td></tr>
         <tr><td>點句跳</td><td>英文、中文都可以點任一句，從那句接著播（往前、往後都可以）；可用鍵盤 Tab＋Enter。</td></tr>
         <tr><td>播放列</td><td>左邊小標 PASSAGE（先聽英文時 MEANING，藍色）→ 藍色播放鈕 48px（暫停／繼續／重播）→ 進度條 → 時間 → Speed、Voice（先聽英文時多 English first）。底下 <i>Skip to reading</i>。</td></tr>
         <tr><td>播完</td><td>自動進「輪到你」。</td></tr>
@@ -202,66 +215,110 @@
       <div class="preview st"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=record&amp;t=40&amp;tts=0" title="錄音中" loading="lazy"></iframe></div>
       <p class="preview-cap"><span>錄音中：提詞機往前走、狀態條＋Stop、沒有句方塊</span><a href="../v26-student-screens/mirroring-proposal.html?screen=record&amp;t=40&amp;tts=0" target="_blank">開原型 ↗</a></p>
 
+      <div class="pgrid">
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=ready&amp;tts=0" title="輪到你：沒有提示，右上句數與約幾分鐘" loading="lazy"></iframe></div><figcaption><span>輪到你：沒有提示，右上句數與約幾分鐘</span><a href="../v26-student-screens/mirroring-proposal.html?screen=ready&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=recorded&amp;tts=0" title="錄好了：沒有提示，回聽、Retry、Submit" loading="lazy"></iframe></div><figcaption><span>錄好了：沒有提示，回聽、Retry、Submit</span><a href="../v26-student-screens/mirroring-proposal.html?screen=recorded&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=scoring&amp;tts=0" title="評分中：配對小遊戲" loading="lazy"></iframe></div><figcaption><span>評分中：配對小遊戲</span><a href="../v26-student-screens/mirroring-proposal.html?screen=scoring&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=scoring&amp;game=0&amp;tts=0" title="評分中（遊戲關掉看底下）" loading="lazy"></iframe></div><figcaption><span>評分中（遊戲關掉看底下）</span><a href="../v26-student-screens/mirroring-proposal.html?screen=scoring&amp;game=0&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
       <table>
         <tr><th style="width:170px">狀態</th><th>規則</th></tr>
-        <tr><td>輪到你</td><td>標題 <i>Read the passage</i>；整篇靜態；右上 <i>6 sentences · ~0:52</i>。提示：珊瑚 mic・<i>Tap the mic and read the whole passage.</i> 綠色麥克風（按下照現行倒數 3、2、1）＋ <i>Listen again</i>。</td></tr>
+        <tr><td>輪到你</td><td>標題 <i>Read the passage</i>；整篇靜態；右上 <i>6 sentences · ~0:52</i>。<strong>不放提示。</strong>綠色麥克風（按下照現行倒數 3、2、1）＋ <i>Listen again</i>。</td></tr>
         <tr><td>錄音中</td><td>提詞機：高亮照 Speed 一句一句自己往前走（只亮不出聲）。底部不是大圓麥克風：不能按的狀態條（淡紅底、紅點閃、Recording、秒數、跳動音條）＋珊瑚色 <strong>Stop</strong>（高 52、圓角 16）。<strong>現在是再按麥克風停，改成按 Stop。</strong>不放提示句。</td></tr>
-        <tr><td>錄好了</td><td>提示：綠 play_arrow・<i>Play it back. Retry, or Submit to get your score.</i>；回聽、Retry、Submit。</td></tr>
+        <tr><td>錄好了</td><td><strong>不放提示</strong>；右上 <i>Recorded · 0:58</i>；回聽、Retry、Submit。</td></tr>
         <tr><td>評分中</td><td>課文變淡；Did you know?；照現行蓋配對小遊戲（<i>Match the pairs while we score</i>／<i>The whole passage takes a little longer</i>）。</td></tr>
       </table>
 
-      <h3 id="result">3.7 學生端：結果頁</h3>
-      <div class="preview st"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=result&amp;open=4&amp;tts=0" title="結果頁：第 4 句展開" loading="lazy"></iframe></div>
-      <p class="preview-cap"><span>結果頁照統一結果頁；點開一句＝產品每句的 V2 回饋</span><a href="../v26-student-screens/mirroring-proposal.html?screen=result&amp;open=4&amp;tts=0" target="_blank">開原型 ↗</a></p>
+      <h3 id="result">3.7 學生端：結果頁（兩種模式共用）</h3>
+      <div class="preview st"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=result&amp;tts=0" title="結果頁" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>結果頁：左邊每句一列、右邊分數＋三顆按鈕；句子少時列撐滿</span><a href="../v26-student-screens/mirroring-proposal.html?screen=result&amp;tts=0" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=result&amp;open=4&amp;tts=0" title="點開一句＝產品每句的 V2 回饋" loading="lazy"></iframe></div><figcaption><span>點開一句＝產品每句的 V2 回饋</span><a href="../v26-student-screens/mirroring-proposal.html?screen=result&amp;open=4&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=result&amp;leave=1&amp;tts=0" title="還沒交就按左上返回：離開提醒" loading="lazy"></iframe></div><figcaption><span>還沒交就按左上返回：離開提醒</span><a href="../v26-student-screens/mirroring-proposal.html?screen=result&amp;leave=1&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=result&amp;improved=1&amp;tts=0" title="全部 Done well：沒有 Improve，Submit 變主按鈕" loading="lazy"></iframe></div><figcaption><span>全部 Done well：沒有 Improve，Submit 變主按鈕</span><a href="../v26-student-screens/mirroring-proposal.html?screen=result&amp;improved=1&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=done&amp;tts=0" title="已交：Sent to your teacher" loading="lazy"></iframe></div><figcaption><span>已交：Sent to your teacher</span><a href="../v26-student-screens/mirroring-proposal.html?screen=done&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
 
       <table>
         <tr><th style="width:170px">部位</th><th>規則</th></tr>
-        <tr><td>版面</td><td>照 v26 統一結果頁（九種練習共用）：整頁一張霧白卡，左 230–300px 摘要、右邊清單。沒有頂列、沒有另外的完成卡。</td></tr>
-        <tr><td>左：摘要</td><td>星星眼熊貓（<code>moscot/4.webp</code>）、橘色 CONTENT MIRRORING、練習名、<strong>平均分數</strong>＝每句最新分數的平均（64px，80 以上綠、60–79 黃、60 以下珊瑚）＋ <i>AVERAGE SCORE</i>、<i>N Done well</i>／<i>N Need practice</i>（80 分為界）、<i>Submit to Teacher</i>（按了變 <i>Sent to your teacher</i>）、<i>Practice again</i>、<i>Back to Assignment List</i>。</td></tr>
-        <tr><td>右：每句一列</td><td>標題 RESULTS · 6 SENTENCES；分 Need practice（排前面、淡黃底）／Done well 兩組；每列：編號、句子、英文翻譯、分數 chip、展開箭頭。</td></tr>
-        <tr><td>Practice 鈕</td><td>Need practice 的列上直接有 <strong>Practice</strong>；Done well 的要點開，才在展開區右下出現。次數用完變灰不能按（3.9）。</td></tr>
+        <tr><td>版面</td><td>照 v26 統一結果頁（九種練習共用）：整頁一張霧白卡，<strong>左邊清單、右邊 230–300px 分數和按鈕</strong>。沒有頂列、沒有另外的完成卡。螢幕窄於 1100px 改成上下一欄，分數在上。Whole passage 評分完直接到這頁；Sentence 模式答完最後一句到這頁。</td></tr>
+        <tr><td>左：每句一列</td><td>標題列：最左邊圓形返回箭頭（34px、白底、1.5px 線、<code>aria-label="Back to Assignment List"</code>）＋ RESULTS；右邊 <i>6 SENTENCES</i>。分 Need practice（80 分以下，排前面、淡黃底 <code>#FFFBF0</code>）／Done well 兩組；每列：編號、句子、英文翻譯、分數 chip（80 以上綠、60–79 黃、60 以下珊瑚；練過的前面一個 ↑）、展開箭頭。<strong>句子少時每列平均拉高撐滿到卡底</strong>（內容在列裡上下置中）；句子多或展開時照常在卡裡捲。</td></tr>
+        <tr><td>右：分數</td><td>整組在欄裡上下置中。星星眼熊貓（<code>moscot/4.webp</code>）、橘色 CONTENT MIRRORING、練習名、<strong>平均分數</strong>＝每句最新分數的平均（64px，三階色）＋ <i>AVERAGE SCORE</i>、<i>N Done well</i>／<i>N Need practice</i>。</td></tr>
+        <tr><td>右：三顆按鈕</td><td>由上到下：<br>1. <strong>Improve my score</strong>（綠色主按鈕；有 Need practice 而且那些句子還有次數才出現，3.9）<br>2. <strong>Submit to Teacher</strong>（有 Improve 時白底次按鈕，沒有時變綠色主按鈕；按了變 <i>Sent to your teacher</i>）<br>3. <strong>Practice again</strong>（白底，從頭再練）<br>原本的 <i>Back to Assignment List</i> 文字連結拿掉，改成左上返回箭頭。</td></tr>
+        <tr><td>離開提醒</td><td>還沒按 Submit to Teacher 就按返回箭頭：蓋半透明綠灰底，中間白卡，標題 <i>Leave without submitting to your teacher?</i>，按鈕 <strong>Leave</strong>（白底）／<strong>Stay</strong>（綠色、預設焦點）。點底色或 Esc＝Stay。已經交了就直接回列表。</td></tr>
+        <tr><td>Practice 鈕</td><td>Need practice 的列上直接有 <strong>Practice</strong>；Done well 的要點開，才在展開區右下出現。次數用完變灰不能按（3.10）。</td></tr>
         <tr><td>點開一句</td><td>＝產品每句的 V2 回饋：結論（Perfect!／Good job!／Try again!）＋字數（N words to correct／to review／not detected）＋ <i>N / 100</i>；每詞一欄＋音高圖（<i>Your recording</i> 實線、<i>Model pronunciation</i> 虛線；縱軸 semitone）；底下詞卡（Compare、Tone 卡 Your tone／Target tone、Sounds 卡、Word not detected、Great pronunciation!）。預設選第一個有問題的詞，點別的詞換；超過 6 個詞每詞 56px 左右捲，選中的詞自動捲進來。</td></tr>
-        <tr><td>拿掉</td><td>原提案的平均總結條、My recording／Redo／End Practice、完成卡。</td></tr>
+        <tr><td>拿掉</td><td>原提案的平均總結條、My recording／Redo／End Practice、完成卡、Back to Assignment List 文字連結。</td></tr>
       </table>
 
       <h3 id="drill">3.8 學生端：單練一句</h3>
       <div class="preview st"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;s=4&amp;tts=0" title="單練第 4 句：待錄" loading="lazy"></iframe></div>
-      <p class="preview-cap"><span>單練待錄：Listen to the reader 在左上、My last try 在錄音鈕下</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;s=4&amp;tts=0" target="_blank">開原型 ↗</a></p>
+      <p class="preview-cap"><span>單練待錄：My recording 在課文卡左上，錄音鈕底下只有 Tap to record this sentence</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;s=4&amp;tts=0" target="_blank">開原型 ↗</a></p>
 
       <div class="preview st"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;s=4&amp;d=scored&amp;tts=0" title="單練第 4 句：新分數" loading="lazy"></iframe></div>
-      <p class="preview-cap"><span>新分數：分數跟 Attempt 同一排；音高圖＋所有錯字一張卡</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;s=4&amp;d=scored&amp;tts=0" target="_blank">開原型 ↗</a></p>
+      <p class="preview-cap"><span>新分數：分數跟 Attempt 同一排；音高圖＋所有錯字一張卡，上下置中</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;s=4&amp;d=scored&amp;tts=0" target="_blank">開原型 ↗</a></p>
 
       <table>
         <tr><th style="width:170px">狀態</th><th>規則</th></tr>
         <tr><td>進入</td><td>結果頁按 Practice。標題列 <i>Sentence 4 of 6</i>＋這一句的 <i>Attempt n / N</i>；底下 <i>Back to result</i>。整篇的錄音先收著，回結果頁還在。</td></tr>
-        <tr><td>待錄</td><td>課文卡：左上 <strong>Listen to the reader</strong>（藍框鈕，放參考音）、右上 <i>Last score 60 /100</i>；中間這句的字（紅、黃、綠字色＋拼音），<strong>不放狀態圓點、不放結論列、不放提示句</strong>。錄音鈕底下 <strong>My last try</strong>（綠框鈕，放整篇錄音裡這一句那段）。兩顆同時只放一個。</td></tr>
-        <tr><td>錄音中／錄好了／評分中</td><td>跟 3.6 一樣（狀態條＋Stop；綠色提示＋Retry／Submit）。</td></tr>
-        <tr><td>新分數</td><td>標題列中間：<i>NEW SCORE</i>＋舊分數劃掉 → 新分數（Fredoka 56、三階色、彈出）＋綠色 <i>+20</i>；跟右邊 Attempt 同一排，左邊不放標題。底下：音高圖（不選詞、不能點、沒有 <i>Tap a word for details.</i>）＋<strong>一張詞卡列出所有有錯的詞</strong>（紅、灰、黃，照句子順序，虛線分隔）；沒有錯字就只有音高圖。不放 Good job!／字數。底部 <i>Try again</i>（還有次數才有）＋ <i>Back to result</i>。</td></tr>
+        <tr><td>待錄</td><td>課文卡：左上 <strong>My recording</strong>（綠框鈕，放上一次錄的這一句：還沒單練過就是整篇錄音裡這一句那段；播放中字換成 <i>Playing…</i>，再按停）、右上 <i>Last score 60 /100</i>；中間這句的字（紅、黃、綠字色＋拼音），<strong>不放狀態圓點、不放結論列、不放提示句</strong>。錄音鈕底下只有 <i>Tap to record this sentence</i>。<strong>沒有聽參考音的按鈕</strong>（原本的 Listen to the reader 拿掉）。</td></tr>
+        <tr><td>錄音中／錄好了／評分中</td><td>跟 3.6 一樣（狀態條＋Stop；錄好了不放提示，Retry／Submit）。</td></tr>
+        <tr><td>新分數</td><td>標題列中間：<i>NEW SCORE</i>＋舊分數劃掉 → 新分數（Fredoka 56、三階色、彈出）＋綠色 <i>+20</i>；跟右邊 Attempt 同一排，左邊不放標題。底下：音高圖（不選詞、不能點、沒有 <i>Tap a word for details.</i>）＋<strong>一張詞卡列出所有有錯的詞</strong>（紅、灰、黃，照句子順序，虛線分隔）；沒有錯字就只有音高圖。音高圖（＋詞卡）在標題列和底部按鈕之間上下置中，太高時從上往下排、可以捲。不放 Good job!／字數。底部 <i>Try again</i>（還有次數才有）＋ <i>Back to result</i>。</td></tr>
         <tr><td>回結果頁</td><td>那句換成新分數（chip 前一個 ↑）、平均重算、分組跟著變。</td></tr>
       </table>
 
-      <h3 id="tries">3.9 次數</h3>
+      <h3 id="improve">3.9 學生端：Improve my score（兩種模式）</h3>
+      <div class="pgrid">
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;improve=1&amp;tts=0" title="Whole passage：依序練第 1 句（Improve my score · 1 of 2）" loading="lazy"></iframe></div><figcaption><span>Whole passage：依序練第 1 句（Improve my score · 1 of 2）</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;improve=1&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;improve=1&amp;d=scored&amp;tts=0" title="評完：Next sentence 接下一句" loading="lazy"></iframe></div><figcaption><span>評完：Next sentence 接下一句</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;improve=1&amp;d=scored&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;improve=1&amp;s=4&amp;d=scored&amp;tts=0" title="最後一句：Back to result" loading="lazy"></iframe></div><figcaption><span>最後一句：Back to result</span><a href="../v26-student-screens/mirroring-proposal.html?screen=drill&amp;improve=1&amp;s=4&amp;d=scored&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-proposal.html?screen=result&amp;improved=1&amp;tts=0" title="回結果頁：↑ 新分數、平均重算" loading="lazy"></iframe></div><figcaption><span>回結果頁：↑ 新分數、平均重算</span><a href="../v26-student-screens/mirroring-proposal.html?screen=result&amp;improved=1&amp;tts=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=playing&amp;sent=3&amp;improve=3,5,11" title="Sentence：回作答頁，頂列只剩要練的句子" loading="lazy"></iframe></div><figcaption><span>Sentence：回作答頁，頂列只剩要練的句子</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=playing&amp;sent=3&amp;improve=3,5,11" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=scored&amp;result=ok&amp;sent=11&amp;improve=3,5,11" title="Sentence：最後一句 Back to result" loading="lazy"></iframe></div><figcaption><span>Sentence：最後一句 Back to result</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=scored&amp;result=ok&amp;sent=11&amp;improve=3,5,11" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>進入</td><td>結果頁按 <strong>Improve my score</strong>。依序只練 Need practice 的句子（照結果頁清單順序）；次數用完的句子跳過。</td></tr>
+        <tr><td>標題</td><td><i>Improve my score · 1 of N</i>（N＝這一輪要練幾句）。</td></tr>
+        <tr><td>每一句</td><td>Whole passage：用 3.8 的單練畫面。Sentence：回到平常一句一句的作答頁（播 → 錄 → 送出 → V2 回饋），頂列句方塊只剩這一輪要練的句子；Attempt 從第一輪用掉的次數接著算。</td></tr>
+        <tr><td>評完</td><td>後面還有句子：主按鈕 <strong>Next sentence</strong>；最後一句：<strong>Back to result</strong>。其他按鈕照平常（Whole passage 還有次數有 Try again；Sentence 模式 Try again! 時只有 Redo，次數用完才放行）。</td></tr>
+        <tr><td>中途停</td><td>畫面上方 <i>Back to result</i>，按了停下回結果頁，練過的句子保留新分數。</td></tr>
+        <tr><td>回結果頁</td><td>練過的句子換新分數（↑）、平均重算、分組跟著變。還有 Need practice（而且有次數）就還有 Improve；全部 Done well 時 Improve 不出現，Submit to Teacher 變主按鈕。</td></tr>
+        <tr><td>單句 Practice</td><td>結果頁每列上的 Practice 照舊保留（只練某一句）。</td></tr>
+      </table>
+
+      <h3 id="tries">3.10 次數</h3>
       <table>
         <tr><th style="width:170px">規則</th><th>內容</th></tr>
         <tr><td>單位</td><td>每句各自計次，上限＝老師設的 Max tries。</td></tr>
-        <tr><td>怎麼算</td><td>每句已用次數＝整篇唸過的次數＋這句單練送出的次數。例：Max tries 3、整篇唸 1 次 → 每句還能單練 2 次。</td></tr>
-        <tr><td>顯示</td><td>聽、唸、結果頁的 Attempt 是整篇唸過幾次；單練頁的 Attempt 是這一句用了幾次。</td></tr>
-        <tr><td>用完</td><td>新分數頁不出現 Try again；結果頁那句的 Practice 變灰。</td></tr>
+        <tr><td>怎麼算</td><td>每句已用次數＝整篇唸過的次數＋這句單練送出的次數（Improve 練的也算）。例：Max tries 3、整篇唸 1 次 → 每句還能單練 2 次。</td></tr>
+        <tr><td>顯示</td><td>聽、唸、結果頁的 Attempt 是整篇唸過幾次；單練頁、Improve 頁的 Attempt 是這一句用了幾次。</td></tr>
+        <tr><td>用完</td><td>新分數頁不出現 Try again；結果頁那句的 Practice 變灰；Improve 跳過那句。</td></tr>
         <tr><td>結束</td><td>結果頁隨時可以 Submit to Teacher，不擋還沒過的句子。</td></tr>
       </table>
 
 
-      <h3 id="sent">3.10 學生端：Sentence 模式（一句一句）</h3>
+      <h3 id="sent">3.11 學生端：Sentence 模式（一句一句）</h3>
       <div class="preview st"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=idle" title="Sentence 模式：待錄" loading="lazy"></iframe></div>
       <p class="preview-cap"><span>Sentence 模式：左欄課文清單（可收）＋右欄句卡；跟 Whole passage 同一套頂列、提示、按鈕</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=idle" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=start" title="開始頁" loading="lazy"></iframe></div><figcaption><span>開始頁</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=start" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=playing" title="播中文：藍色提示" loading="lazy"></iframe></div><figcaption><span>播中文：藍色提示</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=playing" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=recording" title="錄音中：狀態條＋Stop" loading="lazy"></iframe></div><figcaption><span>錄音中：狀態條＋Stop</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=recording" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=recorded" title="錄好了：沒有提示" loading="lazy"></iframe></div><figcaption><span>錄好了：沒有提示</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=recorded" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=scored&amp;result=retry" title="Try again!：只有 Redo" loading="lazy"></iframe></div><figcaption><span>Try again!：只有 Redo</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=scored&amp;result=retry" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=scored&amp;result=ok&amp;sent=18" title="最後一句：End Practice" loading="lazy"></iframe></div><figcaption><span>最後一句：End Practice</span><a href="../v26-student-screens/mirroring-sentence-proposal.html?screen=practice&amp;state=scored&amp;result=ok&amp;sent=18" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/result-proposal.html?type=cm" title="交卷：統一結果頁" loading="lazy"></iframe></div><figcaption><span>交卷：統一結果頁</span><a href="../v26-student-screens/result-proposal.html?type=cm" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview st sm"><iframe src="../v26-student-screens/result-proposal.html?type=cm&amp;leave=1" title="結果頁：離開提醒" loading="lazy"></iframe></div><figcaption><span>結果頁：離開提醒</span><a href="../v26-student-screens/result-proposal.html?type=cm&amp;leave=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
       <table>
         <tr><th style="width:170px">部位</th><th>規則</th></tr>
         <tr><td>流程、評分</td><td>照現行：每句先播（Translation first 開著先英文）→ 錄 → 送出 → 當下出 V2 回饋（音高圖、詞卡）→ Redo／Next；Try again! 時沒有 Next，次數用完才放行。</td></tr>
         <tr><td>頂列、大面板、開始頁</td><td>跟 Whole passage 一樣（3.3、3.4），開始頁沒有 Listen first。句方塊照句數排（18 句時方塊縮成 28×28）。</td></tr>
         <tr><td>左欄</td><td>照現行的課文清單，可收成 64px；淡綠底 <code>#F4FAF6</code>，正在唸那句綠色左線＋淡綠底。</td></tr>
-        <tr><td>句卡提示</td><td>句卡左上原本的 MEANING／LISTEN &amp; REPEAT／PRACTICE SENTENCE 眉標換成一句提示：先播英文 藍 translate・<i>Listen to the English meaning first.</i>；播中文 藍 headphones・<i>Listen to the sentence.</i>；待錄、倒數 珊瑚 mic・<i>Tap the mic and repeat the sentence.</i>；錄好 綠 play_arrow・<i>Play it back. Retry, or Submit to get your score.</i>；錄音中、上傳、評分、評分後不放。錄音區原本那行重複的說明拿掉。</td></tr>
+        <tr><td>句卡提示</td><td>句卡左上原本的 MEANING／LISTEN &amp; REPEAT／PRACTICE SENTENCE 眉標換成一句提示：先播英文 藍 translate・<i>Listen to the English meaning first.</i>；播中文 藍 headphones・<i>Listen to the sentence.</i>；待錄、倒數 珊瑚 mic・<i>Tap the mic and repeat the sentence.</i>；錄音中、錄好了、上傳、評分、評分後不放。錄音區原本那行重複的說明拿掉。</td></tr>
         <tr><td>錄音中</td><td>狀態條＋珊瑚色 Stop（同 3.6）。</td></tr>
-        <tr><td>結束</td><td>完成卡拿掉，接統一結果頁（<code>result-proposal.html?type=cm</code>）。</td></tr>
+        <tr><td>結束</td><td>完成卡拿掉，接統一結果頁（3.7；<code>result-proposal.html?type=cm</code>）。結果頁按 Improve my score 回作答頁依序練（3.9）。</td></tr>
       </table>
 
       <h2 id="changes"><span class="num">4</span> 要改的地方</h2>
@@ -272,9 +329,10 @@
         <tr><td>M3</td><td><strong>開始頁</strong></td><td class="now">白卡</td><td class="to">統一起始卡＋Listen first（3.4）</td><td><code>shared/practice-list-mirroring-start-card.js</code></td></tr>
         <tr><td>M4</td><td><strong>聽整篇</strong></td><td class="now">每句自動播；<code>fullDialogueAudioRef</code> 沒有人播</td><td class="to">整篇攤開一次亮一句、先英文後中文、點句跳、播放列（3.5）</td><td><code>practice-content-list.js</code>、<code>message-list.js</code></td></tr>
         <tr><td>M5</td><td><strong>唸整篇</strong></td><td class="now">一句錄一次；再按麥克風停</td><td class="to">整篇錄一次、提詞機、狀態條＋Stop（3.6）</td><td><code>practice-content-list.js</code>、<code>src/components/record-button/record-button.js</code></td></tr>
-        <tr><td>M6</td><td><strong>結果頁</strong></td><td class="now">每句當下 V2 回饋；完成卡</td><td class="to">整頁結果頁，展開＝V2 回饋（3.7）</td><td><code>shared/practice-list-mirroring-complete-card.js</code>、沿用 <code>src/components/pronunciation-v2-feedback/*</code></td></tr>
-        <tr><td>M8</td><td><strong>Sentence 模式樣式</strong></td><td class="now">現行樣式</td><td class="to">同一套頂列、大面板、提示、狀態條＋Stop、統一結果頁（3.10）</td><td>同 M2、M3、M5、M6 的檔</td></tr>
-        <tr><td>M7</td><td><strong>單練、次數</strong></td><td class="now">沒有</td><td class="to">單練畫面、新分數頁、每句次數（3.8、3.9）</td><td><code>shared/mirroring-actions.js</code>、<code>shared/mirroring-average.js</code>（平均用每句最新分數）</td></tr>
+        <tr><td>M6</td><td><strong>結果頁</strong></td><td class="now">每句當下 V2 回饋；完成卡</td><td class="to">整頁結果頁：左清單右分數、三顆按鈕、返回箭頭＋離開提醒、列撐滿；展開＝V2 回饋（3.7）</td><td><code>shared/practice-list-mirroring-complete-card.js</code>、沿用 <code>src/components/pronunciation-v2-feedback/*</code></td></tr>
+        <tr><td>M8</td><td><strong>Sentence 模式樣式</strong></td><td class="now">現行樣式</td><td class="to">同一套頂列、大面板、提示、狀態條＋Stop、統一結果頁（3.11）</td><td>同 M2、M3、M5、M6 的檔</td></tr>
+        <tr><td>M7</td><td><strong>單練、次數</strong></td><td class="now">沒有</td><td class="to">單練畫面（My recording 左上、沒有參考音鈕）、新分數頁、每句次數（3.8、3.10）</td><td><code>shared/mirroring-actions.js</code>、<code>shared/mirroring-average.js</code>（平均用每句最新分數）</td></tr>
+        <tr><td>M9</td><td><strong>Improve my score</strong></td><td class="now">沒有</td><td class="to">結果頁主按鈕；依序練 Need practice、Next sentence／Back to result、中途停（3.9）</td><td>同 M6、M7；Sentence 模式 <code>practice-content-list.js</code>、<code>shared/mirroring-actions.js</code></td></tr>
       </table>
 
       <h2 id="open"><span class="num">5</span> 要問工程與 PM</h2>
@@ -282,15 +340,18 @@
         <tr><th style="width:28px">#</th><th style="width:60px">問誰</th><th>問題</th><th style="width:120px">影響</th></tr>
         <tr><td>1</td><td>後端</td><td>整篇一段錄音 → 每句一個分數：後端能把整篇錄音按句切開、各句照現行評嗎？還是前端錄的時候按句的時間切檔？現在上傳 <code>getUploadAudioSignedURL</code> 綁一句的 idx。</td><td>M5、M6</td></tr>
         <tr><td>2</td><td>後端</td><td>單練一句沿用現行單句評分（綁 idx），新分數寫回同一個 idx 可以嗎？</td><td>M7</td></tr>
-        <tr><td>3</td><td>後端</td><td>My last try 要放整篇錄音裡那一句的那段：後端能回每句在整篇錄音裡的起訖秒數，或每句另存一個音檔嗎？</td><td>M7</td></tr>
+        <tr><td>3</td><td>後端</td><td>單練頁的 My recording（還沒單練過時）要放整篇錄音裡那一句的那段：後端能回每句在整篇錄音裡的起訖秒數，或每句另存一個音檔嗎？</td><td>M7</td></tr>
         <tr><td>4</td><td>後端</td><td>整篇約 1 分鐘：上傳有沒有秒數／大小上限？評分要多久？</td><td>M5</td></tr>
         <tr><td>5</td><td>後端</td><td>每句的音高圖（pitch 檔）整篇錄音也會產嗎？一句一個還是整篇一個？</td><td>M6</td></tr>
         <tr><td>6</td><td>後端</td><td>老師的 review 頁、成績頁要怎麼顯示整篇模式（每句分數＋平均、單練過的句子）？</td><td>老師端</td></tr>
-        <tr><td>7</td><td>PM</td><td>單練次數跟整篇共用 Max tries（現在的設計），還是單練另外算？</td><td>3.9</td></tr>
+        <tr><td>7</td><td>PM</td><td>單練、Improve 的次數跟整篇共用 Max tries（現在的設計），還是另外算？</td><td>3.9、3.10</td></tr>
         <tr><td>8</td><td>PM</td><td>錄音環境太吵的提醒（<i>The recording environment is noisy…</i>）掛在整篇上，還是每一句展開時？</td><td>3.7</td></tr>
         <tr><td>9</td><td>PM</td><td>結果頁要不要放「聽整篇自己的錄音」？現在沒有。</td><td>3.7</td></tr>
         <tr><td>10</td><td>PM</td><td>Audio only 時 Reading unit 變灰（現在的設計），對嗎？</td><td>3.2</td></tr>
-        <tr><td>11</td><td>PM</td><td>單練的新分數直接蓋掉舊分數（現在的設計），還是留最高分？</td><td>3.8</td></tr>
+        <tr><td>11</td><td>PM</td><td>單練、Improve 的新分數直接蓋掉舊分數（現在的設計），還是留最高分？</td><td>3.8、3.9</td></tr>
+        <tr><td>12</td><td>PM</td><td>交給老師之後還能不能 Improve／單練？可以的話老師看到哪一次的分數？</td><td>3.7、3.9</td></tr>
+        <tr><td>13</td><td>PM</td><td>單練頁拿掉 Listen to the reader 之後聽不到標準音，要不要在句卡補一顆播放鈕？</td><td>3.8</td></tr>
+        <tr><td>14</td><td>前端</td><td>統一結果頁九種練習共用：其他練習的 Improve my score（重做錯題）還沒設計，要跟 Content Mirroring 一起上，還是先只開 Content Mirroring？</td><td>3.7、3.9</td></tr>
       </table>
 
       <h2 id="accept"><span class="num">6</span> 驗收</h2>
@@ -304,18 +365,27 @@
       <table>
         <tr><th style="width:28px">#</th><th style="width:280px">學生做什麼</th><th>畫面應該怎樣</th></tr>
         <tr><td>5</td><td>打開 Whole passage 的練習</td><td>統一起始卡：橘色小標、Listen first 預設開</td></tr>
-        <tr><td>6</td><td>Translation First 開著按 Start</td><td>先整篇英文、一次亮一句、藍色提示；播完接中文</td></tr>
+        <tr><td>6</td><td>Translation First 開著按 Start</td><td>先整篇英文、一次亮一句、藍色提示；播完接中文，中文沒有提示</td></tr>
         <tr><td>7</td><td>聽中文時點第 2 句</td><td>從第 2 句接著播；頂列句方塊跟著走</td></tr>
-        <tr><td>8</td><td>播完</td><td>「輪到你」：沒有句方塊；珊瑚色提示</td></tr>
+        <tr><td>8</td><td>播完</td><td>「輪到你」：沒有句方塊、沒有提示；右上句數和約幾分鐘</td></tr>
         <tr><td>9</td><td>按麥克風</td><td>3、2、1 → 高亮自己往前走；狀態條＋Stop</td></tr>
-        <tr><td>10</td><td>Stop → Submit</td><td>綠色提示＋Retry／Submit → 評分中蓋配對小遊戲</td></tr>
-        <tr><td>11</td><td>評分完</td><td>整頁結果頁：平均、Done well／Need practice、每句一列，Need practice 在上面有 Practice</td></tr>
+        <tr><td>10</td><td>Stop → Submit</td><td>錄好了沒有提示，Retry／Submit → 評分中蓋配對小遊戲</td></tr>
+        <tr><td>11</td><td>評分完</td><td>整頁結果頁：左邊每句一列（Need practice 在上面，有 Practice）、右邊平均和三顆按鈕 Improve my score／Submit to Teacher／Practice again；句子少時列撐滿到底</td></tr>
         <tr><td>12</td><td>點開一句 Done well</td><td>音高圖＋詞卡；展開區右下才有 Practice</td></tr>
-        <tr><td>13</td><td>第 4 句按 Practice</td><td>Attempt 1 / 3；Listen to the reader 在左上、My last try 在錄音鈕下；沒有圓點</td></tr>
-        <tr><td>14</td><td>錄 → Submit</td><td>NEW SCORE 60 → 80 ＋20 跟 Attempt 2 / 3 同一排；音高圖＋所有錯字一張卡</td></tr>
+        <tr><td>13</td><td>第 4 句按 Practice</td><td>Attempt 1 / 3；My recording 在課文卡左上；錄音鈕下只有 Tap to record this sentence；沒有圓點</td></tr>
+        <tr><td>14</td><td>錄 → Submit</td><td>NEW SCORE 60 → 80 ＋20 跟 Attempt 2 / 3 同一排；音高圖＋所有錯字一張卡，上下置中</td></tr>
         <tr><td>15</td><td>再練到第 3 次</td><td>新分數頁沒有 Try again；回結果頁那句 Practice 變灰</td></tr>
         <tr><td>16</td><td>Back to result</td><td>那句新分數、平均重算</td></tr>
-        <tr><td>17</td><td>Submit to Teacher</td><td>按鈕變 Sent to your teacher</td></tr>
+        <tr><td>17</td><td>回結果頁按 Improve my score</td><td>標題 Improve my score · 1 of 2；只練 Need practice 的句子</td></tr>
+        <tr><td>18</td><td>第 1 句評完</td><td>主按鈕 Next sentence；接第 2 句</td></tr>
+        <tr><td>19</td><td>最後一句評完 → Back to result</td><td>練過的句子 ↑ 新分數、平均重算；全部 Done well 時沒有 Improve，Submit to Teacher 變綠色</td></tr>
+        <tr><td>20</td><td>還沒交，按左上返回箭頭</td><td>跳 Leave without submitting to your teacher?；Stay 關掉、Leave 回列表</td></tr>
+        <tr><td>21</td><td>Submit to Teacher</td><td>按鈕變 Sent to your teacher；再按返回箭頭直接回列表</td></tr>
+        <tr><td>22</td><td>Sentence 模式：進到待錄</td><td>頂列句方塊；句卡左上珊瑚紅提示；左欄可展開</td></tr>
+        <tr><td>23</td><td>Sentence 模式：錄好了</td><td>句卡沒有提示</td></tr>
+        <tr><td>24</td><td>Sentence 模式：答完最後一句</td><td>接統一結果頁，沒有完成卡</td></tr>
+        <tr><td>25</td><td>Sentence 模式：結果頁按 Improve my score</td><td>回作答頁，只出 Need practice 的句子；頂列只剩那幾句；上方 Back to result</td></tr>
+        <tr><td>26</td><td>練完最後一句 → Back to result</td><td>回結果頁，練過的句子 ↑ 新分數</td></tr>
       </table>
 
       <h2 id="terms"><span class="num">7</span> 名詞對照</h2>
@@ -327,7 +397,9 @@
         <tr><td>提詞機</td><td>新的</td><td>錄音時高亮照 Speed 自己往前走</td></tr>
         <tr><td>句方塊</td><td>取代 <code>PracticeProgressBar</code></td><td>頂列 1–N 的小方塊</td></tr>
         <tr><td>單練</td><td>新的</td><td>結果頁按 Practice，只練那一句</td></tr>
-        <tr><td>My last try</td><td>新的</td><td>單練時放整篇錄音裡這一句那段</td></tr>
+        <tr><td>My recording（單練頁）</td><td>新的</td><td>單練時放上一次錄的這一句（還沒單練過＝整篇錄音裡這一句那段）</td></tr>
+        <tr><td>Improve my score</td><td>新的</td><td>結果頁主按鈕：依序只練 Need practice（80 分以下）的句子</td></tr>
+        <tr><td>離開提醒</td><td>新的</td><td>結果頁還沒交就按左上返回箭頭時跳出的確認框</td></tr>
         <tr><td>V2 回饋</td><td><code>V2FeedbackPanel</code>、<code>StudentPitchChart</code>、<code>WordFeedback</code></td><td>結論、字數、分數、音高圖、詞卡</td></tr>
         <tr><td>統一結果頁</td><td>取代 <code>PracticeListMirroringCompleteCard</code></td><td>九種練習共用的整頁結果</td></tr>
         <tr><td>Attempt／Max tries</td><td><code>DEFAULT_MAX_ATTEMPTS</code>、<code>resolveMaxAttempts</code></td><td>每句最多唸幾次（含整篇那次）</td></tr>
