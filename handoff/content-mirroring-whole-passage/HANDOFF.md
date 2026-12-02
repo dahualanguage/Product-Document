@@ -242,14 +242,7 @@
 - **改成新樣式**：
   - 頂列、大面板、開始頁跟第 3、4 節一樣（開始頁沒有 Listen first）。
   - 左欄課文清單：照現在可以收成 64px；淡綠底 `#F4FAF6`，正在唸那句是綠色左線＋淡綠底。
-  - 句卡左上原本的 MEANING／LISTEN & REPEAT／PRACTICE SENTENCE 眉標，換成一句提示：
-
-    | 狀態 | 顏色 | 文字 |
-    |---|---|---|
-    | 先播英文 | 藍 | *Listen to the English meaning first.* |
-    | 播中文 | 藍 | *Listen to the sentence.* |
-    | 待錄、倒數 | 珊瑚紅 | *Tap the mic and repeat the sentence.* |
-    | 準備中、錄音中、錄好了、上傳、評分、評分後 | — | 不放 |
+  - 句卡左上原本的 MEANING／LISTEN & REPEAT／PRACTICE SENTENCE 眉標拿掉。只有**先播英文**放一句藍色提示 *Listen to the English meaning first.*；準備中、播中文、待錄、倒數、錄音中、錄好了、上傳、評分、評分失敗、評分後都不放。
 
   - 錄音區原本那行重複的說明（*Listen & repeat the sentence.* 等）拿掉。
   - 錄音中：狀態條＋Stop（同第 6 節）。
@@ -259,8 +252,8 @@
 ## 12 · 提示的樣式（兩種模式共用）
 
 - 一個圓形實心圖示（36px，底部 3px 深色）＋一句話（Nunito 800 15px）；淡色底＋1.5px 同色系框、圓角 16。
-- 顏色照動作：聽＝藍 `#2F80ED`、錄＝珊瑚紅 `#FF5A6E`。
-- 哪些畫面有提示照第 5、6、11 節；沒寫的畫面不放。
+- 顏色：藍 `#2F80ED`。
+- 兩種模式都**只有先聽英文**（Translation first 開著時）有提示；其他畫面都不放。
 
 ---
 
@@ -296,7 +289,7 @@
 | 21b | 單練這次比之前低 | 新分數頁只放這次分數＋灰色 Best N；結果頁那句不變 |
 | 21c | 結果頁按 My recording | 播整篇錄音，按鈕變 Playing…，再按停 |
 | 21d | 錄音環境太吵 | 結果頁清單頂端一條黃色提醒 |
-| 22 | 打開 Sentence 模式的練習，進到待錄 | 頂列 18 個句方塊；句卡左上珊瑚紅提示；左欄可展開 |
+| 22 | 打開 Sentence 模式的練習，進到待錄 | 頂列 18 個句方塊；句卡沒有提示；左欄可展開 |
 | 23 | Sentence 模式錄音中 | 狀態條＋Stop |
 | 24 | Sentence 模式錄好了 | 句卡沒有提示 |
 | 25 | Sentence 模式答完最後一句 | 接統一結果頁，沒有完成卡 |
