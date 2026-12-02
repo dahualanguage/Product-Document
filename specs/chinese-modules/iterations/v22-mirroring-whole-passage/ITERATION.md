@@ -108,3 +108,4 @@
 - 互動版第一輪：播放用的高亮函式在每次重畫都跑，把「輪到你」的靜態課文也染成第一句綠、其餘灰——限制只在聽／錄兩個畫面動。
 | 兩端 | **spec 整份重寫**（2026-12-02）：照 v18 七節（原型與檔案／範圍／設計規格 3.1–3.9／要改的地方 M1–M7／要問工程與 PM 12 題／驗收 17 步／名詞對照）；學生端以 v26 mirroring-proposal.html 為準（本資料夾 proposal-student.html 降為舊樣式對照）；原本待定的 Max tries 併進 3.9（每句計次、整篇唸一次算一次）。老師端 proposal-teacher.html 整篇模式 Max tries ⓘ 改成每句計次的說法（原本寫 the passage）。改前備份 scratchpad v22-spec.pre-full.html、v22-teacher.pre-tries.html | 使用者「v22 Content Mirroring 整篇朗讀的也整理給我」 |
 | 兩端 | **打包 handoff/content-mirroring-whole-passage/**（2026-12-02）：HANDOFF.md（11 節＋驗收 20 步＋要問後端 6、前端 2）、teacher.html（proposal-teacher 複本）、student-whole-passage.html（v26 mirroring-proposal 複本）、student-sentence.html（v26 mirroring-sentence-proposal 複本）、mock.js、steps-content.js；素材改連線上網址、包內互連；spec 第 1 節加連結 | 使用者「我以為我們在包 Content Mirroring Whole passage mode」（前一句「打包全部 v18」我當成 v18 Free response） |
+| 兩端 | 提示文字先照現在的做（2026-12-02），交接包第 11 節拿掉「等 PM 看過」、spec 待問拿掉第 12 題；PM 要改再改 | 使用者「先這樣，pm 要改再改」 |
