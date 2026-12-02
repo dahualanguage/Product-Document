@@ -61,6 +61,7 @@ ESL 的 ESL_MIRRORING、ESL_SPELLING、READING_CHALLENGE_MIRRORING 不在中文�
 
 | 日期 | 改了什麼 | 說明 |
 |---|---|---|
+| 2026-12-02 | **重練不限次數、最高 90（老師可改）**：結果頁之後的單句 Practice、Improve my score 不限次數、不放 Attempt、一直有 Try again；重練分數最高到 CAP（`&cap=80…100`，預設 90），留最高分；Sentence 模式 Improve 評完一定能 Next sentence；Max tries 只管第一輪 | 使用者「Improve 的次數改成無限，但是最高就是 90（老師需要可以修改最高分）」 |
 | 2026-12-02 | Sentence 模式拿掉 *Listen to the sentence.*、*Tap the mic and repeat the sentence.*（播中文、待錄、倒數、評分失敗都不放）；兩種模式只剩先聽英文一句提示 | 使用者「一句一句練的引導句也拿掉」 |
 | 2026-12-02 | **PM 題回覆畫進 Content Mirroring**：結果頁清單頂端吵雜提醒（`&noisy=1`）、右欄計數底下 My recording 聽整篇錄音；單練待錄句子左邊綠色播放鈕放標準音；新分數留最高分（這次較低＝只放這次分數＋灰色 Best N，`&lower=1`）；交了之後再練出新分數，Sent 變回 Submit to Teacher 要再交；統一結果頁 Improve 只在 `type=cm` 出現 | 使用者以 PM 身分逐題回 |
 | 2026-12-02 | **Content Mirroring Improve 流程補完**：兩張流程總覽（mirroring-flow／mirroring-sentence-flow）多一段 Improve my score（依序練第 1 句 → 評完 Next sentence → Try again 照平常 → 最後一句 Back to result → 練完回結果頁）＋「沒交就按返回」一格；Sentence 模式 Improve 時頂端只剩要練的句方塊、上方有 Back to result 可中途停、Attempt 從 1 起算（第一輪已用掉一次）；Whole passage 多 `&improved=1` 深連結（低分句 +20、全部 Done well 時 Improve 收起、Submit 變綠） | 使用者「把 Content Mirroring Improve 的流程畫完」 |

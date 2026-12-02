@@ -46,7 +46,8 @@
 | 統一結果頁 | 取代 `PracticeListMirroringCompleteCard` | 九種練習共用的整頁結果 |
 | 大面板 | 新的 | 學生端：頂列和內容合成的一張半透明白卡 |
 | 提示 | 新的 | 學生端依狀態換顏色的一句話 |
-| Attempt／Max tries | `DEFAULT_MAX_ATTEMPTS`、`resolveMaxAttempts` | 每句最多唸幾次 |
+| Attempt／Max tries | `DEFAULT_MAX_ATTEMPTS`、`resolveMaxAttempts` | 第一輪能唸幾次（整篇／每句 Redo）；結果頁之後的重練不算 |
+| 重練最高分（Max score） | 新的 Settings 欄位 | 結果頁之後重練能拿到的最高分，80–100，預設 90 |
 
 ## 原型怎麼看
 
@@ -57,6 +58,7 @@
 | 第二步 Edit Sentences | [`teacher.html?step=2`](teacher.html?step=2) |
 | 第三步，Whole passage | [`teacher.html?step=3&unit=whole`](teacher.html?step=3&unit=whole) |
 | 第三步，Audio only（Reading unit 變灰） | [`teacher.html?step=3&audio=1&unit=whole`](teacher.html?step=3&audio=1&unit=whole) |
+| 第三步，重練卡 Max score 切到 85 | [`teacher.html?step=3&unit=whole&redomax=85`](teacher.html?step=3&unit=whole&redomax=85) |
 
 學生端 Whole passage（網址加 `&tts=0` 就不出聲）：
 
@@ -74,6 +76,7 @@
 | 單練新分數 | [`?screen=drill&s=4&d=scored`](student-whole-passage.html?screen=drill&s=4&d=scored) |
 | 結果頁，沒交就按返回 | [`?screen=result&leave=1`](student-whole-passage.html?screen=result&leave=1) |
 | 結果頁，錄音太吵 | [`?screen=result&noisy=1`](student-whole-passage.html?screen=result&noisy=1) |
+| 單練新分數，老師設最高 85 | [`?screen=drill&s=3&d=scored&cap=85`](student-whole-passage.html?screen=drill&s=3&d=scored&cap=85) |
 | 單練新分數，這次比較低（Best） | [`?screen=drill&s=4&d=scored&lower=1`](student-whole-passage.html?screen=drill&s=4&d=scored&lower=1) |
 | Improve：第 1 句 | [`?screen=drill&improve=1`](student-whole-passage.html?screen=drill&improve=1) |
 | Improve：第 1 句評完（Next sentence） | [`?screen=drill&improve=1&d=scored`](student-whole-passage.html?screen=drill&improve=1&d=scored) |
@@ -107,7 +110,8 @@
   - 第一行 Practice mode 旁邊、同一組，多一格 **Reading unit**：兩段切換 *Sentence｜Whole passage*，預設 Sentence。
   - Practice mode 選 Audio only 時，Reading unit 變灰、固定 Sentence（整篇朗讀要看得到課文）。
   - Translation first：照舊三選一。整篇模式開著時，學生先聽整篇英文、再聽整篇中文（不是每句交替）；Student view 的 Play 寫 *Play · English first · Normal · Xiaorou (Female)*。
-  - Max tries：數字照舊 1–5、預設 3。整篇模式的 ⓘ 改成 *How many times a student may read each sentence. Reading the whole passage counts as one; the rest are for practicing that sentence on its own.*
+  - Max tries：數字照舊 1–5、預設 3，只管第一輪（第 10 節）。ⓘ 整篇模式改成 *How many times a student may read the whole passage (default 3). Practicing sentences from the results page does not count.*；Sentence 模式照現在的說明，後面加 *Practicing from the results page does not count.*
+  - **重練卡（新）**：工具列底下另一張小卡。左邊綠色 trending_up 圖示＋ **Practice from results**；右邊 **MAX SCORE** 五段切換 *80｜85｜90｜95｜100*，預設 90。ⓘ：*Students can practice a sentence again from the results page as many times as they like. A redo can raise that sentence's score to this at most (default 90).* 兩種 Reading unit、Audio only 都有。
   - Student view：換成整篇課文卡；*Sentence x of N* 選單拿掉；底下計數寫 *6 sentences · read as one passage*。
 - **改哪裡**：`src/sections/practice/view/unified/steps/mirroring-step-two-section.js`、`mirroring-student-preview.js`
 
@@ -177,13 +181,13 @@
     - *N Done well*／*N Need practice* 兩顆計數。
     - 計數底下一顆 **My recording**（綠框小鈕）：放整篇唸的那段錄音；播放中換成 *Playing…*，再按停。只有 Whole passage 有。
     - 三顆按鈕，由上到下：
-      1. **Improve my score**：綠色主按鈕；有 Need practice 而且那些句子還有次數時才出現（第 9 節）。
+      1. **Improve my score**：綠色主按鈕；有 Need practice 時才出現（第 9 節）。
       2. **Submit to Teacher**：有 Improve 時是白底次按鈕，沒有 Improve 時變綠色主按鈕。按了變 *Sent to your teacher*。交了之後還能單練、Improve；練出新分數後變回 *Submit to Teacher*，要再交一次，老師看到的是最後一次交的。
       3. **Practice again**：白底次按鈕，從頭再練一次。
     - 原本的 *Back to Assignment List* 文字連結拿掉，改成左上的返回箭頭。
   - **吵雜提醒**：評分判定錄音環境太吵時，清單標題列底下一條黃色提醒（`#FFFBEB` 底、hearing_disabled 圖示）：*The recording environment is noisy. Scores may be less accurate.*（文字照產品現有的）。每句展開不另外放。
   - **離開提醒**：還沒按 Submit to Teacher 就按返回箭頭，蓋一層半透明綠灰底，中間一張白卡：標題 *Leave without submitting to your teacher?*，兩顆按鈕 **Leave**（白底）／**Stay**（綠色，預設焦點）。點底色或按 Esc＝Stay。已經交了就直接回列表，不跳。
-  - **Practice 鈕**：Need practice 的列上直接有 **Practice**；Done well 的要點開，才在展開區右下出現。次數用完變灰、不能按（第 10 節）。
+  - **Practice 鈕**：Need practice 的列上直接有 **Practice**；Done well 的要點開，才在展開區右下出現。不限次數（第 10 節）。
   - **點開一句**：跟產品現在每句的 V2 回饋一樣。
     - 結論（Perfect!／Good job!／Try again!）＋字數（N words to correct／to review／not detected）＋ *N / 100*。
     - 每詞一欄＋音高圖：*Your recording* 實線、*Model pronunciation* 虛線，縱軸是 semitone。
@@ -195,7 +199,7 @@
 
 - **現在**：沒有。
 - **改成**：
-  - **進入**：結果頁按 Practice。標題列 *Sentence 4 of 6*＋這一句的 *Attempt n / N*；底下 *Back to result*。整篇的錄音先收著，回結果頁還在。
+  - **進入**：結果頁按 Practice。標題列 *Sentence 4 of 6*，不放 Attempt（重練不限次數）；底下 *Back to result*。整篇的錄音先收著，回結果頁還在。
   - **待錄**：
     - 課文卡左上一顆 **My recording**（綠框鈕，放上一次錄的這一句：還沒單練過就是整篇錄音裡這一句那段）；右上 *Last score 60 /100*。播放中字換成 *Playing…*，再按一次停。
     - 句子左邊一顆**綠色播放鈕**（44px 圓，跟 Sentence 模式句卡同一顆）放標準音，播放中換停止圖示。跟 My recording 同時只放一個。
@@ -203,37 +207,36 @@
     - 錄音鈕底下只有 *Tap to record this sentence*。
   - **錄音中／評分中**：跟第 6 節一樣。**錄好了**不放提示。
   - **新分數**：
-    - **留最高分**。標題列中間 *NEW SCORE*，跟右邊 Attempt 同一排，左邊不放標題：
+    - **留最高分**，而且**最高到老師設的 Max score**（預設 90）。標題列中間 *NEW SCORE*，左邊不放標題：
       - 這次比之前最高分高：舊分數劃掉 → 新分數（Fredoka 56、照分數上色、彈出動畫）＋綠色 *+20*。
       - 沒有比較高：只放這次的分數＋灰色 *Best 60*；結果頁那句仍是最高分。
     - 底下：音高圖（不選詞、不能點，沒有 *Tap a word for details.*）＋**一張詞卡，列出所有有錯的詞**（紅、灰、黃，照句子順序，虛線分隔）。沒有錯字就只有音高圖。
     - 音高圖（＋詞卡）在標題列和底部按鈕之間上下置中；內容比空間高時從上往下排、可以捲。
     - 不放 Good job!／字數。
-    - 底部 *Try again*（還有次數才有）＋ *Back to result*。
+    - 底部 *Try again*（一直都有）＋ *Back to result*。
   - **回結果頁**：那句換成最高分（變高的話分數前面一個 ↑）、平均重算、分組跟著變。
 - **改哪裡**：`shared/mirroring-actions.js`、`shared/mirroring-average.js`（平均用每句最高分）
 
 ## 9 · 學生端：Improve my score（兩種模式）
 
 - **現在**：沒有。
-- **改成**：結果頁按 **Improve my score**，依序只練 Need practice 的句子（照結果頁清單的順序）；次數用完的句子跳過。
+- **改成**：結果頁按 **Improve my score**，依序只練 Need practice 的句子（照結果頁清單的順序）。不限次數。
   - **標題**：*Improve my score · 1 of N*（N＝這一輪要練幾句）。
   - **每一句**：
     - Whole passage：用第 8 節的單練畫面。
-    - Sentence：回到平常一句一句的作答頁（播 → 錄 → 送出 → V2 回饋），頂列句方塊只剩這一輪要練的句子。Attempt 從第一輪用掉的次數接著算。
-  - **評完**：後面還有句子，主按鈕是 **Next sentence**（接下一句）；最後一句是 **Back to result**。其他按鈕照平常：Whole passage 還有次數就有 *Try again*；Sentence 模式 Try again! 時只有 Redo，次數用完才放行。
+    - Sentence：回到平常一句一句的作答頁（播 → 錄 → 送出 → V2 回饋），頂列句方塊只剩這一輪要練的句子；不放 Attempt。
+  - **評完**：後面還有句子，主按鈕是 **Next sentence**（接下一句）；最後一句是 **Back to result**。Whole passage 一直有 *Try again*；Sentence 模式一直有 Redo，Try again! 也能直接 Next sentence。
   - **中途停**：畫面上方 *Back to result*，按了停下回結果頁，已經練過的句子保留最高分。
   - **交了之後**：還能按 Improve；練出新分數後要再交一次（第 7 節）。
-  - **回結果頁**：練過的句子換成最高分（變高的有 ↑）、平均重算、分組跟著變。還有 Need practice（而且有次數）就還有 Improve；全部 Done well 時 Improve 不出現，Submit to Teacher 變主按鈕。
+  - **回結果頁**：練過的句子換成最高分（變高的有 ↑）、平均重算、分組跟著變。還有 Need practice 就還有 Improve；全部 Done well 時 Improve 不出現，Submit to Teacher 變主按鈕。
   - 結果頁每列上的 Practice 照舊保留（只練某一句）。
 - **改哪裡**：結果頁同第 7 節；Whole passage 單練同第 8 節；Sentence 模式 `practice-content-list.js`、`shared/mirroring-actions.js`（Next 換成 Next sentence／Back to result）
 
-## 10 · 次數
+## 10 · 次數與重練最高分
 
-- **單位**：每句各自計次，上限＝老師設的 Max tries。
-- **怎麼算**：每句已用次數＝整篇唸過的次數＋這句單練送出的次數（Improve 練的也算）。例：Max tries 3、整篇唸 1 次，每句還能單練 2 次。
-- **顯示**：聽、唸、結果頁的 Attempt 是整篇唸過幾次；單練頁、Improve 頁的 Attempt 是這一句用了幾次。
-- **用完**：新分數頁不出現 Try again；結果頁那句的 Practice 變灰；Improve 跳過那句。
+- **第一輪**：老師設的 Max tries 只管第一輪。Whole passage＝整篇能唸幾次（Practice again 也算）；Sentence＝每句 Redo 幾次（照現在，用完自動放行）。聽、唸、Sentence 作答頁的 Attempt 照這個算。
+- **結果頁之後**：每列 Practice、Improve my score 不限次數，畫面上不放 Attempt。
+- **最高分**：重練拿到的分數最高到老師在重練卡設的 Max score（80–100，預設 90）；第一輪的分數不受影響（第一輪 95 就是 95）。結果頁每句留最高分。
 - **結束**：結果頁隨時可以 Submit to Teacher，不擋還沒過的句子。
 
 ## 11 · 學生端 Sentence 模式
@@ -264,7 +267,7 @@
 | 1 | New Content Mirroring → 選專案 → Next → Next | 第一、二步跟現在一樣 |
 | 2 | 第三步 Reading unit 選 Whole passage | Student view 換成整篇課文卡；沒有 Sentence x of N；底下 *6 sentences · read as one passage* |
 | 3 | Practice mode 切 Audio only | Reading unit 變灰、回到 Sentence |
-| 4 | 看 Max tries 的 ⓘ | 寫每句計次、整篇唸一次算一次 |
+| 4 | 看 Max tries 的 ⓘ；重練卡 Max score 切到 85 | ⓘ 寫整篇能唸幾次、結果頁之後的練習不算；重練卡預設 90，切到 85 後學生重練最高 85 |
 
 | # | 學生做什麼 | 畫面應該怎樣 |
 |---|---|---|
@@ -276,9 +279,9 @@
 | 10 | Stop → Submit | 錄好了沒有提示，Retry／Submit → 評分中蓋配對小遊戲 |
 | 11 | 評分完 | 整頁結果頁：左邊每句一列（Need practice 在上面，有 Practice）、右邊平均和三顆按鈕 Improve my score／Submit to Teacher／Practice again；句子少時列撐滿到底 |
 | 12 | 點開一句 Done well | 音高圖＋詞卡；展開區右下才有 Practice |
-| 13 | 第 4 句按 Practice | Attempt 1 / 3；My recording 在課文卡左上、句子左邊綠色播放鈕（標準音）；錄音鈕下只有 Tap to record this sentence；沒有圓點 |
-| 14 | 錄 → Submit | NEW SCORE 60 → 80 ＋20，跟 Attempt 2 / 3 同一排；音高圖＋所有錯字一張卡，上下置中 |
-| 15 | 再練到第 3 次 | 新分數頁沒有 Try again；回結果頁那句 Practice 變灰 |
+| 13 | 第 4 句按 Practice | 不放 Attempt；My recording 在課文卡左上、句子左邊綠色播放鈕（標準音）；錄音鈕下只有 Tap to record this sentence；沒有圓點 |
+| 14 | 錄 → Submit | NEW SCORE 60 → 80 ＋20；音高圖＋所有錯字一張卡，上下置中 |
+| 15 | 一直按 Try again | 不限次數；分數最高到 90（老師設的 Max score） |
 | 16 | Back to result | 那句新分數、平均重算 |
 | 17 | 回結果頁按 Improve my score | 標題 Improve my score · 1 of 2；只練 Need practice 的句子 |
 | 18 | 第 1 句評完 | 主按鈕 Next sentence；接第 2 句 |
@@ -307,6 +310,7 @@
 7. **Improve 寫回、留最高分、再交**：Improve 練的句子跟單練一樣寫回同一個 idx，但只在比較高時才更新（留最高分）；交了之後再練要能再交一次，老師看最後一次交的。後端怎麼存？卡住的：第 7、8、9 節。
 8. **整篇錄音回放**：結果頁要放整篇唸的那段錄音，需要留整篇的音檔 URL。卡住的：第 7 節。
 9. **吵雜判定**：整篇錄音的「太吵」要怎麼判（整篇一個，還是任一句判吵就算）？卡住的：第 7 節。
+10. **重練最高分欄位**：練習多一個設定 Max score（80–100，預設 90），存在練習上；評分寫回時要照它封頂（只封結果頁之後的重練，第一輪不封）。卡住的：第 2、8、10 節。
 
 ## 要問前端
 

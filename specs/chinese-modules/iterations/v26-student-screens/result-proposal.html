@@ -430,6 +430,7 @@ const checkDetail = (r) => { const v = r.v, o = v.o;
   return `${pipe(v)}${body}`; };
 /* 2026-12-02 Improve my score：依序只練 Need practice 的項目。Content Mirroring（Sentence 模式）→ mirroring-sentence-proposal 的 Improve 模式；
    這頁的 10 句照文字對到 Sentence 模式 18 句的句號。其他練習的重做流程下一輪畫（先停在這頁） */
+const RCAP = [80, 85, 90, 95, 100].includes(+qs.get('cap')) ? +qs.get('cap') : 90;   // 2026-12-02 老師設的重練最高分（預設 90）
 const CM_SENT_NO = [2, 3, 4, 5, 6, 7, 10, 11, 12, 17];
 const improveHref = (needs) => type === 'cm' ? `mirroring-sentence-proposal.html?screen=practice&state=playing&sent=${CM_SENT_NO[needs[0].k]}&improve=${needs.map(r => CM_SENT_NO[r.k]).join(',')}` : '#improve-next-round';
 const plural = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
@@ -438,7 +439,7 @@ const render = () => {
   /* 每列換成 { k, a, b, v（分數或 true/false）, np（需要練習） } */
   let rows = p.items.map(([a, b, v], k) => ({ k, a, b, v: S.perfect ? (typeof v === 'boolean' ? true : Math.max(v, 85)) : v }));
   /* 2026-12-02 &improved=1：從 Improve my score 練完回來——Need practice 的句子各 +20（假評分，同 Whole passage 單練），列上標 ↑ */
-  if (qs.get('improved') === '1' && type === 'cm') rows.forEach(r => { if (typeof r.v === 'number' && r.v < 80){ r.was = r.v; r.v = Math.min(100, r.v + 20); } });
+  if (qs.get('improved') === '1' && type === 'cm') rows.forEach(r => { if (typeof r.v === 'number' && r.v < 80){ r.was = r.v; r.v = Math.max(r.v, Math.min(RCAP, r.v + 20)); } });   // 留最高分、重練最高到 RCAP
   rows.forEach(r => { r.np = typeof r.v === 'boolean' ? !r.v : typeof r.v === 'object' ? !r.v.pass : r.v < 80; });
   const n = rows.length, nNp = rows.filter(r => r.np).length;
   const nums = rows.map(r => typeof r.v === 'boolean' ? (r.v ? 100 : 0) : typeof r.v === 'object' ? r.v.sc : r.v);

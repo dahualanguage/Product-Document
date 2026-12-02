@@ -20,6 +20,7 @@
 
 | 日期 | 題目 | 定案 |
 |---|---|---|
+| 2026-12-02 | 結果頁之後的重練次數與分數 | 單句 Practice、Improve 不限次數；分數最高到老師設的 Max score（工具列底下重練卡，80–100 每 5 分，預設 90）；Max tries 只管第一輪 |
 | 11-04 | 放哪 | **方案 3**：Mirroring 的 Settings 多一格 Reading unit: Sentence｜Whole passage，跟 Practice mode 分開兩軸（不是第三個 mode、不是新型別） |
 | 11-04 | 學生端長相 | **Karaoke**：整篇攤開，正在唸的位置跟著亮 |
 | 11-04 | 錄的時候 | **提詞機**：高亮照參考速度自己往前走，學生跟著唸 |

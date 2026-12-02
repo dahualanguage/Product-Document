@@ -1056,14 +1056,15 @@ const sw = (key, on, lg = false) => `<span class="sw ${lg ? 'lg' : ''} ${on ? 'o
 /* 2026-12-01 使用者「重練的次數照 Attempt 次數」：每句最多 3 次＝整篇唸過的次數＋這句單練的次數；用完就不能再單練 */
 const MAXA = 3;
 const sentAtt = (si) => S.attempt + (S.dcount[si] || 0);
+/* 2026-12-02 使用者「Improve 的次數改成無限，但最高就是 90（老師可以改）」：結果頁之後的重練（每列 Practice、Improve）不限次數、不計 Attempt；
+   分數最高到老師設的 Max score（80–100，預設 90，&cap=）；Max tries 只管整篇唸幾次 */
+const CAP = [80, 85, 90, 95, 100].includes(+qs.get('cap')) ? +qs.get('cap') : 90;
 /* 2026-12-02 使用者「Improve my score」：依序只練 Need practice 的句子（照清單順序），次數用完的句子跳過；練完一句接下一句，最後一句回結果頁 */
-const improveQueue = () => M.SENTENCES.map((_, i) => i).filter((i) => S.scores[i] < WEAK && sentAtt(i) < MAXA);
-const nextInQueue = () => { const k = S.queue.indexOf(S.ds); return k >= 0 ? S.queue.slice(k + 1).find((i) => sentAtt(i) < MAXA) : undefined; };
-const drillBtn = (si) => sentAtt(si) >= MAXA
-  ? `<button class="drillbtn" disabled aria-label="Sentence ${si + 1}: no attempts left"><span class="mi">mic</span>Practice</button>`
-  : `<button class="drillbtn" data-act="drill" data-si="${si}" aria-label="Practice sentence ${si + 1} on its own"><span class="mi">mic</span>Practice</button>`;
+const improveQueue = () => M.SENTENCES.map((_, i) => i).filter((i) => S.scores[i] < WEAK);
+const nextInQueue = () => { const k = S.queue.indexOf(S.ds); return k >= 0 ? S.queue[k + 1] : undefined; };
+const drillBtn = (si) => `<button class="drillbtn" data-act="drill" data-si="${si}" aria-label="Practice sentence ${si + 1} on its own"><span class="mi">mic</span>Practice</button>`;
 const titleRow = (title, att = S.attempt) => `<div class="trow"><div class="t">${title}</div><div class="r">
-  <span class="attempt">Attempt <b>${att}</b> / <i>${MAXA}</i></span>
+  ${att == null ? '' : `<span class="attempt">Attempt <b>${att}</b> / <i>${MAXA}</i></span>`}
   <span class="gearwrap"><button class="gear" data-act="gear"><span class="mi">settings</span></button>
   ${S.gear ? `<div class="gpanel"><div class="gh">Settings <span class="mi" data-act="gear" style="cursor:pointer">close</span></div>
     <div class="gr">Pinyin ${sw('py', S.py)}</div><div class="gr">Translation ${sw('tr', S.tr)}</div><div class="gr">Translation first ${sw('tfirst', S.tfirst)}</div>
@@ -1205,7 +1206,7 @@ const drillCard = (graded, lit) => {
 };
 screens.drill = () => {
   const head = `<div class="dtop"><button class="backlink" data-act="drillback"><span class="mi">arrow_back</span>Back to result</button></div>`;
-  let ttl = titleRow(S.d === 'scored' ? '' : S.queue.length ? `Improve my score · ${S.queue.indexOf(S.ds) + 1} of ${S.queue.length}` : `Sentence ${S.ds + 1} of ${N}`, sentAtt(S.ds));   // 2026-12-02：Improve 依序練時標第幾句
+  let ttl = titleRow(S.d === 'scored' ? '' : S.queue.length ? `Improve my score · ${S.queue.indexOf(S.ds) + 1} of ${S.queue.length}` : `Sentence ${S.ds + 1} of ${N}`, null);   // 2026-12-02 重練不限次數：單練／Improve 不放 Attempt   // 2026-12-02：Improve 依序練時標第幾句
   if (S.d === 'scored') ttl = ttl.replace('<div class="r">', `${nsHead()}<div class="r">`);   // 2026-12-01 使用者「把分數往上移，跟 Attempt 同一排」   // 2026-12-01 使用者「Sentence 4 of 6 也拿掉」（新分數頁）
   let area = '';
   if (S.d === 'ready') area = `<div class="recarea"><div class="wavez">${barsHtml('', WL)}<div class="rbwrap bounce"><button class="rb" data-act="drec"><span class="mi">mic</span></button></div>${barsHtml('', WR)}</div>
@@ -1216,12 +1217,12 @@ screens.drill = () => {
       <div style="display:flex;gap:16px;margin-top:4px"><button class="pill ghost" data-act="dretry"><span class="mi">refresh</span>Retry</button><span class="pulse"><button class="pill go" data-act="dsubmit">Submit</button></span></div></div>`;
   else if (S.d === 'scoring') area = `<div class="recarea"><div class="rbwrap"><span class="rings amber"></span><button class="rb proc"><span class="wv"><i style="height:16px"></i><i style="height:24px;animation-delay:.1s"></i><i style="height:32px;animation-delay:.2s"></i><i style="height:20px;animation-delay:.3s"></i></span></button></div>
       <div class="cap">Analyzing your pronunciation...</div></div>`;
-  const actions = S.d === 'scored' ? `<div class="actions">${sentAtt(S.ds) < MAXA ? `<button class="pill ghost" data-act="dagain"><span class="mi">refresh</span>Try again</button>` : ''}${nextInQueue() !== undefined ? `<span class="pulse"><button class="pill go" data-act="dnext">Next sentence<span class="mi">arrow_forward</span></button></span>` : `<span class="pulse"><button class="pill go" data-act="drillback"><span class="mi">arrow_back</span>Back to result</button></span>`}</div>` : '';
+  const actions = S.d === 'scored' ? `<div class="actions"><button class="pill ghost" data-act="dagain"><span class="mi">refresh</span>Try again</button>${nextInQueue() !== undefined ? `<span class="pulse"><button class="pill go" data-act="dnext">Next sentence<span class="mi">arrow_forward</span></button></span>` : `<span class="pulse"><button class="pill go" data-act="drillback"><span class="mi">arrow_back</span>Back to result</button></span>`}</div>` : '';
   return `<div class="card"><div class="right"><div class="rwrap">${ttl}${S.d === 'scored' ? '' : head}${drillCard(S.d === 'ready' || S.d === 'scored', S.d === 'record')}${area}${actions}</div></div></div>`;
 };
 /* 假評分：每次 +20（&lower=1 示範這次比較低：-10），上限 100。2026-12-02 PM 題 11：結果頁留最高分；題 12：交過之後又練出新分數，要再交一次（Sent → Submit to Teacher） */
 const drillScore = () => { const si = S.ds; S.dcount[si] = (S.dcount[si] || 0) + 1; if (S.redone[si] === undefined) S.redone[si] = S.scores[si];
-  const prevBest = S.scores[si], raw = Math.max(0, Math.min(100, prevBest + (S.lower ? -10 : 20)));
+  const prevBest = S.scores[si], raw = Math.max(0, Math.min(CAP, prevBest + (S.lower ? -10 : 20)));   // 重練最高到 CAP
   S.last[si] = { raw, prevBest }; S.scores[si] = Math.max(prevBest, raw); S.submitted = false; };
 const goDrill = (d) => { stopEngine(); clearTimeout(S.dMineT); if (S.dMineA) { S.dMineA.pause(); S.dMineA = null; } S.dMine = false; if (recAudio) { recAudio.pause(); recAudio = null; } S.screen = 'drill'; S.d = d; S.dPlaying = false;
   if (d === 'record'){ render(); startRecording(); return; }
@@ -1274,7 +1275,7 @@ const render = () => {
   document.querySelectorAll('.pc .pcs').forEach((b) => { const c = b.querySelector('.col[style*="outline"]'); if (c) b.scrollLeft = c.offsetLeft - b.clientWidth / 2 + c.offsetWidth / 2; });   // 選中的詞捲進來
   updateKaraoke();
   {
-    const links = [['開始', '?screen=start'], ['先聽英文', '?screen=listen&tfirst=1&phase=meaning&t=14'], ['聽·句3', '?screen=listen&t=20'], ['聽·翻譯', '?screen=listen&t=20&tr=1'], ['輪到你', '?screen=ready'], ['錄·句5', '?screen=record&t=40'], ['錄好了', '?screen=recorded'], ['評分中', '?screen=scoring'], ['結果', '?screen=result'], ['結果·展開句4', '?screen=result&open=4'], ['單練·句4', '?screen=drill&s=4'], ['單練·新分數', '?screen=drill&s=4&d=scored'], ['已交', '?screen=done'], ['返回·提醒框', '?screen=result&leave=1'], ['Improve 練完回來', '?screen=result&improved=1'], ['結果·吵雜提醒', '?screen=result&noisy=1'], ['單練·新分數比較低', '?screen=drill&s=4&d=scored&lower=1'], ['Improve·第1句', '?screen=drill&improve=1'], ['Improve·第1句新分數', '?screen=drill&improve=1&d=scored']];
+    const links = [['開始', '?screen=start'], ['先聽英文', '?screen=listen&tfirst=1&phase=meaning&t=14'], ['聽·句3', '?screen=listen&t=20'], ['聽·翻譯', '?screen=listen&t=20&tr=1'], ['輪到你', '?screen=ready'], ['錄·句5', '?screen=record&t=40'], ['錄好了', '?screen=recorded'], ['評分中', '?screen=scoring'], ['結果', '?screen=result'], ['結果·展開句4', '?screen=result&open=4'], ['單練·句4', '?screen=drill&s=4'], ['單練·新分數', '?screen=drill&s=4&d=scored'], ['已交', '?screen=done'], ['返回·提醒框', '?screen=result&leave=1'], ['Improve 練完回來', '?screen=result&improved=1'], ['結果·吵雜提醒', '?screen=result&noisy=1'], ['單練·新分數比較低', '?screen=drill&s=4&d=scored&lower=1'], ['單練·老師設最高 85', '?screen=drill&s=3&d=scored&cap=85'], ['Improve·第1句', '?screen=drill&improve=1'], ['Improve·第1句新分數', '?screen=drill&improve=1&d=scored']];
     document.getElementById('devbar').innerHTML = links.map(([t, h]) => `<a href="${h}" class="${location.search.split('&tts')[0] === h ? 'cur' : ''}">${t}</a>`).join(' · ');
   }
 };
@@ -1371,7 +1372,7 @@ if (deepT !== null && (S.screen === 'listen' || S.screen === 'record')) {
   if (S.screen === 'result' && S.open >= 0) setTimeout(scrollOpenRow, 0);   // 2026-11-16：深連結直接看新分數
   if (S.screen === 'drill') S.recSecs = 7;
   if (qs.get('leave') === '1' && S.screen === 'result') S.leave = true;
-  if (qs.get('improved') === '1' && S.screen === 'result') { M.SENTENCES.forEach((_, i) => { if (S.scores[i] < WEAK) { S.redone[i] = S.scores[i]; S.dcount[i] = 1; S.scores[i] = Math.min(100, S.scores[i] + 20); } }); }   // 2026-12-02 深連結：Improve 練完回來（低分句各 +20）   // 2026-12-02 深連結：提醒框
+  if (qs.get('improved') === '1' && S.screen === 'result') { M.SENTENCES.forEach((_, i) => { if (S.scores[i] < WEAK) { S.redone[i] = S.scores[i]; S.dcount[i] = 1; S.scores[i] = Math.min(CAP, S.scores[i] + 20); } }); }   // 2026-12-02 深連結：Improve 練完回來（低分句各 +20）   // 2026-12-02 深連結：提醒框
   if (S.screen === 'recorded' || S.screen === 'scoring' || S.screen === 'result' || S.screen === 'done') S.recSecs = 58;
   if (S.screen === 'result' || S.screen === 'done' || S.screen === 'scoring' || S.screen === 'drill') S.attempt = 1;
   render();

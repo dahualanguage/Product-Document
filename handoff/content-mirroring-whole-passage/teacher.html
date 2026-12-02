@@ -124,6 +124,11 @@ button{ font-family:inherit; cursor:pointer; }
 .win{ max-width:900px; margin:0 auto; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 16px 40px rgba(33,43,54,.18), 0 0 0 1px rgba(33,43,54,.06); }
 .winbar{ position:relative; height:34px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--divider); font-size:12px; font-weight:700; letter-spacing:.2px; color:var(--text2); }
 .winbar .mi{ position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:18px; color:var(--text3); }
+.toolbar + .toolbar, .rcard + .toolbar{ margin-top:12px; }
+/* 2026-12-02 使用者「Improve 次數無限、最高 90，老師可以改」：工具列底下一張小卡，設結果頁之後重練的最高分 */
+.rcard{ margin-top:12px; border:1px solid var(--divider); border-radius:16px; background:#fff; padding:12px 16px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.rcard .rh{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--text); margin-right:8px; }
+.rcard .rh .ic{ width:28px; height:28px; border-radius:8px; display:grid; place-items:center; background:rgba(0,203,97,.1); color:var(--primary-dark); } .rcard .rh .ic .mi{ font-size:18px; }
 .wfoot{ padding:10px 16px; font-size:12px; color:var(--text3); border-top:1px solid var(--divider); }
 
 /* ---------- 視窗裡的學生主欄（mirroring-student-preview.js） ---------- */
@@ -269,6 +274,7 @@ const T = {   // 老師的設定（practice 欄位）
   speed: 'Normal', speedChoice: false,
   voice: M.VOICES[0],
   maxTries: 3,
+  redoMax: [80, 85, 90, 95, 100].includes(+qs.get('redomax')) ? +qs.get('redomax') : 90,   // 2026-12-02 結果頁之後重練（Practice、Improve）的最高分，80–100 每 5 分，預設 90
 };
 const U = {   // 畫面狀態
   list: qs.get('list') === '1', gear: qs.get('gear') === '1', voiceMenu: false,
@@ -337,10 +343,13 @@ const toolbar = () => {
   /* 2026-12-02 跟學生端定案對齊：整篇模式 Max tries 也是每句算（整篇唸一次算一次，其餘是單練那句） */
   const row2 = `<div class="trow">
     <div class="tgroup">${ctl('Translation first', seg('tfirst', ['Yes', 'No', CHOICE], T.tfirst))}${ctl('Speed', speedChips)}${ctl('Voice', voicePill)}</div>
-    <div class="tgroup">${ctl('Max tries', `<div class="mt"><button data-act="tries" data-val="-1" ${T.maxTries <= 1 ? 'disabled' : ''}><span class="mi">remove</span></button><span>${T.maxTries}</span><button data-act="tries" data-val="1" ${T.maxTries >= 5 ? 'disabled' : ''}><span class="mi">add</span></button></div>`, (whole() ? `How many times a student may read each sentence. Reading the whole passage counts as one; the rest are for practicing that sentence on its own (default ${T.maxTries}).` : `How many times a student may retry one sentence before it is let through — the sentence then counts as passed (auto pass, default ${T.maxTries}).`))}</div>
+    <div class="tgroup">${ctl('Max tries', `<div class="mt"><button data-act="tries" data-val="-1" ${T.maxTries <= 1 ? 'disabled' : ''}><span class="mi">remove</span></button><span>${T.maxTries}</span><button data-act="tries" data-val="1" ${T.maxTries >= 5 ? 'disabled' : ''}><span class="mi">add</span></button></div>`, (whole() ? `How many times a student may read the whole passage (default ${T.maxTries}). Practicing sentences from the results page does not count.` : `How many times a student may retry one sentence before it is let through — the sentence then counts as passed (auto pass, default ${T.maxTries}). Practicing from the results page does not count.`))}</div>
   </div>`;
   return row1 + row2;
 };
+/* 2026-12-02 重練卡：結果頁的 Practice／Improve my score 不限次數，分數最高到這裡 */
+const redoCard = () => `<div class="rcard"><span class="rh"><span class="ic"><span class="mi">trending_up</span></span>Practice from results</span>
+  ${ctl('Max score', seg('redoMax', ['80', '85', '90', '95', '100'], String(T.redoMax)), `Students can practice a sentence again from the results page as many times as they like. A redo can raise that sentence's score to this at most (default 90).`)}</div>`;
 
 /* ---------- Student view ---------- */
 const showPinyin = () => !T.audio && (T.pinyin === CHOICE ? U.stuPinyin : T.pinyin === 'Shown');
@@ -392,13 +401,13 @@ const studentView = () => {
 };
 
 const renderSettings = () => {
-  document.getElementById('content').innerHTML = `<div class="toolbar">${toolbar()}
-    <div class="floor"><div class="win"><div class="winbar"><span class="mi">desktop_windows</span>Student view</div>${studentView()}</div></div>
+  document.getElementById('content').innerHTML = `<div class="toolbar">${toolbar()}</div>${redoCard()}
+    <div class="toolbar"><div class="floor" style="border-top:0"><div class="win"><div class="winbar"><span class="mi">desktop_windows</span>Student view</div>${studentView()}</div></div>
     <div class="wfoot">${T.audio ? 'Audio only' : whole() ? `${N} sentences · read as one passage` : `${N} sentences`}</div></div>`;
 };
 
 /* ---------- 換步（2026-11-16） ---------- */
-const LINKS = [['1 從頭', '?'], ['1 已選專案', '?step=1&proj=1'], ['1 沒內容', '?step=1&proj=2'], ['2 Splitting', '?step=2&gen=1'], ['2 Edit Sentences', '?step=2'], ['3 Sentence', '?step=3'], ['3 Whole passage', '?step=3&unit=whole'], ['3 Whole · English first', '?step=3&unit=whole&tfirst=1'], ['3 Audio only', '?step=3&audio=1&unit=whole'], ['3 清單展開', '?step=3&list=1']];
+const LINKS = [['1 從頭', '?'], ['1 已選專案', '?step=1&proj=1'], ['1 沒內容', '?step=1&proj=2'], ['2 Splitting', '?step=2&gen=1'], ['2 Edit Sentences', '?step=2'], ['3 Sentence', '?step=3'], ['3 Whole passage', '?step=3&unit=whole'], ['3 Whole · English first', '?step=3&unit=whole&tfirst=1'], ['3 Audio only', '?step=3&audio=1&unit=whole'], ['3 清單展開', '?step=3&list=1'], ['3 重練最高 85', '?step=3&unit=whole&redomax=85']];
 const render = () => {
   drawStepper();
   if (STEP < 3){ document.getElementById('content').innerHTML = V.render(STEP); document.getElementById('footer').innerHTML = V.footer(STEP); }
@@ -433,6 +442,7 @@ document.addEventListener('click', (e) => {
     else if (k === 'speed') { T.speed = v; T.speedChoice = false; }
     else if (k === 'speedChoice') T.speedChoice = true;
     else if (k === 'voice') { T.voice = v; U.voiceMenu = false; }
+    else if (k === 'redoMax') T.redoMax = +v;
     else T[k] = v;
     render(); return;
   }
