@@ -18,7 +18,7 @@
      ③ 考卷：所有題目一頁，左欄課文＋題號跳轉；選項隨時可改、不顯示對錯；口說可重錄、留最後一次；題目只聽時每題播放鈕＋剩幾次；底下 Submit
      ④ 時間：一個總倒數（每題型秒數 × 題數加總）；剩 1 分內琥珀；時間到自動交卷、考卷鎖住（2026-11-23 改，原本只提醒可繼續）
      ⑤ 交卷後才出成績：完成頁照現行，標題 Quiz Complete!
-   網址參數：?screen=intro|listen|paper|done · &art=listen 課文只聽 · &audio=1 題目只聽 · &ans=1 答了一部分 · &rec=N 第 N 題錄音中 · &tst=urgent|over
+   網址參數：?screen=intro|listen|paper|mid|speak|done（2026-11-26 分兩段：mid＝Part 1 交出、speak＝Part 2 口說 &si=N &sph=play|prep|rec） · &art=listen 課文只聽 · &audio=1 題目只聽 · &ans=1 答了一部分 · &rec=N 第 N 題錄音中 · &tst=urgent|over
    =========================================================================== -->
 <style>
 /* 提案新增 */
@@ -74,6 +74,9 @@
 .sticky{ position:sticky; top:0; display:flex; flex-direction:column; gap:16px; } .sticky .pcp{ position:static; } .sticky .pcp .dvd{ display:none; } .sticky .pcp-paper{ max-height:calc(100vh - 230px); border:0; border-radius:0; padding:0 4px 0 0; background:none; }   /* 2026-11-23：只留一個容器（使用者「不要有兩個容器」）——課文直接放在卡片裡，淡綠底改到卡片 */
 .sticky .pcp > .card{ background:linear-gradient(180deg,#F0FDF4,#fff 60%); }   /* 2026-11-23：拿掉 Project Content、課文區撐高（使用者） */
 .paper{ display:flex; flex-direction:column; gap:16px; }
+.warnbar{ position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; padding:12px 10px 12px 16px; border-radius:14px; background:#FFFBEB; border:1px solid #FCD34D; font-size:15px; box-shadow:0 6px 16px rgba(146,64,14,.10); }
+.warnbar .mi{ font-size:22px; color:#D97706; } .warnbar b{ color:#92400E; } .warnbar span:not(.mi){ color:#B45309; }
+.warnbar .x{ margin-left:auto; width:32px; height:32px; border:0; border-radius:8px; background:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; } .warnbar .x .mi{ font-size:20px; color:#B45309; } .warnbar .x:hover{ background:rgba(217,119,6,.1); }
 .pq{ border:2px solid transparent; } .pq.ok{ border-color:rgba(0,203,97,.35); }
 .qn{ font-size:13px; font-weight:800; color:var(--text2); }
 .prog .cnt{ margin-left:16px; margin-right:auto; }
@@ -88,6 +91,15 @@
 .tu-card{ width:100%; max-width:420px; padding:32px 28px 28px; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
 .tu-card .ic{ width:60px; height:60px; border-radius:50%; background:#FEE2E2; color:var(--error); display:inline-flex; align-items:center; justify-content:center; } .tu-card .ic .mi{ font-size:32px; }
 .tu-card h5{ font-size:22px; font-weight:800; color:#1E293B; } .tu-card p{ font-size:15px; color:var(--text2); margin-bottom:8px; }
+/* 2026-11-26 Timer 分兩段 */
+.parts{ display:flex; flex-direction:column; gap:8px; max-width:460px; margin:16px auto 0; }
+.parts > div{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 14px; border-radius:12px; background:#fff; border:1px solid var(--divider); font-size:14px; text-align:left; }
+.parts b{ font-weight:800; color:#1E293B; white-space:nowrap; } .parts span{ color:var(--text2); text-align:right; }
+.prog .part{ font-weight:800; color:#1E293B; font-size:15px; }
+.rec .rb.wait{ background:#F1F5F9; color:#64748B; box-shadow:none; cursor:default; }
+.rec .rb.live{ background:#DC2626; box-shadow:0 0 0 8px rgba(220,38,38,.15); cursor:default; }
+.rec small{ font-size:13px; color:var(--muted); } .rec .row{ display:flex; gap:8px; }
+.tchip.live{ background:#FEF2F2; color:#DC2626; } .tchip.live .mi{ color:#DC2626; }
 .intro-hd .tlim{ display:inline-flex; align-items:center; gap:4px; font-weight:700; color:var(--text); } .intro-hd .tlim .mi{ font-size:18px; color:var(--primary-d); }
 </style>
 </head>
@@ -121,16 +133,17 @@ const U = window.V17UI, M = U.M, esc = U.esc;
 const qs = new URLSearchParams(location.search);
 const QS = M.questions, N = QS.length;
 /* 老師端設定（mock）：每種題型每題秒數、播放次數——跟 proposal.html 第三步 Test Mode 卡的預設一樣 */
-const CFG = { secs:{ tf:30, mc:30, oe:30 }, plays:{ art:2, q:2 } };
+const CFG = { secs:{ tf:30, mc:30 }, oe:{ prep:15, rec:45 }, plays:{ art:2, q:2 } };   // 2026-11-26：rec＝每次錄音上限，可無限重錄，Part 2 不限時   // 2026-11-26：口說每題＝準備＋錄音
 const S = {
   screen: qs.get('screen') || 'intro',
-  tst: qs.get('tst') || '',   // ''｜urgent（剩 1 分內）｜over（時間到、還在作答）
+  tst: qs.get('tst') || '', warnX: false,   // ''｜urgent（剩 30 秒，2026-11-26 原本 1 分）｜over（時間到、還在作答）
   artListen: qs.get('art') === 'listen',
   audio: qs.get('audio') === '1',
   answers: {}, recs: {}, recIdx: qs.has('rec') ? +qs.get('rec') - 1 : null, py: false,
   playing: null,   // 'art'｜題號
   artUsed: 0, qUsed: {},   // 播了幾次（課文、每一題）
   auto: qs.get('screen') === 'listen',   // 開頭自動播課文那一次
+  sIdx: qs.has('si') ? Math.max(0, +qs.get('si') - 1) : 0, sPh: ['play','prep','rec','recd'].includes(qs.get('sph')) ? qs.get('sph') : (qs.get('audio') === '1' ? 'play' : 'prep'), sTake: 0, sDone: 0,   // 2026-11-26 Part 2
 };
 /* demo：&ans=1 先答一部分 */
 if (qs.get('ans') === '1'){ S.answers = { 0:'B', 1:'A', 3:'B', 4:'C' }; S.recs = { 7:12 }; if (S.artListen) S.artUsed = 1; }
@@ -139,7 +152,11 @@ if (S.screen === 'paper' && S.artListen && !S.artUsed) S.artUsed = 1;   // 進�
 if (S.screen === 'done') QS.forEach((q, k) => { if (q.t !== 'oe') S.answers[k] = k === 1 || k === 5 ? (q.ans === 'A' ? 'B' : 'A') : q.ans; });
 
 /* 2026-11-23 Design review：Test Mode 改名 Timer；整份像考卷（隨時跳、可改答案、口說可重錄）＋一個總時間（＝每題型秒數 × 題數加總）；時間到只提醒、可以繼續 */
-const total = QS.reduce((t, q) => t + CFG.secs[q.t], 0);
+/* 2026-11-26：使用者「把 Open answer 跟其他題型分開」——Part 1 閱讀（考卷＋總倒數）→ 中間頁 → Part 2 口說（每題準備＋錄音，可在同一段錄音時間裡重錄） */
+const RI = QS.map((q, k) => k).filter(k => QS[k].t !== 'oe'), SI = QS.map((q, k) => k).filter(k => QS[k].t === 'oe');
+const two = RI.length > 0 && SI.length > 0;
+const readT = RI.reduce((t, k) => t + CFG.secs[QS[k].t], 0), speakT = SI.length * (CFG.oe.prep + CFG.oe.rec);
+const total = readT;   // 2026-11-26：只算 Part 1
 const fmtMin = (s) => `${Math.max(1, Math.round(s / 60))} min`;
 const counts = ['tf', 'mc', 'oe'].map(t => [t, QS.filter(q => q.t === t).length]).filter(([, c]) => c);
 const hasOe = counts.some(([t]) => t === 'oe');
@@ -147,16 +164,19 @@ const left = (max, used) => Math.max(0, max - used);
 const pips = (max, used) => `<span class="pips" aria-label="${left(max, used)} of ${max} plays left">${Array.from({ length: max }, (_, k) => `<i class="${k < used ? 'used' : ''}"></i>`).join('')}</span>`;
 const leftTxt = (max, used) => { const n = left(max, used); return n === 0 ? 'No plays left' : `${n} ${n === 1 ? 'play' : 'plays'} left`; };
 const done = (k) => QS[k].t === 'oe' ? S.recs[k] != null : !!S.answers[k];
-const nDone = () => QS.filter((_, k) => done(k)).length;
+const nDone = () => RI.filter(done).length;   // 2026-11-26：考卷只算閱讀題
 const lead = '<span class="tpill"><span class="mi">timer</span>TIMED QUIZ</span>';
 
+const speakTxt = () => `${SI.length} ${SI.length === 1 ? 'question' : 'questions'} · No time limit`;
+const partsBox = () => `<div class="parts"><div><b>Part 1 · Reading</b><span>${RI.length} questions · Finish in ${fmtMin(readT).replace(' min', ' minutes')}</span></div><div><b>Part 2 · Speaking</b><span>${speakTxt()}</span></div></div>`;
 /* ① 開始頁：規則（使用者選「更短，合併兩條」） */
 const introScreen = () => {
   const rules = [   // 2026-11-23：使用者逐條看——拿掉時間、改答案、即時回饋三條，課文只留 Listen only 那句，題目講次數
     ['send', 'Your answers go to your teacher when you submit'],   // 2026-11-23：使用者「新增：這份作業寫完會直接繳交」——一直顯示
     S.artListen ? ['headphones', CFG.plays.art > 1 ? `The article plays once at the start. You can play it ${CFG.plays.art - 1} more ${CFG.plays.art - 1 === 1 ? 'time' : 'times'}` : 'The article plays once at the start'] : null,   // 2026-11-23：老師設的次數多於 1 時把剩下的次數寫進去（開頭那次算在內）
     S.audio ? ['replay', `Each question can be played ${CFG.plays.q} ${CFG.plays.q === 1 ? 'time' : 'times'}`] : null,
-    hasOe ? ['mic', 'You can re-record spoken answers'] : null,
+    hasOe ? ['mic', `Each recording can be up to ${CFG.oe.rec} seconds. You can listen and re-record`] : null,   // 2026-11-26
+    two ? ['lock', 'You can’t go back to Part 1 after you submit it'] : null,   // 2026-11-26
   ].filter(Boolean);
   const needs = [hasOe ? '<span><span class="mi">mic</span>Microphone</span>' : '', S.artListen || S.audio ? '<span><span class="mi">headphones</span>Headphones</span>' : ''].filter(Boolean);
   return `<div class="scroll"><div class="intro"><div class="card">
@@ -164,7 +184,8 @@ const introScreen = () => {
       <span class="ic"><span class="mi">assignment_turned_in</span></span><br>
       ${lead}
       <h4>${esc(M.name)}</h4>
-      <p>${N} questions · <b class="tlim"><span class="mi">timer</span>Finish in ${fmtMin(total).replace(' min', ' minutes')}</b></p>   <!-- 2026-11-23：使用者「看得出來要在五分鐘內寫完」 -->
+      <p>${N} questions${two || !RI.length ? '' : ` · <b class="tlim"><span class="mi">timer</span>Finish in ${fmtMin(total).replace(' min', ' minutes')}</b>`}</p>   <!-- 2026-11-23：使用者「看得出來要在五分鐘內寫完」 -->
+      ${two ? partsBox() : ''}
     </div>
     ${rules.length ? `<div class="rules"><h6>Before you start</h6><ul>
       ${rules.map(([ic, b]) => `<li><span class="mi">${ic}</span><b>${b}</b></li>`).join('')}
@@ -181,11 +202,14 @@ const introScreen = () => {
 const timerChip = () => {
   if (S.screen === 'listen') return `<span class="tchip paused"><span class="mi">timer</span>${U.mmss(total)}</span>`;
   if (S.tst === 'over') return `<span class="tchip err"><span class="mi">hourglass_bottom</span>Time’s up</span>`;   // 2026-11-23：時間到就交卷、不能再寫（使用者；取代「提醒但可以繼續」）
-  if (S.tst === 'urgent') return `<span class="tchip warn"><span class="mi">timer</span>${U.mmss(48)}</span>`;
+  if (S.tst === 'urgent') return `<span class="tchip warn"><span class="mi">timer</span>${U.mmss(28)}</span>`;   // 2026-11-26：剩 30 秒變黃（原本 1 分）
   return `<span class="tchip"><span class="mi">timer</span>${U.mmss(Math.round(total * .7))}</span>`;
 };
-const jumps = () => S.screen === 'paper' ? `<nav class="jmp" aria-label="Questions">${QS.map((q, k) => `<a href="#q${k + 1}" class="${done(k) ? 'ok' : ''}" aria-label="Question ${k + 1}${done(k) ? ', answered' : ''}">${k + 1}</a>`).join('')}</nav>` : '';   // 2026-11-23：題號選單搬到上面 timer 旁（使用者）
-const progBar = () => `<div class="prog">${lead}<span class="cnt"><b>${nDone()}</b> / <em>${N}</em> answered</span>${jumps()}${timerChip()}</div>`;
+const jumps = () => S.screen === 'paper' ? `<nav class="jmp" aria-label="Questions">${RI.map((k) => `<a href="#q${k + 1}" class="${done(k) ? 'ok' : ''}" aria-label="Question ${k + 1}${done(k) ? ', answered' : ''}">${k + 1}</a>`).join('')}</nav>` : '';   // 2026-11-23：題號選單搬到上面 timer 旁（使用者）
+const progBar = () => `<div class="prog">${lead}${two ? '<span class="part">Part 1 · Reading</span>' : ''}<span class="cnt"><b>${nDone()}</b> / <em>${RI.length}</em> answered</span>${jumps()}${timerChip()}</div>`;
+/* Part 2 倒數：唸題目時停著、準備倒數、錄音倒數（重錄不重置） */
+const sChip = () => S.sPh === 'rec' ? `<span class="tchip live"><span class="mi">mic</span>${U.mmss(27)}</span>` : '';   // 每次錄音都從 45 秒倒數；錄好後不計時
+const sBar = () => `<div class="prog">${lead}${two ? '<span class="part">Part 2 · Speaking</span>' : ''}<span class="cnt"><b>${S.sIdx + 1}</b> / <em>${SI.length}</em></span>${sChip()}</div>`;
 
 /* 左欄課文：Show＝整篇；Listen only＝播放鈕＋剩幾次（開頭自動播一次也算） */
 const leftPanel = () => {
@@ -223,19 +247,45 @@ const paperScreen = () => `${progBar()}
   <div class="scroll"><div class="ct"><div class="grid">
     <div class="sticky">${leftPanel()}</div>
     <div class="paper">
-      ${QS.map(qCard).join('')}
-      <div class="hand"><span>${nDone()} of ${N} answered</span><button class="btn ct-s lg" data-act="hand"><span class="mi">check</span>Submit</button></div>
+      ${S.tst === 'urgent' && !S.warnX ? `<div class="warnbar" role="status"><span class="mi">timer</span><b>30 seconds left</b><span>${RI.length - nDone()} ${RI.length - nDone() === 1 ? 'question' : 'questions'} unanswered</span><button class="x" data-act="warnx" aria-label="Close"><span class="mi">close</span></button></div>` : ''}   <!-- 2026-11-26：剩 30 秒提示條 -->
+      ${RI.map(k => qCard(QS[k], k)).join('')}
+      <div class="hand"><span>${nDone()} of ${RI.length} answered</span><button class="btn ct-s lg" data-act="hand"><span class="mi">check</span>${two ? 'Submit Part 1' : 'Submit'}</button></div>
     </div>
   </div></div></div>${S.tst === 'over' ? `<div class="tu-ov" role="alertdialog" aria-labelledby="tu-t"><div class="card tu-card">
     <span class="ic"><span class="mi">hourglass_bottom</span></span><h5 id="tu-t">Time’s up</h5>
-    <p>Your answers have been submitted. ${nDone()} of ${N} answered.</p>
-    <button class="btn ct-p lg" data-act="hand">See results</button></div></div>` : ''}`;   /* 2026-11-23：時間到＝自動交卷，考卷蓋一層不能再點 */
+    <p>${two ? 'Part 1 has been submitted' : 'Your answers have been submitted'}. ${nDone()} of ${RI.length} answered.</p>
+    <button class="btn ct-p lg" data-act="hand">${two ? 'Next: Speaking' : 'See results'}</button></div></div>` : ''}`;
+
+/* ④ 中間頁：Part 1 交出 → 學生按 Start Part 2 才開始第一題 */
+const midScreen = () => `<div class="scroll"><div class="intro"><div class="card">
+    <div class="intro-hd"><span class="ic"><span class="mi">task_alt</span></span><h4>Part 1 submitted</h4><p>${nDone()} of ${RI.length} answered</p>
+      <div class="parts"><div><b>Part 2 · Speaking</b><span>${speakTxt()}</span></div></div></div>
+    <div class="need" style="margin-bottom:0">You’ll need: <span><span class="mi">mic</span>Microphone</span></div>
+    <div class="intro-ft"><button class="btn ct-p lg full" data-act="part2"><span class="mi">mic</span>Start Part 2</button></div>
+  </div></div></div>`;
+
+/* ⑤ Part 2 口說：一題一題；題目只聽→先唸完 → 準備（不能跳過）→ 自動錄音（Re-record 不重置倒數、Done 提早送出） */
+const speakScreen = () => {
+  const k = SI[S.sIdx], q = QS[k], used = Math.max(S.sPh === 'play' ? 1 : 0, S.qUsed[k] || 0), on = S.playing === k || S.sPh === 'play';
+  const stemInner = S.audio
+    ? `<div class="astem"><span class="pb ${on ? 'on' : !left(CFG.plays.q, used) ? 'off' : ''}" data-act="playq" data-k="${k}" role="button" aria-label="Play the question"><span class="mi">${on ? 'graphic_eq' : 'play_circle'}</span></span>${pips(CFG.plays.q, used)}<small>${on ? 'Playing…' : leftTxt(CFG.plays.q, used)}</small></div>`
+    : `<h5>${esc(q.q)}</h5>`;
+  const ph = S.sPh === 'play' ? `<span class="rb wait"><span class="mi">headphones</span></span><span class="t">Listen to the question</span><small>You can record when it ends</small><button class="btn ol" data-act="sph">demo：播完<span class="mi">skip_next</span></button>`
+    : S.sPh === 'prep' ? `<span class="rb" data-act="srec" role="button" aria-label="Start recording"><span class="mi">mic</span></span><span class="t">Tap to record</span>`   // 2026-11-26：拿掉 Prepare，學生自己按
+    : S.sPh === 'rec' ? `<span class="rb live"><span class="mi">mic</span></span><span class="t"><b style="color:#DC2626">Recording</b></span><div class="row"><button class="btn ct-p" data-act="sstop"><span class="mi">stop</span>Stop</button></div>`
+    : `<div class="recd"><span class="pb ${S.playing === 'self' ? 'on' : ''}" data-act="sself" role="button" aria-label="Play your recording" style="cursor:pointer"><span class="mi">${S.playing === 'self' ? 'graphic_eq' : 'play_circle'}</span></span><b>Your recording · ${U.mmss(32)}</b></div><div class="row"><button class="btn ol" data-act="sredo"><span class="mi">replay</span>Re-record</button><button class="btn ct-p" data-act="sdone"><span class="mi">check</span>Submit answer</button></div>`;   // 2026-11-26：可聽自己的、可無限重錄、沒有 AI 追問或提示
+  return `${sBar()}<div class="scroll"><div class="ct"><div class="grid"><div class="sticky">${leftPanel()}</div>
+    <div class="paper"><div class="card pq"><div class="card-c">${U.chipsRow(q, `<span class="qn">Q${RI.length + S.sIdx + 1}</span>`)}${U.stem(q, stemInner)}<div class="rec">${ph}</div></div></div></div>
+  </div></div></div>`;
+};   /* 2026-11-23：時間到＝自動交卷，考卷蓋一層不能再點 */
 
 const render = () => {
   const area = document.getElementById('area');
   const y = area.querySelector('.scroll')?.scrollTop || 0;
   area.innerHTML = S.screen === 'intro' ? introScreen()
     : S.screen === 'listen' ? listenScreen()
+    : S.screen === 'mid' ? midScreen()
+    : S.screen === 'speak' ? speakScreen()
     : S.screen === 'done' ? U.completed({ qs: QS, answers: S.answers, title: 'Quiz Complete!', submit: false })
     : paperScreen();
   const sc = area.querySelector('.scroll'); if (sc && S.screen === 'paper') sc.scrollTop = y;
@@ -244,20 +294,29 @@ const render = () => {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
   const a = t.dataset.act, k = t.dataset.k !== undefined ? +t.dataset.k : null;
-  if (a === 'start') { if (S.artListen) { S.screen = 'listen'; S.auto = true; S.artUsed = 1; } else S.screen = 'paper'; }
-  if (a === 'autoend') { S.auto = false; S.screen = 'paper'; }
+  const toSpeak = () => { S.screen = 'speak'; S.sIdx = 0; S.sTake = 0; S.sPh = S.audio ? 'play' : 'prep'; S.tst = ''; };
+  if (a === 'start') { if (S.artListen) { S.screen = 'listen'; S.auto = true; S.artUsed = 1; } else if (RI.length) S.screen = 'paper'; else toSpeak(); }
+  if (a === 'autoend') { S.auto = false; if (RI.length) S.screen = 'paper'; else toSpeak(); }
+  if (a === 'part2') toSpeak();
+  if (a === 'sph') { if (S.sPh === 'play') { S.sPh = 'prep'; S.qUsed[SI[S.sIdx]] = Math.max(1, S.qUsed[SI[S.sIdx]] || 0); } }   // 題目唸完才能錄
+  if (a === 'sredo') { S.sTake++; S.sPh = 'rec'; }
+  if (a === 'sstop') S.sPh = 'recd';
+  if (a === 'srec') S.sPh = 'rec';
+  if (a === 'sself') { S.playing = 'self'; render(); setTimeout(() => { S.playing = null; render(); }, 1400); return; }
+  if (a === 'sdone') { if (S.sIdx >= SI.length - 1) S.screen = 'done'; else { S.sIdx++; S.sTake = 0; S.sPh = S.audio ? 'play' : 'prep'; } }
   if (a === 'playart') { if (S.playing === 'art') S.playing = null; else if (left(CFG.plays.art, S.artUsed)) { S.playing = 'art'; S.artUsed++; } }
   if (a === 'playq') { if (S.playing === k) S.playing = null; else if (left(CFG.plays.q, S.qUsed[k] || 0)) { S.playing = k; S.qUsed[k] = (S.qUsed[k] || 0) + 1; } }
+  if (a === 'warnx') { S.warnX = true; render(); return; }
   if (S.tst === 'over' && a !== 'hand') { return; }   // 時間到：考卷鎖住；正在錄的口說題停下、錄到的照樣送出（使用者定）
   if (a === 'sel') S.answers[+t.dataset.q] = t.dataset.k;   // 不顯示對錯、隨時可以改
   if (a === 'rec') S.recIdx = k;
   if (a === 'stop') { S.recs[k] = 12; S.recIdx = null; }
-  if (a === 'hand') S.screen = 'done';
+  if (a === 'hand') { if (S.screen === 'paper' && two) { S.screen = 'mid'; S.tst = ''; } else S.screen = 'done'; }   // 2026-11-26：分兩段時交 Part 1 → 中間頁
   if (a === 'py') S.py = !S.py;
   render();
 });
 
-const links = [['?screen=intro', '開始頁'], ['?screen=intro&art=listen&audio=1', '開始頁（課文＋題目只聽）'], ['?screen=listen&art=listen', '開頭自動播課文'], ['?screen=paper', '考卷'], ['?screen=paper&ans=1', '答了一部分'], ['?screen=paper&art=listen&audio=1&ans=1', '考卷（課文＋題目只聽）'], ['?screen=paper&ans=1&rec=9', '錄音中'], ['?screen=paper&ans=1&tst=urgent', '剩 1 分內'], ['?screen=paper&ans=1&tst=over', '時間到（自動交卷）'], ['?screen=done', '交卷後成績']];
+const links = [['?screen=intro', '開始頁'], ['?screen=intro&art=listen&audio=1', '開始頁（課文＋題目只聽）'], ['?screen=listen&art=listen', '開頭自動播課文'], ['?screen=paper', '考卷'], ['?screen=paper&ans=1', '答了一部分'], ['?screen=paper&art=listen&audio=1&ans=1', '考卷（課文＋題目只聽）'], ['?screen=paper&ans=1&rec=9', '錄音中'], ['?screen=paper&ans=1&tst=urgent', '剩 30 秒'], ['?screen=paper&ans=1&tst=over', '時間到（自動交卷）'], ['?screen=mid', 'Part 1 交出'], ['?screen=speak', 'Part 2 開始錄'], ['?screen=speak&sph=rec&si=2', 'Part 2 錄音中'], ['?screen=speak&sph=recd', 'Part 2 錄好了'], ['?screen=speak&audio=1', 'Part 2 題目只聽'], ['?screen=done', '交卷後成績']];
 document.getElementById('devbar').innerHTML = links.map(([h, l]) => `<a href="${h}" class="${location.search === h ? 'cur' : ''}">${l}</a>`).join(' · ');
 render();
 </script>

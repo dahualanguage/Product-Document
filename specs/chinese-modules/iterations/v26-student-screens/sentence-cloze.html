@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentence Cloze — v26 學生端基準（現行複刻）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="student-shell.css">
+<link rel="stylesheet" href="scramble.css">
+<!-- ===========================================================================
+   基準檔 —— 現行學生端 Sentence Cloze（/dashboard/assignments/content?type=SENTENCE_CLOZE）
+   產品上沒有自己的頁面：dispatcher 把 SENTENCE_CLOZE 也交給 SentenceScramblePractice（practiceType 傳進去），
+   同一套流程、次數、進度、交卷（submitSentenceScrambleAnswers）。
+   出處：dahua-dash origin/develop @ 81f9ceff（2026-11-23 fetch）
+     src/sections/assignments/content/index.js                     dispatcher；WORD_LOOKUP_PRACTICE_TYPES 沒有 SENTENCE_CLOZE → 不包查詞
+     src/sections/assignments/content/sentence-scramble/index.js   isCloze 分支：開始頁副標、題卡指示句、tokens／renderUnits／distractors 換成 toClozeQuestion
+     src/sections/assignments/content/sentence-scramble/helpers.js、completion-dialog.js
+     src/utils/sentence-cloze.js（toClozeQuestion：只有教學點那幾塊是空格，其他詞照句子印出來；錯誤詞跟答案一起打散）
+     src/utils/scramble-tokens.js、scramble-resume.js、scramble-preview.js
+     src/sections/assignments/content/shared/completion-card.js、performance-list.js、completion-actions.js、confetti.js
+     src/sections/assignments/content/vocabulary/practice-header.js、settings-panel.js；shared/practice-progress-bar.js
+     src/components/practice/practice-type-chip.js ＋ src/utils/practice-type-labels.js（SENTENCE_CLOZE 標籤 Sentence Cloze，#FCE7F3／#EC4899）
+     src/components/star-rating/star-rating.js；src/components/chinese-word-lookup/chinese-word.js（沒 provider 時只回純文字）
+     src/sections/student/practice/components/PracticeOutdatedDialog.js
+     src/enum/practices.js、src/config/practices.js、src/app/dashboard/layout.js（SENTENCE_CLOZE 也在 FULL_SCREEN_PRACTICE_TYPES）
+     src/theme/palette.js、typography.js、overrides/components/button.js、card.js、switch.js
+   樣式與畫法共用 scramble.css、scramble-common.js（跟 sentence-scramble.html 同一套）；假資料 scramble-mock.js（v17 課文「我的一天」，教學點與錯誤詞自擬）。
+   跟 Scramble 不一樣的地方（其餘全同 Scramble）：
+     · 開始頁標題 Sentence Cloze、副標「Listen, then pick the word that completes each sentence」
+     · 題卡指示句「Pick the word that completes the sentence.」
+     · 答案區：句子其他詞直接印出（拼音開時上面有拼音），只有教學點是空格（分開的點如 先……然后 是兩格）；標點自成一塊、不黏格子
+     · 池子＝答案＋老師打的錯誤詞一起打散；填滿空格後沒用到的錯誤詞還留在池子；Try Again 退回的詞跟剩下的錯誤詞一起重洗
+     · Correct! 框裡不列整句（沒有查詞 provider，wordLookup 是 null）；次數用完的紅框照樣列整句，但詞不能點
+     · 次數用完的提示字一樣寫「The correct order is shown below.」（沿用 Scramble 文案）
+     · 完成頁標題、星數、列表完全一樣；列表那句是整句（沒挖空）
+   現行行為（同 Scramble）：
+     · 開始頁 SENTENCES／~MIN、Show Pinyin 卡（老師設學生自選時）、Start Practice
+     · 進題自動播放、Listen to sentence 重播；翻譯預設顯示
+     · 點詞塊＝放進第一個空格，點格子＝退回；全部填滿才能 Check；答錯有次數＝Try Again（對的鎖住）；次數用完＝紅框＋正確整句
+     · 次數上限 > 1 才顯示 Attempt；答對或用完才出 Next／Finish；Settings 齒輪只在有學生自選項時出現
+     · 完成頁一般流程自動交出；從網址重開結果才多 Submit to Teacher
+   網址參數：?screen=start 開始頁（&choice=1 學生自選，&err=1 開始失敗）
+     ?i=N 第幾句（1 起）· &state=partial|filled|correct|wrong|retry|last · &max=N · &py=0 · &tr=hide · &choice=1&settings=1 · &noaudio=1 · &submiterr=1 · &outdated=1
+     ?screen=done · &points=N · &fin=retry|err · &reopen=1（&submitted=1）
+   沒畫／無法確認：
+     · 錯誤詞的拼音產品用 pinyin-pro 在瀏覽器現算，這裡寫死；開始頁背景 vocab-practice-bg.svg 從 dahua-dash public 複製
+     · 頭像用字母圓代替；Score 由後端算，這裡假設＝答對句數比例；打散順序固定種子
+   =========================================================================== -->
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="../../assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="area" id="area"></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="index.html" class="bl-home"><span class="mi">arrow_back</span>Index</a><b>基準</b>　v26 · 學生端 · Sentence Cloze · 同元件 <a href="sentence-scramble.html">Sentence Scramble ↗</a></span><span id="devbar"></span></div>
+
+<script>window.SCR_CFG = { type: 'SENTENCE_CLOZE' };</script>
+<script src="scramble-mock.js"></script>
+<script src="scramble-common.js"></script>
+</body>
+</html>

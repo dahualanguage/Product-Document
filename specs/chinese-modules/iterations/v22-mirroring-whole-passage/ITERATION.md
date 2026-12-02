@@ -106,3 +106,4 @@
 - 學生提案第一版唸過的句子用 class `done`，撞到完成卡的 `.done`（白底 440px 陰影），畫面多一塊白色殘影——我一度以為是 scrollIntoView 捲歪了，截圖證明不是；改名 `past`。
 - Karaoke 的「正在唸」一度落在標點上——跳過標點。
 - 互動版第一輪：播放用的高亮函式在每次重畫都跑，把「輪到你」的靜態課文也染成第一句綠、其餘灰——限制只在聽／錄兩個畫面動。
+| 兩端 | **spec 整份重寫**（2026-12-02）：照 v18 七節（原型與檔案／範圍／設計規格 3.1–3.9／要改的地方 M1–M7／要問工程與 PM 12 題／驗收 17 步／名詞對照）；學生端以 v26 mirroring-proposal.html 為準（本資料夾 proposal-student.html 降為舊樣式對照）；原本待定的 Max tries 併進 3.9（每句計次、整篇唸一次算一次）。老師端 proposal-teacher.html 整篇模式 Max tries ⓘ 改成每句計次的說法（原本寫 the passage）。改前備份 scratchpad v22-spec.pre-full.html、v22-teacher.pre-tries.html | 使用者「v22 Content Mirroring 整篇朗讀的也整理給我」 |

@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v26 · Content Mirroring Whole passage（學生端設計系統）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<script src="../v22-mirroring-whole-passage/mock.js"></script>
+<style>
+/* ===========================================================================
+   提案 —— 學生端 Content Mirroring 的「Whole passage」（老師在 Settings 把 Reading unit
+   切成 Whole passage 之後，學生看到的流程）。對照組：student-practice.html（現行一句一句）。
+   假資料共用 mock.js。殼、色票、句卡、錄音鈕、評分卡、完成卡全部沿用基準檔的 CSS，
+   這一版不動視覺識別；動的是「練習的單位」。
+
+   一句話：整篇課文攤開，正在唸的地方跟著亮（Karaoke）；聽一遍是學生自己選的，
+   錄的時候高亮照參考速度往前走（提詞機），唸完一次送出、一次評分。
+
+   流程（網址 ?screen=）：
+     start      開始卡 —— 多一列 Listen first（預設開；&listen=0 關掉）
+     listen     聽整篇 —— 高亮跟參考音檔走；&t=秒 停在那一刻（0–52）
+     ready      聽完了／跳過 —— YOUR TURN，錄音鈕待命
+     record     錄整篇 —— 提詞機在跑、錄音中；&t=秒
+     recorded   錄好了 —— 聽自己的、Retry／Submit
+     scoring    送出後等評分 —— 整篇比一句久，所以有說明 ＋ 產品本來就有的配對小遊戲（&game=0 關掉遊戲看底下）
+     result     結果 —— 六句精簡清單（編號・分數・一行句子・低分句 Practice），點一句展開拼音與逐詞三色（&open=N）＋ 平均 ＋ My recording／Redo／End Practice
+     drill      單練一句（從結果頁的 Practice 進來）
+     done       完成卡（Average ＝ 各句平均）
+   其他：&tr=1 翻譯開 · &py=0 拼音關 · &gear=1 齒輪面板
+   Translation first（2026-11-05 定）：&tfirst=1 開著 → 聽整篇分兩段：先整篇英文（&phase=meaning，藍色 Meaning 色票、英文整篇 Karaoke），
+   再整篇中文（phase 省略）。不是每句交替。開始卡與齒輪多一列 Translation first（Choice by student 時）。
+
+   **互動版（2026-11-05）**：不靠網址參數也能一路點過去——開始卡的開關、Start、暫停／跳過、錄音鈕（3 2 1）、停、
+   Retry／Submit、Redo／End、Practice Again 都是真的；聲音用瀏覽器 TTS（&tts=0 關）、錄音用 MediaRecorder；
+   評分是假的（等 4 秒）。網址參數留著當截圖深連結；底下的說明條有連結。
+
+   高亮（2026-11-16 改）：**一次亮一整句**，不逐詞——產品沒有字級時間軸（ai_word_boundaries 只在評分結果裡），
+   做不到斷詞逐一亮（使用者定）。還沒唸到的句子 #94A3B8（灰）、唸過 #0F172A（墨）、正在唸的整句 #16A34A 字 ＋ #E8FFF0 底
+   （現行左欄「正在唸的那句」同一個色票，content-window.js）。句的秒數在 mock.js 的 dur；提詞機的速度 ＝ 學生選的 Speed 或老師定的。
+
+   結果（2026-11-16 改，使用者定）：一句一個分數，大分數＝各句平均（完成卡寫 Average）。
+   整篇只能一起唸；結果頁分數低於 4 的句子旁邊有 Practice，點了只練那一句（聽 → 錄 → 送出 → 新分數），
+   回到結果頁那句換成新分數、平均重算。&screen=drill&s=N 第 N 句（1 起算）、&d=ready|record|recorded|scoring|scored。
+
+   評分 V2（2026-11-19，使用者「帶入評分系統 v2 沒有星星」）：中文現在交卷都是 DAHUA_V2，照產品的 V2 畫法——
+   分數 0–100 整數（mock 的 /5 × 20）、沒有星星；每句分數 chip 三階色 80／60（utils/score.js，跟 v23 同一套）；
+   展開一句＝V2FeedbackPanel 的頭（Perfect!／Good job!／Try again! ＋ 圓點數字 words to correct／to review）＋
+   StudentPitchChart 的一字一欄（拼音／字／狀態圓點，綠 check、黃 priority_high、紅 close；標點不佔欄）；
+   平均卡＝AVERAGE 78 /100 ＋ 一句話；完成卡照 completion-card.js AverageStatsCard scale=100（不畫星、Average: 78 / 100）。
+   Practice 門檻 4 → 80。音高圖與「點字看聲調」沒畫（整篇六句各一張圖太長，待定）。
+   =========================================================================== */
+*,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
+:root{
+  --green:#22C55E; --green-d:#16A34A; --wash:#E8FFF0; --ink:#0F172A; --ink2:#1E293B; --slate:#334155; --slate2:#475569; --muted:#64748B; --faint:#94A3B8;
+  --line:#E2E8F0; --line2:#EEF2F7; --divider:rgba(145,158,171,.2); --text2:#637381; --text3:#919EAB;
+  --g50:#F9FAFB; --g200:#E5E7EB; --g300:#D1D5DB; --g400:#9CA3AF; --g500:#6B7280;
+  --sgreen:#12A150; --sgreen-d:#0B7A3B; --sgreen-l:#DCF7E6; --sgreen-ink:#0B5B30; --gold:#FFC219; --coral:#FF5A6E;
+  --sink:#243B2E; --sink-soft:#5B7266; --sline:#E4EDE7; --font-d:'Fredoka',system-ui,sans-serif; --font-b:'Nunito',system-ui,sans-serif;
+}
+html,body{ height:100%; }
+body{ font-family:'Public Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:#212B36; line-height:1.5; -webkit-font-smoothing:antialiased; overflow:hidden;
+  background:radial-gradient(1200px 600px at 80% -10%, #DDEBFF 0%, transparent 60%), radial-gradient(900px 500px at -10% 110%, #E7F7EC 0%, transparent 55%), linear-gradient(160deg,#EFF5FB 0%, #EAF4EE 100%); }
+.mi{ font-family:'Material Icons Round'; font-weight:normal; font-style:normal; line-height:1; letter-spacing:normal; text-transform:none; white-space:nowrap; direction:ltr; display:inline-block; -webkit-font-feature-settings:'liga'; user-select:none; }
+button{ font-family:inherit; cursor:pointer; }
+
+/* ---------- 殼（同基準檔） ---------- */
+.shell{ display:grid; grid-template-columns:250px 1fr; gap:16px; height:100vh; padding:16px; }
+.side{ background:#fff; border-radius:20px; box-shadow:0 12px 26px -14px rgba(11,91,48,.45); display:flex; flex-direction:column; padding:20px 16px 16px; position:relative; overflow:hidden; font-family:var(--font-b); color:var(--sink); }
+.side::before{ content:""; position:absolute; inset:0 0 auto 0; height:120px; background:radial-gradient(120% 90% at 20% 0%, rgba(18,161,80,.10), transparent 70%); pointer-events:none; }
+.brand{ display:flex; align-items:center; gap:9px; padding:4px 8px 22px; position:relative; }
+.brand .logo{ width:40px; height:40px; border-radius:13px; flex:none; background:#fff; display:grid; place-items:center; box-shadow:0 6px 14px -4px rgba(18,161,80,.35), inset 0 0 0 1.5px var(--sline); }
+.brand .logo img{ width:30px; height:30px; object-fit:contain; display:block; }
+.brand b{ font-family:var(--font-d); font-weight:700; font-size:21px; letter-spacing:.3px; background:linear-gradient(90deg,var(--sgreen-d),#2CB763); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.nav{ display:flex; flex-direction:column; gap:4px; position:relative; }
+.nav a{ display:flex; align-items:center; gap:13px; padding:12px 13px; border-radius:16px; color:var(--sink-soft); font-weight:800; font-size:14.5px; text-decoration:none; position:relative; }
+.nav a .ic{ width:24px; display:flex; justify-content:center; filter:grayscale(.4); }
+.nav a .ic .mi{ font-size:20px; color:var(--sgreen); }
+.nav a.on{ background:linear-gradient(100deg,var(--sgreen-l),#EAF9EF); color:var(--sgreen-ink); box-shadow:inset 0 0 0 1.5px #BEEBCE; }
+.nav a.on .ic{ filter:none; }
+.nav a.on::before{ content:""; position:absolute; left:-16px; top:50%; transform:translateY(-50%); width:5px; height:22px; border-radius:0 6px 6px 0; background:var(--sgreen); }
+.side .grow{ flex:1; min-height:14px; }
+.stats{ display:flex; flex-direction:column; gap:9px; }
+.stat{ display:flex; align-items:center; gap:11px; padding:11px 13px; border-radius:16px; font-weight:900; }
+.stat .mi{ font-size:23px; }
+.stat .k{ font-size:11px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; opacity:.75; }
+.stat .v{ font-family:var(--font-d); font-weight:600; font-size:20px; line-height:1; }
+.stat .col{ display:flex; flex-direction:column; gap:2px; }
+.stat.gold{ background:linear-gradient(100deg,#FFF6DC,#FFEFC0); color:#8A6300; box-shadow:inset 0 0 0 1.5px #FCE29A; } .stat.gold .mi{ color:var(--gold); }
+.stat.coral{ background:linear-gradient(100deg,#FFE9EC,#FFDCE1); color:#B23146; box-shadow:inset 0 0 0 1.5px #FFC3CC; } .stat.coral .mi{ color:var(--coral); }
+.report{ margin-top:12px; text-align:center; font-size:12px; font-weight:800; color:#C0576A; text-decoration:none; }
+.mainwrap{ display:flex; flex-direction:column; min-width:0; border-radius:20px; overflow:hidden; box-shadow:0 26px 60px -24px rgba(11,60,35,.55); background:#E8EEF4; }
+.hdr{ height:80px; flex:none; display:flex; align-items:center; justify-content:flex-end; padding:0 24px; background:rgba(255,255,255,.6); }
+.hdr .av{ width:36px; height:36px; border-radius:50%; background:#BBF1D0; color:#00A749; font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:center; }
+
+.area{ position:relative; flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:#E8EEF4; }
+.prog{ display:flex; align-items:center; gap:8px; padding:0 24px 8px; background:#fff; border-bottom:1px solid var(--divider); flex:none; }
+.prog .track{ flex:1; height:6px; border-radius:999px; background:#E2E8F0; overflow:hidden; }
+.prog .fill{ height:100%; border-radius:999px; background:linear-gradient(90deg,#77ED8B 0%,#22C55E 100%); }
+.prog .num{ font-size:14px; color:#64748B; flex:none; }
+.prog .num b{ font-weight:800; font-size:18px; color:#22C55E; }
+.prog .num i{ font-style:normal; font-weight:700; color:#0F172A; }
+.pad{ flex:1; display:flex; flex-direction:column; overflow:hidden; padding:16px; }
+.card{ flex:1; min-height:0; overflow:hidden; border-radius:24px; background:#fff; display:flex; flex-direction:row; box-shadow:0 0 2px rgba(145,158,171,.2), 0 12px 24px -4px rgba(145,158,171,.12); }
+
+/* ---------- 主欄（整篇模式沒有左欄：課文本身就是主欄） ---------- */
+.right{ flex:1; min-width:0; height:100%; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+.rwrap{ width:100%; height:100%; display:flex; flex-direction:column; min-height:0; }
+.trow{ display:flex; align-items:center; justify-content:space-between; padding:12px 24px 4px; flex:none; }
+.trow .t{ font-size:16px; font-weight:800; color:#1E293B; }
+.trow .r{ display:flex; align-items:center; gap:8px; }
+.attempt{ font-size:14px; color:#64748B; font-weight:600; }
+.attempt b{ color:#16A34A; font-weight:800; } .attempt i{ font-style:normal; font-weight:800; }
+.gearwrap{ position:relative; }
+.gear{ width:48px; height:48px; border-radius:24px; border:0; background:#fff; color:#64748B; box-shadow:0 12px 32px rgba(148,163,184,.18); display:flex; align-items:center; justify-content:center; }
+.gear .mi{ font-size:20px; }
+.gpanel{ position:absolute; top:56px; right:0; width:220px; border-radius:24px; background:#fff; box-shadow:0 12px 32px rgba(148,163,184,.18); overflow:hidden; z-index:20; }
+.gpanel .gh{ display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid #EEF2F7; font-size:14px; font-weight:700; color:#334155; }
+.gpanel .gh .mi{ font-size:18px; color:#94A3B8; }
+.gpanel .gr{ display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid #EEF2F7; font-size:14px; font-weight:600; color:#475569; }
+.gpanel .gr:last-child{ border-bottom:0; }
+.gpanel .gr small{ font-size:13px; font-weight:500; }
+.sw{ width:30px; height:18px; border-radius:9px; background:#C4CDD5; position:relative; flex:none; }
+.sw::after{ content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+.sw.on{ background:#00CB61; } .sw.on::after{ left:14px; }
+.sw.lg{ width:46px; height:26px; border-radius:13px; } .sw.lg::after{ width:22px; height:22px; } .sw.lg.on::after{ left:22px; }
+
+/* ---------- 課文卡：句卡的殼（message-list.js A 的色票與圓角）裝整篇 ---------- */
+.msgs{ flex:1; min-height:0; overflow:hidden; padding:8px 24px 16px; display:flex; flex-direction:column; gap:16px; }
+.pcard{ flex:1; min-height:0; border-radius:24px; border:1px solid; display:flex; flex-direction:column; box-shadow:0 8px 20px rgba(15,23,42,.04); overflow:hidden; }
+.pcard.active{ box-shadow:0 18px 42px rgba(15,23,42,.08); }
+.pcard.practice{ background:#F0FAF4; border-color:#D1FAE5; --c:#22C55E; }
+.pcard.repeat{ background:#F0FAF4; border-color:#86EFAC; --c:#16A34A; }
+.pcard.listen{ background:#EFF6FF; border-color:#BFDBFE; --c:#2563EB; }
+.pcard.result{ background:#fff; border-color:var(--divider); --c:#22C55E; }
+.pcard .meta{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:24px 32px 0; flex:none; }
+.pcard .meta .l{ display:flex; align-items:center; gap:8px; }
+.pcard .meta .ic{ width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.75); display:flex; align-items:center; justify-content:center; color:var(--c); }
+.pcard.result .meta .ic{ background:#F0FAF4; }
+.pcard .meta .ic .mi{ font-size:20px; }
+.pcard .meta .lbl{ font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:.6px; color:var(--c); line-height:1.2; }
+.pcard .meta .hlp{ font-size:12px; color:#637381; font-weight:600; margin-top:2px; }
+.pcard .meta .cnt{ font-size:12px; color:#637381; font-weight:600; white-space:nowrap; }
+.pcard .meta .cnt b{ color:var(--c); }
+.passage{ position:relative; flex:1; min-height:0; overflow:auto; padding:20px 32px 28px; }
+.passage::-webkit-scrollbar{ width:6px; } .passage::-webkit-scrollbar-thumb{ background:rgba(0,0,0,.15); border-radius:3px; }
+.sen{ display:block; padding:6px 10px; margin:0 -10px; border-radius:12px; transition:background .2s; }
+.sen.cur{ background:#E8FFF0; }
+.sen .ws{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:0 6px; }
+.w{ display:inline-flex; flex-direction:column; align-items:center; line-height:1; }
+.w .py{ font-size:13px; font-style:italic; color:#637381; line-height:1.2; white-space:nowrap; min-height:15px; }
+.w .zh{ font-size:28px; font-weight:800; line-height:1.5; white-space:pre; color:#0F172A; border-bottom:3px solid transparent; }
+.w.punct .zh{ color:#94A3B8; }
+.sen.todo .w .zh{ color:#94A3B8; }
+.sen.todo .w .py{ color:#C4CDD5; }
+.sen.cur .w .zh{ color:#16A34A; }   /* 2026-11-16：整句一起亮，不逐詞 */
+.sen.cur .w.punct .zh{ color:#86EFAC; }
+.sen .tr{ display:block; font-size:13px; color:#637381; margin:2px 0 4px; }
+/* 先聽英文：整篇英文的 Karaoke（message-list.js 的 Meaning 色票 #1E3A8A） */
+.sen.en{ font-size:24px; font-weight:800; line-height:1.55; color:#1E3A8A; padding:8px 12px; margin:0 -12px 4px; }
+.sen.en.todo{ color:#94A3B8; }
+.sen.en.cur{ background:#DBEAFE; }
+.sen.todo .tr{ color:#C4CDD5; }
+/* 結果：逐詞三色（graded-sentence.js） */
+.pcard.result .w .zh{ color:#374151; }
+.pcard.result .w.punct .zh{ color:#94A3B8; }
+.pcard.result .w.correct .zh{ color:#22C55E; }
+.pcard.result .w.warning .zh{ color:#F59E0B; }
+.pcard.result .w.incorrect .zh{ color:#EF4444; }
+.pcard.result .w .dot{ width:12px; height:12px; border-radius:50%; margin-top:2px; display:flex; align-items:center; justify-content:center; color:#fff; }
+.pcard.result .w .dot .mi{ font-size:9px; }
+.bg-correct{ background:#22C55E; } .bg-warning{ background:#F59E0B; } .bg-incorrect{ background:#EF4444; }
+/* 2026-11-16：結果頁每句一個分數 ＋ 低分句的 Practice */
+/* 2026-11-16 方案 B：先看六句的精簡清單（編號・分數・一行句子・Practice），點一列才展開拼音與逐詞三色 */
+.rlist{ display:flex; flex-direction:column; gap:6px; }
+.rrow{ border-radius:14px; border:1px solid var(--line2); background:#fff; overflow:hidden; }
+.rrow.weak{ background:#FFF7F7; border-color:#FECACA; }
+.rrow.redone{ background:#F0FDF4; border-color:#BBF7D0; }
+.rrow.open{ box-shadow:0 8px 20px rgba(15,23,42,.06); }
+.rhead{ width:100%; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 14px; border:0; background:transparent; text-align:left; cursor:pointer; }
+.rhead:hover{ background:rgba(15,23,42,.02); }
+.rhead .num{ width:22px; flex:none; text-align:right; font-size:13px; font-weight:800; color:#94A3B8; font-variant-numeric:tabular-nums; }
+.rhead .line{ flex:1; min-width:0; font-size:18px; font-weight:700; color:#1E293B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rhead .chev{ flex:none; font-size:22px; color:#94A3B8; transition:transform .15s; }
+.rrow.open .rhead .chev{ transform:rotate(180deg); }
+.rdetail{ padding:2px 16px 14px 48px; border-top:1px dashed var(--line); }
+.rdetail .sen{ display:block; padding:10px 0 0; margin:0; }
+.rdetail .tr{ margin-top:6px; }
+/* B：六句要一眼看完——列再緊、平均卡壓成一條（2026-11-16） */
+.rlist{ gap:5px; }
+.rhead{ padding:7px 12px 7px 14px; }
+.rhead .line{ font-size:17px; }
+.rhead .schip{ height:26px; width:84px; flex:none; font-size:14px; }   /* 固定寬：單練過多一個箭頭也對齊 */
+.rhead .drillbtn{ height:30px; }
+.pcard.result .passage{ padding:12px 32px 16px; }
+.pcard.result .meta{ padding-top:18px; }
+.fb.compact{ min-height:0; }
+.fb.compact .score{ flex-direction:row; gap:12px; padding:10px 20px; }
+.fb.compact .score .big b{ font-size:26px; }
+.fb.compact .score .verdict{ margin-top:0; }
+.fb.compact .detail{ padding:10px 20px; gap:6px; }
+.sscore{ flex:none; display:flex; align-items:center; gap:8px; }
+.schip{ min-width:52px; height:30px; padding:0 10px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; gap:3px; font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; }
+.schip small{ font-size:11px; font-weight:700; opacity:.7; }
+.schip.hi{ background:#DCFCE7; color:#15803D; } .schip.mid{ background:#FEF3C7; color:#B45309; } .schip.lo{ background:#FEE2E2; color:#B91C1C; }
+.schip .mi{ font-size:14px; }
+.drillbtn{ height:32px; padding:0 12px; border-radius:999px; border:1.5px solid #22C55E; background:#fff; color:#16A34A; font-size:13px; font-weight:800; display:inline-flex; align-items:center; gap:4px; }
+.drillbtn .mi{ font-size:17px; } .drillbtn:hover{ background:#F0FDF4; }
+.fb .score .avglbl{ font-size:11px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:#94A3B8; }
+/* 2026-11-19 評分 V2：一字一欄（student-pitch-chart.js）＋ 結果一行（sentence-result-header.js） */
+.v2h{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; padding:10px 0 4px; }
+.v2h .res{ font-size:18px; font-weight:800; color:#212B36; }
+.v2h .res.perfect{ color:#22C55E; } .v2h .res.retry{ color:#EF4444; }
+.v2p{ display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#637381; }
+.v2p b{ font-size:15px; font-weight:800; }
+.v2dot{ width:14px; height:14px; border-radius:50%; flex:none; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+.v2dot .mi{ font-size:10px; }
+.v2-green{ background:#22C55E; } .v2-yellow{ background:#F59E0B; } .v2-red{ background:#EF4444; } .v2-grey{ background:#9CA3AF; }
+.vcols{ display:flex; flex-wrap:wrap; gap:6px 4px; padding:6px 0 2px; }
+.vc{ min-width:30px; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.vc .py{ font-size:14px; color:#637381; line-height:1.2; white-space:nowrap; min-height:17px; }
+.vc .zh{ font-size:22px; font-weight:700; line-height:1.2; }
+.vc.c-green .zh{ color:#22C55E; } .vc.c-yellow .zh{ color:#F59E0B; } .vc.c-red .zh{ color:#EF4444; }
+.pcard.drill .vc{ min-width:40px; } .pcard.drill .vc .zh{ font-size:32px; } .pcard.drill .vc .py{ font-size:15px; }
+.pcard.drill .v2h{ justify-content:center; } .pcard.drill .vcols{ justify-content:center; }
+.fb .score .big b{ font-variant-numeric:tabular-nums; }
+/* 單練一句 */
+.dtop{ flex:none; padding:4px 24px 0; }
+.backlink{ border:0; background:none; display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:700; color:#637381; padding:4px 8px 4px 2px; border-radius:8px; }
+.backlink .mi{ font-size:18px; } .backlink:hover{ color:#1E293B; }
+.pcard.drill .passage{ display:flex; flex-direction:column; justify-content:center; }
+.pcard.drill .w .zh{ font-size:36px; }
+.pcard.drill .w .py{ font-size:15px; min-height:18px; }
+.pcard.drill.result .sen{ display:block; }
+.was{ display:flex; align-items:center; gap:10px; font-size:13px; color:#637381; font-weight:600; }
+.was .arrow{ font-size:18px; color:#94A3B8; }
+.pcard.dim .passage{ opacity:.45; }
+
+/* ---------- 聽整篇的播放列 ---------- */
+.player{ flex:none; display:flex; align-items:center; gap:14px; padding:12px 24px 4px; }
+.player .pbtn{ flex:none; width:44px; height:44px; border-radius:50%; border:0; background:#2563EB; color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(37,99,235,.3); }
+.player .pbtn .mi{ font-size:24px; }
+.player .ptrack{ flex:1; height:6px; border-radius:999px; background:#E2E8F0; overflow:hidden; }
+.player .ptrack i{ display:block; height:100%; border-radius:999px; background:#2563EB; }
+.player .ptime{ font-size:13px; color:#64748B; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.player .ptime b{ color:#1E293B; font-weight:700; }
+.chip{ display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 10px; border-radius:999px; border:1px solid var(--divider); background:#fff; font-size:12px; font-weight:600; color:#637381; white-space:nowrap; }
+.chip .mi{ font-size:16px; }
+
+/* ---------- 錄音區（基準檔同一套） ---------- */
+.recarea{ flex:none; padding:4px 24px 12px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.wavez{ display:flex; align-items:center; justify-content:center; gap:3px; }
+.bars{ display:flex; align-items:center; gap:3px; }
+.bars i{ display:block; width:4px; border-radius:2px; background:#BBF7D0; }
+.bars.on i{ background:#22C55E; animation:recWave .8s ease-in-out infinite; }
+.bars.grey i{ background:var(--g300); }
+@keyframes recWave{ 0%,100%{ transform:scaleY(1);} 50%{ transform:scaleY(.45);} }
+.rbwrap{ position:relative; width:88px; height:88px; margin:0 12px; display:flex; align-items:center; justify-content:center; }
+.rb{ width:64px; height:64px; border-radius:50%; border:0; color:#fff; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#4ADE80 0%,#22C55E 100%); box-shadow:0 4px 12px rgba(34,197,94,.3); }
+.rb .mi{ font-size:32px; }
+.rb.rec{ background:linear-gradient(180deg,#22C55E 0%,#118D57 100%); }
+.rb.proc{ background:linear-gradient(180deg,#FDE68A 0%,#F59E0B 100%); box-shadow:0 4px 12px rgba(245,158,11,.32); }
+.rb.grey{ background:linear-gradient(180deg,#D1D5DB 0%,#9CA3AF 100%); box-shadow:0 4px 12px rgba(107,114,128,.3); }
+.rb .wv{ display:flex; align-items:center; gap:3px; height:32px; }
+.rb .wv i{ display:block; width:4px; background:#fff; border-radius:2px; animation:recWave .8s ease-in-out infinite; }
+.rings{ position:absolute; inset:0; border-radius:50%; border:3px solid rgba(34,197,94,.5); border-top-color:#22C55E; animation:spin 1.2s linear infinite; }
+.rings.amber{ border-color:rgba(251,191,36,.35); border-top-color:#FBBF24; }
+@keyframes spin{ to{ transform:rotate(360deg);} }
+.bounce{ animation:recBounce 1.8s ease-in-out infinite; }
+@keyframes recBounce{ 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.12);} }
+.cap{ font-size:12px; color:#637381; text-align:center; }
+.cap b{ color:#16A34A; font-weight:700; }
+.linkbtn{ border:0; background:none; font-size:13px; font-weight:600; color:#2563EB; display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:8px; }
+.linkbtn .mi{ font-size:16px; }
+.pill{ height:44px; padding:0 24px; border-radius:25px; font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:8px; border:1px solid transparent; }
+.pill .mi{ font-size:18px; }
+.pill.ghost{ background:#fff; border-color:var(--g200); color:var(--g500); }
+.pill.mine{ background:#fff; border-color:#10b981; color:#059669; }
+.pill.go{ background:linear-gradient(180deg,#77ED8B 0%,#22C55E 100%); color:#fff; font-weight:700; box-shadow:0 4px 12px rgba(34,197,94,.3); }
+.pulse{ position:relative; display:inline-flex; }
+.pulse::before{ content:""; position:absolute; inset:-6px; border-radius:999px; border:2px solid rgba(34,197,94,.35); animation:nextPulse 1.8s ease-out infinite; pointer-events:none; }
+@keyframes nextPulse{ 0%{ opacity:.55; transform:scale(.95);} 100%{ opacity:0; transform:scale(1.22);} }
+.tip{ width:380px; min-height:100px; padding:16px 24px; border:1px dashed #FDE68A; border-radius:24px; background:#FFFEF5; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.tip .emo{ font-size:32px; margin-bottom:6px; }
+.tip .dk{ font-size:14px; font-weight:600; color:#92400E; margin-bottom:2px; }
+.tip .tx{ font-size:15px; color:#637381; }
+
+/* ---------- 結果：分數卡（message-list.js B 的左半）＋ 固定動作列（D） ---------- */
+.fb{ flex:none; border:1px solid var(--divider); border-radius:18px; background:#fff; box-shadow:0 8px 20px rgba(15,23,42,.04); overflow:hidden; display:flex; min-height:100px; }
+.fb .score{ padding:16px 24px; min-width:150px; flex:none; border-right:1px solid var(--divider); background:#FAFAFA; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+.fb .score .big{ display:flex; align-items:baseline; gap:4px; }
+.fb .score .big b{ font-size:32px; font-weight:800; color:#22C55E; line-height:1; }
+.fb .score .big span{ font-size:17px; font-weight:700; color:#637381; }
+.fb .score .verdict{ font-size:14px; font-weight:800; margin-top:4px; }
+.fb .detail{ flex:1; min-width:0; padding:16px 20px; display:flex; flex-direction:column; justify-content:center; gap:10px; }
+.legend{ display:flex; align-items:center; gap:14px; font-size:12px; color:#637381; flex-wrap:wrap; }
+.legend i{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+.legend .hint{ margin-left:auto; font-size:11px; }
+.summ{ display:flex; gap:16px; font-size:13px; color:#475569; }
+.summ b{ font-weight:800; }
+.actions{ flex:none; padding:12px 24px; background:rgba(255,255,255,.96); border-top:1px solid var(--divider); box-shadow:0 -10px 24px rgba(15,23,42,.06); display:flex; justify-content:center; gap:16px; }
+.actions .pill{ height:46px; padding:0 32px; }
+
+/* ---------- 開始卡（基準檔同一套，多一列） ---------- */
+.startbg{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#E8EEF4; }
+.start{ width:100%; max-width:440px; margin:0 16px; padding:32px; border-radius:32px; background:rgba(255,255,255,.96); box-shadow:0 24px 60px rgba(148,163,184,.22); display:flex; flex-direction:column; align-items:center; gap:20px; }
+.start .pname{ font-size:28px; font-weight:700; color:#22C55E; text-align:center; line-height:1.5; }
+.start .mode{ font-size:22px; font-weight:800; color:#0F172A; text-align:center; }
+.start .sub{ font-size:14px; font-weight:500; color:#64748B; text-align:center; }
+.start .statcard{ width:100%; padding:18px; border-radius:24px; border:1px solid #E2E8F0; display:flex; }
+.start .statcard > div{ flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:4px 0; }
+.start .statcard .n{ display:flex; align-items:center; gap:6px; }
+.start .statcard .n .ic{ width:32px; height:32px; border-radius:50%; background:rgba(34,197,94,.1); color:#22C55E; display:flex; align-items:center; justify-content:center; }
+.start .statcard .n .ic .mi{ font-size:16px; }
+.start .statcard .n b{ font-size:20px; font-weight:800; color:#22C55E; }
+.start .statcard .k{ font-size:12px; font-weight:600; color:#94A3B8; letter-spacing:.04em; }
+.start .setcard{ width:100%; border-radius:24px; border:1px solid #E2E8F0; overflow:hidden; }
+.start .setcard .sr{ display:flex; align-items:center; justify-content:space-between; padding:12px 20px; border-bottom:1px solid var(--divider); gap:12px; }
+.start .setcard .sr:last-child{ border-bottom:0; }
+.start .setcard .sr .a{ font-size:14px; font-weight:700; }
+.start .setcard .sr .b{ font-size:12px; color:#94A3B8; }
+.startbtn{ width:100%; height:52px; border:0; border-radius:20px; color:#fff; font-size:16px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:10px; background:linear-gradient(135deg,#65E482 0%,#18B95D 100%); box-shadow:0 8px 18px rgba(34,197,94,.2); }
+.startbtn .mi{ font-size:24px; }
+
+/* ---------- 完成卡（基準檔同一套） ---------- */
+.doneov{ position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#E8EEF4; }
+.done{ width:100%; max-width:440px; margin:0 16px; border-radius:24px; background:#fff; box-shadow:0 20px 48px rgba(148,163,184,.24); overflow:hidden; }
+.done .top{ padding:28px 28px 20px; display:flex; flex-direction:column; align-items:center; }
+.done .pn{ font-size:24px; font-weight:700; color:#22C55E; margin-bottom:4px; }
+.done .h{ font-size:20px; font-weight:800; color:#1E293B; margin-bottom:20px; }
+.done .box{ width:100%; background:#FFFEFB; border:1px solid #FDE7B0; border-radius:24px; padding:20px 24px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+.done .avg{ font-size:17px; font-weight:800; color:#1E293B; } .done .avg b{ color:#16A34A; }
+.done .enc{ display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; background:#DCFCE7; color:#15803D; font-size:14px; font-weight:700; }
+.done .enc .mi{ font-size:16px; }
+.done .btns{ padding:0 24px 28px; display:flex; flex-direction:column; gap:16px; }
+.done .submit{ height:56px; border:0; border-radius:24px; color:#fff; font-size:16px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg,#60A5FA 0%,#2563EB 100%); box-shadow:0 8px 18px rgba(59,130,246,.32); }
+.done .again{ height:48px; border:1px solid var(--g200); background:#fff; border-radius:20px; color:#334155; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px; }
+.done .back{ height:40px; border:0; background:none; color:#64748B; font-size:14px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; }
+.done .btns .mi{ font-size:18px; }
+
+/* ---------- 配對小遊戲 Modal（產品本來就有，評分中蓋上來） ---------- */
+.scrim{ position:absolute; inset:0; z-index:40; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; }
+.mg{ width:420px; border-radius:24px; background:#fff; padding:24px; box-shadow:0 24px 60px rgba(15,23,42,.3); }
+.mg .mh{ font-size:16px; font-weight:800; color:#1E293B; text-align:center; margin-bottom:4px; }
+.mg .ms{ font-size:12px; color:#64748B; text-align:center; margin-bottom:16px; }
+.mg .grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.mg .c{ aspect-ratio:1; border-radius:16px; background:linear-gradient(135deg,#A78BFA,#60A5FA); display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; }
+.mg .c.up{ background:#F8FAFC; border:1.5px solid var(--line); color:#0F172A; font-size:22px; font-weight:800; flex-direction:column; gap:2px; }
+.mg .c.up small{ font-size:11px; color:#64748B; font-weight:500; }
+.mg .lp{ height:4px; border-radius:2px; background:#E2E8F0; margin-top:16px; overflow:hidden; }
+.mg .lp i{ display:block; width:45%; height:100%; background:#22C55E; }
+
+.toast{ position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); opacity:0; z-index:120; padding:10px 16px; border-radius:12px; background:#1E293B; color:#fff; font-size:13px; font-weight:600; transition:.2s; pointer-events:none; }
+.toast.on{ opacity:1; transform:translateX(-50%); }
+.speedchips{ display:inline-flex; gap:4px; }
+.speedchips .sc{ height:24px; padding:0 8px; border-radius:999px; border:1px solid var(--divider); background:#fff; font-size:12px; font-weight:600; color:#637381; }
+.speedchips .sc.on{ border-color:#00CB61; background:rgba(0,203,97,.08); color:#00A749; }
+.mg .c{ cursor:pointer; user-select:none; }
+.mg .c.ok{ border-color:#22C55E; background:#F0FDF4; }
+.sw{ cursor:pointer; }
+/* ---------- 提案說明條（跟 v20／v21 同一條：回 Index ＋ 狀態連結） ---------- */
+.baseline{ position:fixed; left:0; right:0; bottom:0; background:#1B3A2A; color:#fff; font-size:12px;
+  padding:8px 16px; display:flex; gap:14px; align-items:center; justify-content:center; flex-wrap:wrap; z-index:60; }
+.baseline b{ color:#BBF1D0; }
+.baseline .bl-home{ display:inline-flex; align-items:center; gap:2px; border:1px solid rgba(255,255,255,.35); border-radius:6px; padding:1px 8px 1px 4px; margin-right:12px; font-weight:700; } .baseline .bl-home .mi{ font-size:14px; }
+.baseline a{ color:#fff; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.35); }
+.baseline a.cur{ color:#BBF1D0; border-bottom-color:#BBF1D0; font-weight:700; }
+.shell{ height:calc(100vh - 44px); }
+/* ===========================================================================
+   2026-12-01 v26：v22 Whole passage 套學生端設計系統（照 timer-proposal／v18 student-proposal 那一層）
+   Fredoka（標題、數字）＋Nunito（內文）、品牌綠 #12A150、墨綠 #243B2E、霧白大面板浮在場景上、toy press 按鈕、pop 進場。
+   規則一條都沒改：整篇一起唸、整句亮、每句分數＋平均、低於 80 可單練。結果頁、完成卡用 v22 自己的，只換樣式。
+   =========================================================================== */
+:root{ --ds-ink:#243B2E; --ds-soft:#5B7266; --ds-line:#E4EDE7; --ds-green:#12A150; --ds-green-d:#0B7A3B; --ds-green-l:#DCF7E6; --ds-coral:#FF5A6E;
+  --ds-panel:0 24px 52px -26px rgba(11,60,35,.6), inset 0 0 0 2px rgba(255,255,255,.6); }
+@keyframes dsPop{ from{ transform:scale(.85); opacity:0; } to{ transform:none; opacity:1; } }
+@keyframes dsFloat{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-7px); } }
+.mainwrap{ background:#E8EEF4 url('vocab-practice-bg.svg') center/cover no-repeat; }
+.mainwrap .hdr{ display:none; }
+.area{ background:transparent; font-family:var(--font-b); color:var(--ds-ink); }
+
+/* 大面板：頂列＋課文＋按鈕合成一張 */
+.area.panel{ margin:16px; border-radius:20px; background:rgba(255,255,255,.95); backdrop-filter:blur(6px); box-shadow:var(--ds-panel); overflow:visible; animation:dsPop .55s cubic-bezier(.34,1.56,.64,1) both; }
+.area.panel .pad{ padding:0; border-radius:0 0 20px 20px; }
+.area.panel .card{ border-radius:0 0 20px 20px; background:transparent; box-shadow:none; }
+.area.panel .prog{ position:relative; z-index:6; display:flex; align-items:center; gap:12px; margin:0; padding:14px 24px; background:transparent; border-bottom:1.5px solid var(--ds-line); border-radius:20px 20px 0 0; }
+.prog .tpill{ height:26px; display:inline-flex; align-items:center; gap:4px; padding:0 10px 0 8px; border-radius:8px; background:linear-gradient(180deg,#20B95F,#12A150); box-shadow:inset 0 -2px 0 rgba(0,0,0,.14); color:#fff; font-family:var(--font-b); font-weight:900; font-size:11px; letter-spacing:.6px; flex:none; } .prog .tpill .mi{ font-size:15px; }
+.prog .part{ font-family:var(--font-d); font-weight:600; font-size:18px; color:var(--ds-ink); }
+.jmp{ display:flex; gap:6px; }
+.jmp span{ width:34px; height:34px; border-radius:11px; display:inline-flex; align-items:center; justify-content:center; background:#fff; box-shadow:inset 0 0 0 1.5px var(--ds-line); font-family:var(--font-d); font-weight:600; font-size:15px; color:var(--ds-soft); transition:background .2s, box-shadow .2s; }
+.jmp span.ok{ background:var(--ds-green-l); box-shadow:inset 0 0 0 1.5px #9ADDB5; color:var(--ds-green-d); }
+.jmp span.cur{ background:#fff; box-shadow:inset 0 0 0 2px var(--ds-green); color:var(--ds-green-d); }
+.prog .buddy{ width:64px; height:64px; margin:-22px -6px -10px 2px; flex:none; background:url('../../assets/game/v2/moscot/5.webp') center/contain no-repeat; filter:drop-shadow(0 6px 8px rgba(11,60,35,.25)); animation:dsFloat 3.2s ease-in-out infinite; }
+
+/* 標題列、Attempt、齒輪 */
+.trow{ padding:16px 24px 6px; }
+.trow .t{ font-family:var(--font-d); font-weight:600; font-size:20px; color:var(--ds-ink); }
+.attempt{ font-family:var(--font-b); font-weight:800; color:var(--ds-soft); } .attempt b{ font-family:var(--font-d); font-weight:600; color:var(--ds-green); } .attempt i{ color:var(--ds-ink); }
+.gear{ width:44px; height:44px; border-radius:14px; box-shadow:inset 0 0 0 1.5px var(--ds-line), 0 3px 0 rgba(11,91,48,.10); color:var(--ds-soft); }
+.gpanel{ border-radius:16px; box-shadow:inset 0 0 0 1.5px var(--ds-line), 0 20px 40px -18px rgba(11,60,35,.5); font-family:var(--font-b); }
+.gpanel .gh, .gpanel .gr{ color:var(--ds-ink); font-weight:800; border-color:var(--ds-line); }
+.sw.on{ background:var(--ds-green); }
+.speedchips .sc.on{ background:var(--ds-green); color:#fff; }
+
+/* 課文卡 */
+.msgs{ padding:8px 24px 16px; }
+.pcard{ border:0; border-radius:20px; box-shadow:inset 0 0 0 1.5px var(--ds-line); }
+.pcard.practice, .pcard.repeat{ background:#F4FAF6; box-shadow:inset 0 0 0 1.5px #C6EBD3; --c:#12A150; }
+.pcard.repeat.active{ box-shadow:inset 0 0 0 2px #9ADDB5, 0 14px 30px -18px rgba(11,91,48,.45); }
+.pcard.listen{ background:#F5F9FF; box-shadow:inset 0 0 0 1.5px #CFE1FB; --c:#2F80ED; }
+.pcard.result{ background:#fff; --c:#12A150; }
+.pcard .meta .ic{ background:var(--ds-green-l); border-radius:11px; } .pcard .meta .ic .mi{ color:var(--ds-green); }
+.pcard .meta .lbl{ font-family:var(--font-b); font-weight:900; color:var(--ds-green-d); }
+.pcard .meta .hlp, .pcard .meta .cnt{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+.w .zh{ color:var(--ds-ink); font-weight:800; }
+.w .py{ color:var(--ds-soft); font-style:normal; font-weight:700; }
+.sen{ border-radius:14px; }
+.sen.cur{ background:#E3F6EA; box-shadow:inset 0 0 0 1.5px #BDE8CC; }
+.sen.cur .w .zh{ color:var(--ds-green); } .sen.cur .w.punct .zh{ color:#8FD9AE; }
+.sen.todo .w .zh{ color:#A3B5AA; } .sen.todo .w .py{ color:#C9D6CE; }
+.sen.en{ color:#1F4F96; font-family:var(--font-b); font-weight:900; } .sen.en.cur{ background:#E6F0FE; box-shadow:inset 0 0 0 1.5px #CFE1FB; } .sen.en.todo{ color:#A3B5AA; }
+.sen .tr{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+
+/* 引導提示（同 Free response，課文卡裡用小一號） */
+.hintrow{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 24px 0; }
+.hintrow .cnt{ font-family:var(--font-b); font-weight:800; font-size:13px; color:var(--ds-soft); white-space:nowrap; }
+.hint{ display:inline-flex; align-items:center; gap:12px; padding:10px 18px 10px 10px; border-radius:16px; background:var(--hl); box-shadow:inset 0 0 0 1.5px var(--hr); animation:dsPop .45s cubic-bezier(.34,1.56,.64,1) both; }
+.hint .hi{ width:36px; height:36px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--hc); color:#fff; box-shadow:inset 0 -3px 0 rgba(0,0,0,.16); }
+.hint .hi .mi{ font-size:19px; }
+.hint p{ margin:0; font-family:var(--font-b); font-weight:800; font-size:15px; line-height:1.35; color:var(--hd); }
+.hint.blue{ --hc:#2F80ED; --hd:#1F4F96; --hl:#EEF5FF; --hr:#CFE1FB; }
+.hint.coral{ --hc:#FF5A6E; --hd:#B32A3D; --hl:#FFF1F3; --hr:#FFD3D9; }
+.hint.green{ --hc:#12A150; --hd:#0B6B35; --hl:#EEF9F2; --hr:#C6EBD3; }
+
+/* 播放條 */
+.player{ padding:12px 24px 4px; gap:12px; }
+.player .aeb{ font-family:var(--font-b); font-weight:900; font-size:11px; letter-spacing:.8px; color:#2F80ED; }
+.player .pbtn{ width:48px; height:48px; background:linear-gradient(180deg,#4A93F0,#2F80ED); box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 10px 18px -10px rgba(47,128,237,.8); }
+.player .ptrack{ height:10px; background:#E6EEF9; box-shadow:inset 0 1px 2px rgba(31,79,150,.12); }
+.player .ptrack i{ background:linear-gradient(90deg,#5A9BF2,#2F80ED); }
+.player .ptime{ font-family:var(--font-d); font-weight:500; color:var(--ds-soft); } .player .ptime b{ font-weight:600; color:var(--ds-ink); }
+.chip{ height:30px; border:0; border-radius:10px; box-shadow:inset 0 0 0 1.5px var(--ds-line); font-family:var(--font-b); font-weight:800; color:var(--ds-soft); }
+
+/* 錄音區 */
+.recarea{ padding:6px 24px 14px; }
+.rb{ background:linear-gradient(180deg,#2CC86A,#12A150); box-shadow:inset 0 -4px 0 rgba(0,0,0,.16), 0 12px 22px -10px rgba(11,91,48,.7); }
+.rb.grey{ background:linear-gradient(180deg,#B9C7BF,#8FA398); box-shadow:inset 0 -4px 0 rgba(0,0,0,.14), 0 12px 22px -12px rgba(36,59,46,.5); }
+.bars i{ background:#BDE8CC; } .bars.on i{ background:var(--ds-green); } .bars.grey i{ background:#C9D6CE; }
+.cap{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); } .cap b{ color:var(--ds-green); }
+.linkbtn{ font-family:var(--font-b); font-weight:800; color:var(--ds-green-d); }
+.recarea.live{ gap:12px; padding:14px 24px 18px; }
+.live-ind{ display:inline-flex; align-items:center; gap:10px; height:44px; padding:0 18px; border-radius:999px; background:#FFF1F3; color:#C42E44; }
+.live-ind .dot{ width:10px; height:10px; border-radius:50%; background:#FF5A6E; animation:recBlink 1s ease-in-out infinite; }
+.live-ind b{ font-family:var(--font-d); font-weight:600; font-size:17px; } .live-ind .tm{ font-family:var(--font-d); font-weight:600; font-size:15px; color:#E0566A; font-variant-numeric:tabular-nums; }
+.live-ind .bars2{ display:inline-flex; align-items:center; gap:3px; height:28px; }
+.live-ind .bars2 i{ width:4px; height:var(--h); border-radius:2px; background:#FF8B99; animation:recBar .9s ease-in-out infinite alternate; }
+@keyframes recBlink{ 50%{ opacity:.25; } }
+@keyframes recBar{ from{ transform:scaleY(.35); } to{ transform:scaleY(1); } }
+.stopbtn{ display:inline-flex; align-items:center; height:52px; padding:0 28px 0 22px; border:0; border-radius:16px; gap:8px; background:linear-gradient(180deg,#FF7A8A,#FF5A6E); color:#fff; font-family:var(--font-d); font-weight:600; font-size:18px; box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 10px 20px -10px rgba(200,40,60,.6); cursor:pointer; }
+.stopbtn .mi{ font-size:22px; } .stopbtn:focus-visible{ outline:3px solid rgba(255,90,110,.45); outline-offset:3px; }
+
+/* 按鈕：toy press */
+.pill{ border:0; border-radius:16px; font-family:var(--font-b); font-weight:900; }
+.pill.ghost{ background:#fff; box-shadow:inset 0 0 0 1.5px var(--ds-line), 0 3px 0 rgba(11,91,48,.10); color:var(--ds-soft); }
+.pill.mine{ background:#fff; box-shadow:inset 0 0 0 1.5px #9ADDB5, 0 3px 0 rgba(11,91,48,.10); color:var(--ds-green-d); }
+.pill.go{ background:linear-gradient(180deg,#20B95F,#12A150); box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 10px 20px -10px rgba(11,91,48,.6); }
+.pulse::before{ border-radius:20px; border-color:rgba(18,161,80,.35); }
+.actions{ background:transparent; border-top:1.5px solid var(--ds-line); box-shadow:none; border-radius:0 0 20px 20px; }
+
+/* 評分中 */
+.tip{ border:0; border-radius:20px; background:#FFF8E1; box-shadow:inset 0 0 0 1.5px #FCE29A; }
+.tip .dk{ font-family:var(--font-d); font-weight:600; font-size:16px; color:#8A6300; } .tip .tx{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+.scrim{ border-radius:20px; background:rgba(36,59,46,.45); backdrop-filter:blur(3px); }
+.mg{ border-radius:28px; box-shadow:var(--ds-panel); animation:dsPop .45s cubic-bezier(.34,1.56,.64,1) both; }
+.mg .mh{ font-family:var(--font-d); font-weight:600; font-size:20px; color:var(--ds-ink); } .mg .ms{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+.mg .c{ background:linear-gradient(180deg,#2CC86A,#12A150); box-shadow:inset 0 -4px 0 rgba(0,0,0,.16); font-family:var(--font-d); }
+.mg .c.up{ background:#fff; border:0; box-shadow:inset 0 0 0 1.5px var(--ds-line); color:var(--ds-ink); } .mg .c.ok{ background:var(--ds-green-l); box-shadow:inset 0 0 0 2px #9ADDB5; }
+.mg .lp{ height:8px; border-radius:4px; background:#EAF3EC; } .mg .lp i{ background:var(--ds-green); }
+
+/* 結果：每句一列＋平均 */
+.rrow{ border:0; border-radius:16px; box-shadow:inset 0 0 0 1.5px var(--ds-line); }
+.rrow.weak{ background:#FFF5F6; box-shadow:inset 0 0 0 1.5px #FFD3D9; }
+.rrow.redone{ background:#EEF9F2; box-shadow:inset 0 0 0 1.5px #C6EBD3; }
+.rrow.open{ box-shadow:inset 0 0 0 2px #9ADDB5, 0 12px 24px -16px rgba(11,60,35,.4); }
+.rhead .num{ font-family:var(--font-d); font-weight:600; color:var(--ds-soft); }
+.rhead .line{ font-family:var(--font-b); font-weight:800; color:var(--ds-ink); }
+.rdetail{ border-top:1.5px dashed var(--ds-line); }
+.schip{ font-family:var(--font-d); font-weight:600; border-radius:10px; }
+.schip.hi{ background:var(--ds-green-l); color:var(--ds-green-d); } .schip.mid{ background:#FFF2CC; color:#9A6A00; } .schip.lo{ background:#FFE1E5; color:#C42E44; }
+.drillbtn{ border:0; border-radius:12px; background:#fff; box-shadow:inset 0 0 0 1.5px #9ADDB5, 0 3px 0 rgba(11,91,48,.10); color:var(--ds-green-d); font-family:var(--font-b); font-weight:900; }
+.drillbtn:hover{ background:#F1FAF4; }
+.fb{ border:0; border-radius:20px; box-shadow:inset 0 0 0 1.5px var(--ds-line); }
+.fb .score{ background:#F1FAF4; border-right:1.5px solid var(--ds-line); }
+.fb .score .avglbl{ font-family:var(--font-b); font-weight:900; color:var(--ds-soft); }
+.fb .score .big b{ font-family:var(--font-d); font-weight:600; color:var(--ds-green); } .fb .score .big span{ font-family:var(--font-d); color:var(--ds-soft); }
+.fb .score .verdict{ font-family:var(--font-d); font-weight:600; }
+.summ, .v2p{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+.v2h .res{ font-family:var(--font-d); font-weight:600; }
+.vc .zh{ font-weight:800; } .vc .py{ color:var(--ds-soft); font-weight:700; }
+.backlink{ font-family:var(--font-b); font-weight:800; color:var(--ds-soft); } .was{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+
+/* 開始卡：照統一起始頁（熊貓從上緣探出、型別小標） */
+.startbg{ background:transparent; padding-top:40px; }
+.area:not(.panel) .card{ background:transparent; box-shadow:none; }
+.start{ position:relative; max-width:460px; padding:0 30px 26px; gap:16px; border-radius:24px; background:rgba(255,255,255,.95); backdrop-filter:blur(6px); box-shadow:var(--ds-panel); animation:dsPop .55s cubic-bezier(.34,1.56,.64,1) both; }
+.start .mascot, .done .mascot{ width:124px; height:124px; margin:-78px auto -6px; display:block; filter:drop-shadow(0 10px 14px rgba(11,60,35,.3)); animation:dsFloat 3.2s ease-in-out infinite; }
+.start .mtag{ display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 10px; border-radius:8px; background:#FFEDE0; color:#EA7A21; font-family:var(--font-b); font-size:11px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; }
+.start .mtag .mi{ font-size:15px; }
+.start .pname{ font-family:var(--font-d); font-weight:600; font-size:34px; color:var(--ds-ink); line-height:1.2; }
+.start .mode{ display:none; }
+.start .sub{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); margin-top:-8px; }
+.start .statcard{ border:0; padding:0; gap:10px; justify-content:center; }
+.start .statcard > div{ flex:none; flex-direction:row; gap:10px; padding:8px 16px 8px 10px; border-radius:16px; background:#F1FAF4; box-shadow:inset 0 0 0 1.5px #C6EBD3; }
+.start .statcard .n .ic{ background:#fff; color:var(--ds-green); }
+.start .statcard .n b{ font-family:var(--font-d); font-weight:600; color:var(--ds-ink); font-size:22px; }
+.start .statcard .k{ font-family:var(--font-b); font-weight:800; color:var(--ds-soft); text-transform:lowercase; letter-spacing:0; font-size:13px; }
+.start .setcard{ border:0; border-radius:16px; box-shadow:inset 0 0 0 1.5px var(--ds-line); } .start .setcard .sr{ border-color:var(--ds-line); }
+.start .setcard .a{ font-family:var(--font-b); font-weight:900; color:var(--ds-ink); } .start .setcard .b{ font-family:var(--font-b); font-weight:700; color:var(--ds-soft); }
+.startbtn{ height:54px; border-radius:16px; background:linear-gradient(180deg,#20B95F,#12A150); box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 12px 22px -12px rgba(11,91,48,.7); font-family:var(--font-d); font-weight:600; font-size:19px; }
+
+/* 完成卡（v22 自己的，只換樣式） */
+.doneov{ background:transparent; }
+.done{ position:relative; overflow:visible; border-radius:28px; background:rgba(255,255,255,.96); backdrop-filter:blur(6px); box-shadow:var(--ds-panel); animation:dsPop .55s cubic-bezier(.34,1.56,.64,1) both; }
+.done .top{ padding-top:0; }
+.done .pn{ font-family:var(--font-d); font-weight:600; font-size:30px; color:var(--ds-ink); }
+.done .h{ font-family:var(--font-b); font-weight:900; font-size:16px; color:var(--ds-soft); }
+.done .box{ border:0; border-radius:20px; background:#F1FAF4; box-shadow:inset 0 0 0 1.5px #C6EBD3; }
+.done .avg{ font-family:var(--font-b); font-weight:800; color:var(--ds-ink); } .done .avg b{ font-family:var(--font-d); font-weight:600; font-size:30px; color:var(--ds-green); }
+.done .enc{ border-radius:12px; background:var(--ds-green-l); color:var(--ds-green-d); font-family:var(--font-b); font-weight:800; }
+.done .submit{ border-radius:16px; background:linear-gradient(180deg,#20B95F,#12A150); box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 12px 22px -12px rgba(11,91,48,.7); font-family:var(--font-d); font-weight:600; font-size:18px; }
+.done .again{ border:0; border-radius:16px; box-shadow:inset 0 0 0 1.5px var(--ds-line), 0 3px 0 rgba(11,91,48,.10); font-family:var(--font-b); font-weight:900; color:var(--ds-soft); }
+.done .back{ font-family:var(--font-b); font-weight:800; color:var(--ds-soft); }
+@media (prefers-reduced-motion:reduce){ .area.panel, .start, .done, .mascot, .prog .buddy, .hint, .mg, .live-ind .dot, .live-ind .bars2 i{ animation:none; } }
+/* 2026-12-01 結果頁照 v26 統一結果頁（result-proposal.html 同一套 class 與數值） */
+.rstage{ flex:1; min-height:0; display:flex; padding:16px; }
+.rc{ flex:1; min-height:0; display:flex; flex-direction:column; background:rgba(255,255,255,.95); backdrop-filter:blur(6px); border-radius:20px; padding:26px 30px; font-family:var(--font-b); color:var(--ds-ink); box-shadow:0 30px 70px -26px rgba(11,60,35,.7), inset 0 0 0 2px rgba(255,255,255,.6); animation:dsPop .6s cubic-bezier(.34,1.56,.64,1) both; }
+.rgrid{ flex:1; min-height:0; display:grid; grid-template-columns:minmax(230px,300px) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:24px; }
+.sum{ text-align:center; padding-top:6px; overflow:auto; }
+.mascot-r{ display:block; width:120px; height:120px; margin:0 auto 4px; filter:drop-shadow(0 10px 14px rgba(11,60,35,.25)); }
+.rtag{ display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 10px; border-radius:8px; font-size:11px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; margin-top:4px; background:#FFEDE0; color:#EA7A21; } .rtag .mi{ font-size:15px; }
+.proj{ font-size:14px; font-weight:800; color:var(--ds-soft); margin-top:8px; }
+.rscore{ display:flex; align-items:baseline; justify-content:center; gap:6px; margin-top:14px; }
+.rscore b{ font-family:var(--font-d); font-weight:700; font-size:64px; line-height:1; letter-spacing:-1px; } .rscore span{ font-family:var(--font-d); font-weight:500; font-size:22px; color:var(--ds-soft); }
+.score-lbl{ font-size:12px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ds-soft); margin-top:2px; }
+.c-good{ color:var(--ds-green); } .c-mid{ color:#B77A00; } .c-low{ color:var(--ds-coral); }
+.counts{ display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+.cnt{ display:flex; align-items:center; gap:8px; height:40px; padding:0 14px 0 8px; border-radius:14px; font-weight:800; font-size:14px; }
+.cnt .mi{ width:26px; height:26px; border-radius:9px; display:grid; place-items:center; font-size:16px; background:#fff; }
+.cnt.ok{ background:var(--ds-green-l); color:#0B5B30; } .cnt.ok .mi{ color:var(--ds-green); }
+.cnt.np{ background:#FFF1CF; color:#7A5200; } .cnt.np .mi{ color:#B77A00; }
+.acts{ display:flex; flex-direction:column; gap:10px; margin-top:22px; }
+.btn{ all:unset; box-sizing:border-box; cursor:pointer; width:100%; height:54px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; font-family:var(--font-d); font-weight:600; font-size:19px; transition:transform .18s; }
+.btn .mi{ font-size:22px; }
+.btn.pri{ background:linear-gradient(180deg,#20B95F,#12A150); color:#fff; box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 12px 22px -12px rgba(18,161,80,.9); }
+.btn.sec{ background:#fff; color:var(--ds-green-d); box-shadow:inset 0 0 0 2px #BEEBCE, inset 0 -3px 0 rgba(11,91,48,.12); }
+.btn:hover{ transform:translateY(-3px); } .btn:active{ transform:translateY(1px); }
+.sent{ height:54px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--ds-green-l); color:#0B5B30; font-family:var(--font-d); font-weight:600; font-size:18px; } .sent .mi{ font-size:22px; color:var(--ds-green); }
+.rc .back{ all:unset; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; margin-top:4px; font-size:14px; font-weight:800; color:var(--ds-soft); } .rc .back .mi{ font-size:18px; }
+.btn:focus-visible, .rc .back:focus-visible, .row:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+.list{ min-height:0; overflow:auto; padding-right:6px; }
+.list h6{ position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; background:rgba(255,255,255,.97); padding:4px 0 8px; font-size:12px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ds-soft); }
+.rows{ border-radius:16px; box-shadow:inset 0 0 0 1.5px var(--ds-line); overflow:hidden; }
+.row{ display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:11px 14px; cursor:pointer; }
+.row + .row, .row + .grp, .grp + .row{ border-top:1.5px solid var(--ds-line); }
+.row.np{ background:#FFFBF0; }
+.row .n{ width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:12px; font-weight:900; background:#F1F5F2; color:var(--ds-soft); flex:none; }
+.row .tx{ flex:1; min-width:0; } .row .tx b{ display:block; font-size:15.5px; font-weight:800; color:var(--ds-ink); } .row .tx small{ display:block; font-size:12.5px; font-weight:700; color:var(--ds-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rchip{ min-width:48px; height:28px; padding:0 9px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:3px; font-family:var(--font-d); font-weight:600; font-size:15px; flex:none; } .rchip .mi{ font-size:16px; }
+.rchip.good{ background:var(--ds-green-l); color:var(--ds-green-d); } .rchip.mid{ background:#FFF1CF; color:#B77A00; } .rchip.low{ background:#FFE1E5; color:#D23A4E; }
+.row .cv{ font-size:20px; color:var(--ds-soft); flex:none; transition:transform .2s; } .row.open .cv{ transform:rotate(180deg); }
+.grp{ padding:8px 14px 6px; font-size:11.5px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ds-soft); background:#F7FAF8; }
+.row .drillbtn{ height:30px; padding:0 12px; display:inline-flex; align-items:center; gap:4px; font-size:13px; } .row .drillbtn .mi{ font-size:16px; }
+.det{ box-sizing:border-box; flex:0 0 calc(100% - 38px); max-width:calc(100% - 38px); margin:6px 0 2px 38px; padding:10px 14px 12px; border-radius:14px; background:#fff; box-shadow:inset 0 0 0 1.5px var(--ds-line); cursor:default; }
+@media (prefers-reduced-motion:reduce){ .rc{ animation:none; } }
+.sen[data-act]{ cursor:pointer; } .sen:not(.en)[data-act]:not(.cur):hover{ background:#F0F8F3; } .sen:not(.en)[data-act]:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+.sen.en[data-act]{ cursor:pointer; } .sen.en[data-act]:hover{ background:#F0F6FF; } .sen.en.cur[data-act]:hover{ background:#E6F0FE; }
+.sen.en[data-act]:focus-visible{ outline:3px solid rgba(47,128,237,.45); outline-offset:2px; }
+/* 2026-12-01 使用者「Done well 的 practice 做在點擊展開後」：Done well 的句子列上不放 Practice，展開後才在底下出現 */
+.detact{ display:flex; justify-content:flex-end; margin-top:8px; }
+/* 展開一句的 V2 回饋：音高圖＋詞卡（照 result-proposal.html 同一套數值） */
+.pc{ padding:16px; border:1px solid var(--divider); border-radius:16px; }
+.pc .cols{ display:flex; padding:0 20px 0 40px; margin-bottom:4px; }
+.pc .col{ flex:1; min-width:48px; text-align:center; cursor:pointer; padding:4px 0; border-radius:12px; transition:all .2s ease; }
+.pc .col + .col{ border-left:1px dashed var(--divider); }
+.pc .col .p{ display:block; color:var(--text2); font-size:14px; line-height:1.2; white-space:nowrap; }
+.pc .col .z{ font-weight:700; font-size:22px; line-height:1.2; }
+.pc .col .si{ display:flex; justify-content:center; margin-top:2px; }
+.sicon{ width:14px; height:14px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; } .sicon .mi{ font-size:10px; }
+.pc .plot{ display:flex; height:118px; }
+.pc .yax{ width:40px; flex:none; position:relative; font-size:11px; color:#666; }
+.pc .yax .tk{ position:absolute; right:6px; transform:translateY(-50%); }
+.pc .yax .lab{ position:absolute; left:0; top:50%; transform:translate(-30%,-50%) rotate(-90deg); font-size:11px; color:#666; }
+.pc svg{ flex:1; min-width:0; height:100%; display:block; }
+.pc .rpad{ width:20px; flex:none; }
+.pc .lg{ display:flex; justify-content:center; align-items:center; gap:24px; margin-top:8px; font-size:12px; color:var(--text2); }
+.pc .lg span{ display:flex; align-items:center; gap:8px; } .pc .lg .lhint{ gap:4px; font-weight:600; } .pc .lg .lhint .mi{ font-size:14px; }
+.pc .lg .solid{ width:24px; height:3px; background:#6b7280; border-radius:8px; } .pc .lg .dash{ width:24px; border-top:3px dashed #9ca3af; }
+.wf{ display:flex; border-radius:24px; border:1px solid #e5e7eb; padding:20px; background:#fff; }
+.wf .lc{ display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:100px; padding-right:24px; border-right:1px solid #e5e7eb; }
+.wf .lc .z{ font-weight:800; font-size:48px; line-height:1; } .wf .lc .z.good{ font-size:36px; }
+.wf .lc .p{ color:#9ca3af; font-size:15px; font-weight:600; margin-top:4px; } .wf .lc .p.good{ font-size:13px; }
+.wf .cmp{ margin-top:12px; border-radius:16px; font-weight:700; font-size:12px; padding:6px 16px; display:inline-flex; align-items:center; gap:6px; line-height:1.7; } .wf .cmp .mi{ font-size:18px; }
+.wf .wrc{ flex:1; padding-left:20px; display:flex; gap:16px; }
+.wf .tc{ background:#f8fafc; border-radius:16px; padding:16px; flex:1; border:1px solid #e5e7eb; }
+.wf .tc .h{ font-weight:700; font-size:13px; margin-bottom:8px; }
+.wf .tc .two{ display:flex; gap:12px; } .wf .tc .two > div{ flex:1; display:flex; flex-direction:column; align-items:center; }
+.wf .tc .two .vd{ flex:0 0 1px !important; background:var(--divider); }
+.wf .tc .k{ font-size:11px; color:var(--text2); } .wf .tc .big{ font-weight:800; font-size:28px; margin-bottom:4px; line-height:1.5; } .wf .tc .cap{ font-weight:600; font-size:11px; margin-top:4px; }
+.wf .tc .snd{ display:flex; justify-content:center; align-items:center; gap:4px; } .wf .tc .snd span{ font-weight:800; font-size:36px; color:#374151; line-height:1.5; } .wf .tc .snd .bad{ padding:2px 6px; border-radius:12px; }
+.wf .tc .fhint{ font-size:12px; color:var(--text2); text-align:center; margin-top:8px; }
+.wf .st{ display:flex; align-items:center; gap:16px; flex:1; padding:8px; }
+.wf .st .c{ border-radius:50%; display:flex; align-items:center; justify-content:center; flex:none; }
+.wf .st .a{ font-weight:700; font-size:16px; } .wf .st .b{ color:var(--text2); font-size:13px; }
+.det .pc, .det .wf, .det .wf .wrc{ min-width:0; } .det .pc .col{ min-width:0; } .det .pc .col .z{ font-size:20px; } .det .pc .col .p{ white-space:normal; font-size:12px; }
+.det .wf .wrc{ flex-wrap:wrap; } .det .wf .tc{ min-width:220px; }
+.det .pc{ background:#fff; } .det .wf{ margin-top:10px; padding:16px; border-radius:18px; }
+.det .wf .lc .z{ font-size:40px; }
+.det .v2top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.det .v2top .v2h{ padding:0; } .det .v2ov{ display:flex; align-items:baseline; gap:4px; flex:none; } .det .v2ov b{ font-family:var(--font-d); font-weight:600; font-size:30px; line-height:1; } .det .v2ov span{ font-size:13px; font-weight:700; color:var(--ds-soft); }
+.pc{ --divider:#E4EDE7; --text2:#637381; } .pc .pcs{ overflow-x:auto; } .pc .lg{ flex-wrap:wrap; row-gap:4px; }
+.wf .cmp{ border:0; cursor:pointer; font-family:var(--font-b); }
+.pc .col:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+/* 單練待錄：上次自己唸的／參考音 兩顆並排 */
+.dlisten{ display:flex; gap:10px; margin-top:2px; }
+.dl{ height:38px; padding:0 16px 0 12px; border:0; border-radius:12px; display:inline-flex; align-items:center; gap:6px; font-family:var(--font-b); font-weight:900; font-size:14px; cursor:pointer; }
+.dl .mi{ font-size:20px; }
+.dl.mine{ background:#fff; color:var(--ds-green-d); box-shadow:inset 0 0 0 1.5px #9ADDB5, 0 3px 0 rgba(11,91,48,.10); }
+.dl.ref{ background:#fff; color:#1F4F96; box-shadow:inset 0 0 0 1.5px #CFE1FB, 0 3px 0 rgba(31,79,150,.10); }
+.dl.mine.on{ background:var(--ds-green-l); } .dl.ref.on{ background:#EEF5FF; }
+.dl:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+.drillbtn:disabled{ background:#F1F5F2; color:#A3B5AA; box-shadow:none; cursor:not-allowed; }
+/* 新分數頁 */
+.pcard.nsc .passage{ display:block; padding:20px 28px 24px; }
+.nshead{ text-align:center; }
+.nslbl{ font-size:12px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ds-soft); }
+.nsrow{ display:flex; align-items:center; justify-content:center; gap:12px; margin-top:4px; }
+.nsold{ font-family:var(--font-d); font-weight:600; font-size:34px; color:#A3B5AA; text-decoration:line-through; text-decoration-thickness:3px; }
+.nsarr{ font-size:30px; color:#A3B5AA; }
+.nsnew{ font-family:var(--font-d); font-weight:700; font-size:60px; line-height:1; letter-spacing:-1px; animation:dsPop .6s cubic-bezier(.34,1.56,.64,1) .1s both; }
+.nsden{ font-family:var(--font-d); font-weight:500; font-size:22px; color:var(--ds-soft); align-self:flex-end; margin-bottom:8px; margin-left:-6px; }
+.nsup{ display:inline-flex; align-items:center; gap:4px; height:32px; padding:0 12px; border-radius:10px; background:var(--ds-green-l); color:var(--ds-green-d); font-family:var(--font-d); font-weight:600; font-size:18px; } .nsup .mi{ font-size:20px; }
+.det.nsdet{ flex:none; max-width:none; margin:0; padding:0; background:transparent; box-shadow:none; }   /* 2026-12-01 使用者「拿掉中間的框」 */
+.nsdet .v2ov{ display:none; }   /* 分數已經在上面大字 */
+@media (prefers-reduced-motion:reduce){ .nsnew{ animation:none; } }
+/* 2026-12-01 使用者「重新排列這頁間距」：8 的倍數一套節奏——標題列 → 分數（獨立一列，不再浮在標題列上）→ 卡片；
+   上方 Back to result 拿掉（底部已有同名主按鈕）。卡內：結論列 → 音高圖 → 詞卡，各段 16 */
+.rwrap:has(.nshead) .trow{ padding:16px 24px 20px; align-items:center; } .rwrap:has(.nshead) .trow .t, .rwrap:has(.nshead) .trow .r{ flex:1; } .rwrap:has(.nshead) .trow .r{ justify-content:flex-end; }
+.rwrap:has(.nshead) .nshead{ flex:none; padding:0; }
+.nslbl{ line-height:1; margin-bottom:6px; }
+.nsrow{ gap:14px; margin-top:0; }
+.nsnew{ font-size:56px; }
+.nsold{ font-size:30px; } .nsarr{ font-size:26px; }
+.nsden{ font-size:20px; margin-bottom:6px; }
+.rwrap:has(.nshead) .msgs{ padding:0 24px 16px; }
+.pcard.nsc{ background:transparent; box-shadow:none; border-radius:0; }   /* 2026-12-01 使用者「拿掉外層容器」 */
+.pcard.nsc .passage{ padding:0 0 16px; }
+.nsdet .v2top{ display:none; }   /* 2026-12-01 使用者「不用 Good job! 5 words to review」 */
+.nsdet .pc{ padding:12px 16px 14px; }
+.nsdet .wf{ margin-top:16px; padding:16px 20px; }
+.nsdet .pc .lg .lhint{ display:none; } .nsdet .pc .col{ cursor:default; pointer-events:none; }
+.wfall{ margin-top:16px; border:1px solid #e5e7eb; border-radius:24px; background:#fff; overflow:hidden; }
+.nsdet .wfall .wf{ margin:0; border:0; border-radius:0; } .nsdet .wfall .wf + .wf{ border-top:1.5px dashed var(--ds-line); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="../../assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="area" id="area"></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="index.html" class="bl-home" title="v26 總覽"><span class="mi">arrow_back</span>v26 總覽</a><b>提案</b>　v26 · Content Mirroring · Whole passage（v22 規則＋學生端設計系統） · 對照組 <a href="content-mirroring.html">現行 ↗</a> · <a href="../v22-mirroring-whole-passage/proposal-student.html">v22 原樣式 ↗</a> · <a href="../v22-mirroring-whole-passage/proposal-teacher.html?unit=whole">老師端 ↗</a> · <a href="mirroring-flow.html">流程 ↗</a></span><span id="devbar"></span></div>
+
+<script>
+/* ===========================================================================
+   互動版（2026-11-05）：不靠網址參數，照流程一路點：
+   開始卡 → 聽整篇（先英文再中文，如果 Translation first 開著）→ 輪到你 → 錄（提詞機）→ 錄好了 → 評分中 → 結果 → 完成。
+   聲音：瀏覽器 speechSynthesis（產品的英文翻譯本來就是用它唸的；中文這裡也用它代替參考音檔，&tts=0 關掉改用計時器）。
+   錄音：MediaRecorder 真的錄，My recording 放自己的聲音；拒絕麥克風就只跑提詞機、不錄。
+   評分：假的，等 4 秒進結果（產品是上傳後輪詢）。
+   網址參數仍然可用（?screen=… &t=… 等），當截圖用的深連結；&dev=1 顯示狀態列。
+   =========================================================================== */
+const M = window.V22;
+const qs = new URLSearchParams(location.search);
+const N = M.SENTENCES.length;
+const TOTAL = M.TOTAL_DUR;
+const SPEED_VAL = { Slow: 0.6, Normal: 0.8, Fast: 1.0 };
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+const S = {
+  screen: qs.get('screen') || 'start',
+  listen: qs.get('listen') !== '0',
+  tr: qs.get('tr') === '1',
+  py: qs.get('py') !== '0',
+  gear: qs.get('gear') === '1',
+  game: qs.get('game') !== '0',
+  speed: qs.get('speed') || 'Normal',
+  tfirst: qs.get('tfirst') === '1',
+  tts: qs.get('tts') !== '0' && 'speechSynthesis' in window,
+  phase: qs.get('phase') === 'meaning' ? 'meaning' : 'chinese',
+  attempt: 0,
+  recUrl: null,
+  recSecs: 0,
+  // 播放／提詞機的位置
+  si: 0, f: 0, ended: false, paused: false, t: 0,
+  // 2026-11-16：每句分數（可被單練更新）、單練哪一句、單練的步驟
+  scores: M.SENTENCE_SCORES.map((v) => Math.round(v * 20)),   // 2026-11-19 V2：0–100
+  redone: {}, dcount: {}, open: (parseInt(qs.get('open') || '0', 10) || 0) - 1,   // &open=N 展開第 N 句
+  ds: Math.max(0, Math.min(N - 1, (parseInt(qs.get('s') || '4', 10) || 4) - 1)), d: qs.get('d') || 'ready', dPrev: null,
+};
+// 深連結：&t=秒 → 停在那一刻（不自動播）
+const deepT = qs.has('t') ? Math.max(0, parseFloat(qs.get('t')) || 0) : null;
+
+/* ---------- 工具 ---------- */
+const barsHtml = (cls, hs) => `<span class="bars ${cls}">${hs.map((h, i) => `<i style="height:${h}px;animation-delay:${i * .08}s"></i>`).join('')}</span>`;
+const WL = [10, 16, 24, 18, 12], WR = [12, 18, 24, 16, 10];
+const speedFactor = () => 0.8 / SPEED_VAL[S.speed];                 // Normal=1、Slow 慢 1.33、Fast 快 0.8
+const senDur = (si) => M.SENTENCES[si].dur * speedFactor();          // 中文一句幾秒
+const enDur = (si) => Math.max(2, M.SENTENCES[si].tr.length * 0.055) * speedFactor();   // 英文一句估幾秒
+const totalDur = () => M.SENTENCES.reduce((a, s, i) => a + senDur(i), 0);
+const elapsed = () => { let t = 0; for (let i = 0; i < S.si; i++) t += (S.phase === 'meaning' ? enDur(i) : senDur(i)); return t + S.f * (S.si < N ? (S.phase === 'meaning' ? enDur(S.si) : senDur(S.si)) : 0); };
+const phaseTotal = () => M.SENTENCES.reduce((a, s, i) => a + (S.phase === 'meaning' ? enDur(i) : senDur(i)), 0);
+
+const positionAt = (t) => {   // 秒 → 句、句內比例（深連結用）
+  let acc = 0;
+  for (let i = 0; i < N; i++) { const d = senDur(i); if (t < acc + d) return { si: i, f: (t - acc) / d, ended: false }; acc += d; }
+  return { si: N, f: 0, ended: true };
+};
+/* 2026-11-16：sungCount（逐詞亮）不再用——整句一起亮。留著當紀錄
+const sungCount = (si, f) => {     // 句內比例 → 唸到第幾個詞（按字數線性、跳過標點）
+  const s = M.SENTENCES[si];
+  const chars = s.words.reduce((a, w) => a + w[0].length, 0);
+  let sung = 0, cnt = 0;
+  for (let k = 0; k < s.words.length; k++) { cnt += s.words[k][0].length; if (cnt / chars <= f) sung = k + 1; }
+  sung = Math.min(sung, s.words.length - 1);
+  while (sung < s.words.length - 1 && M.isPunct(s.words[sung][0])) sung += 1;
+  return sung;
+};
+*/
+
+/* ---------- 課文 ---------- */
+const passageHtml = (mode) => M.SENTENCES.map((s, si) => {
+  let cls = '';
+  if (mode === 'karaoke') cls = si < S.si ? 'past' : si === S.si ? 'cur' : 'todo';
+  const words = wordsHtml(si, mode === 'result');
+  if (mode === 'result') return resultSen(si, words);
+  const jump = mode === 'karaoke' && S.screen === 'listen' ? ` data-act="jumpen" role="button" tabindex="0" aria-label="Play from sentence ${si + 1}"` : '';   // 2026-12-01 使用者「只有中文的時候也可以（跳句）」：聽中文整篇也能點句跳；錄音時（提詞機）不行
+  return `<span class="sen ${cls}" data-si="${si}"${jump}><span class="ws">${words}</span>${S.tr ? `<span class="tr">${esc(s.tr)}</span>` : ''}</span>`;
+}).join('');
+// 2026-11-16：一句的詞（graded＝結果三色）；整句亮靠 .sen.cur，不逐詞
+const wordStatus = (si, wi) => { const st = M.wordStatus(si, wi); return S.redone[si] && st === 'incorrect' ? 'correct' : st; };   // 單練過：紅字改好
+const wordsHtml = (si, graded) => M.SENTENCES[si].words.map(([w, py], wi) => {
+    const punct = M.isPunct(w);
+    let wc = punct ? 'punct' : '';
+    if (graded && !punct) wc += ' ' + wordStatus(si, wi);
+    const dot = graded && !punct ? (() => { const st = wordStatus(si, wi); return `<span class="dot bg-${st}"><span class="mi">${st === 'correct' ? 'check' : st === 'warning' ? 'priority_high' : 'close'}</span></span>`; })() : '';
+    return `<span class="w ${wc}" data-si="${si}" data-wi="${wi}"><span class="py">${S.py && !punct ? py : ''}</span><span class="zh">${esc(w)}</span>${dot}</span>`;
+  }).join('');
+// 2026-11-16：結果頁一句＝詞 ＋ 右邊分數；低於 4 分有 Practice
+const WEAK = 80;   // 2026-11-19 V2：原本 4/5
+const tier = (v) => (v >= 80 ? 'hi' : v >= 60 ? 'mid' : 'lo');   // utils/score.js 三階
+/* 2026-11-19 評分 V2：一字一欄、結果一行 */
+const V2C = { correct: 'green', warning: 'yellow', incorrect: 'red' };
+const V2ICON = { green: 'check', yellow: 'priority_high', red: 'close', grey: 'mic_off' };
+const v2Rows = (si) => M.SENTENCES[si].words.flatMap(([w, py], wi) => { if (M.isPunct(w)) return []; const sy = py.split(' '); const color = V2C[wordStatus(si, wi)]; return [...w].map((ch, k) => ({ ch, py: sy[k] || '', color })); });
+const v2Result = (si) => { const v = S.scores[si], rows = v2Rows(si); return v >= 90 && !rows.some((r) => r.color === 'red') ? 'perfect' : v < 70 ? 'retry' : 'ok'; };   // 產品由後端存 sentenceResult；假資料照分數推
+const v2Parts = (rows) => [['red', 'to correct'], ['yellow', 'to review'], ['grey', 'not detected']].map(([c, t]) => { const n = rows.filter((r) => r.color === c).length; return n ? `<span class="v2p"><span class="v2dot v2-${c}"><span class="mi">${V2ICON[c]}</span></span><span><b style="color:${{ red: '#EF4444', yellow: '#F59E0B', grey: '#9CA3AF' }[c]}">${n}</b> word${n > 1 ? 's' : ''} ${t}</span></span>` : ''; }).join('');
+const v2Html = (si) => { const rows = v2Rows(si), res = v2Result(si);
+  return `<div class="v2h"><span class="res ${res}">${{ perfect: 'Perfect!', ok: 'Good job!', retry: 'Try again!' }[res]}</span>${v2Parts(rows)}</div>
+    <div class="vcols">${rows.map((r) => `<span class="vc c-${r.color}"><span class="py">${S.py ? r.py : ''}</span><span class="zh">${esc(r.ch)}</span><span class="v2dot v2-${r.color}"><span class="mi">${V2ICON[r.color]}</span></span></span>`).join('')}</div>`; };
+
+/* ===== 2026-12-01 使用者「應該都有波型圖？」→「好」：展開一句＝產品每句的 V2 回饋（V2FeedbackPanel：結論＋字數＋N/100、StudentPitchChart 音高圖、點詞 WordFeedback）。
+   畫法整段照 v26 統一結果頁（result-proposal.html 的 pitchChart／wordFeedback），資料換成 v22 mock 的詞與狀態；音高曲線是聲調形狀的近似 ===== */
+const TONE_MARKS = { a: 'āáǎàa', e: 'ēéěèe', i: 'īíǐìi', o: 'ōóǒòo', u: 'ūúǔùu', ü: 'ǖǘǚǜü' };
+const applyTone = (py, tone) => {   // pinyin-utils.js applyTone
+  const idx = tone === 5 ? 4 : tone - 1; const entries = Object.entries(TONE_MARKS);
+  const base = py.replace(/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/g, (c) => { const f = entries.find(([, m]) => m.includes(c)); return f ? f[0] : c; });
+  for (const v of ['a', 'e', 'ou', 'o', 'i', 'u', 'ü']) { const pos = base.indexOf(v); if (pos < 0) continue; const marks = TONE_MARKS[base[pos]]; return marks ? base.slice(0, pos) + marks[idx] + base.slice(pos + 1) : base; }
+  return base;
+};
+const INITIALS = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'y', 'w'];
+const splitIR = (py) => { const f = INITIALS.find((i) => py.startsWith(i)); return f ? { initial: f, rime: py.slice(f.length) } : { initial: '', rime: py }; };
+const TONE_LABELS = { 1: 'Flat', 2: 'Rising', 3: 'Low', 4: 'Falling', 5: 'Neutral' };
+const COLOR = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', grey: '#9ca3af' };
+const SICON = { green: 'check', yellow: 'priority_high', red: 'close', grey: 'mic_off' };
+const contour = (tone, t) => ({ 1: 4, 2: -3 + 7 * t, 3: -1 - 6 * Math.sin(Math.PI * Math.min(1, t * 1.25)), 4: 6 - 10 * t, 5: -0.5 }[tone]);
+const pitchChart = (sc, sel, rk) => {
+  const n = sc.cols.length, needs = sc.cols.some((c) => c.color !== 'green');
+  const Y = (v) => 5 + (8 - v) / 16 * 108;   // plot 118px：上 5、下 5、domain -8…8
+  let model = '', stu = '';
+  sc.cols.forEach((c, ci) => {
+    const m = c.rows.length; let pathM = '', pathS = '';
+    c.rows.forEach((r, ri) => {
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, x = (ci + (ri + 0.08 + t * 0.84) / m) * 100;
+        const y = contour(r.tone, t); const ys = (r.toneBad ? contour(r.heard, t) : y + 0.7 * Math.sin((ci + ri + t) * 3)) - 0.4;
+        pathM += `${k || ri ? 'L' : 'M'}${x.toFixed(1)} ${Y(y).toFixed(1)} `;
+        pathS += `${k || ri ? 'L' : 'M'}${x.toFixed(1)} ${Y(ys).toFixed(1)} `;
+      }
+    });
+    model += `<path d="${pathM}" stroke="#9ca3af" stroke-width="2.5" stroke-dasharray="6 3" fill="none" vector-effect="non-scaling-stroke"/>`;
+    if (c.color !== 'grey') stu += `<path d="${pathS}" stroke="${COLOR[c.color]}" stroke-width="2.5" fill="none" vector-effect="non-scaling-stroke"/>`;
+  });
+  const W = n * 100;
+  const grid = [-8, -4, 0, 4, 8].map((v) => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ccc" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`).join('')
+    + Array.from({ length: n - 1 }, (_, i) => `<line x1="${(i + 1) * 100}" x2="${(i + 1) * 100}" y1="0" y2="118" stroke="#9ca3af" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`).join('');
+  const shade = sel == null ? '' : `${sel > 0 ? `<rect x="0" y="0" width="${sel * 100}" height="118" fill="#000" fill-opacity=".04"/>` : ''}<rect x="${sel * 100}" y="0" width="100" height="118" fill="${COLOR[sc.cols[sel].color]}" fill-opacity=".08"/>${sel < n - 1 ? `<rect x="${(sel + 1) * 100}" y="0" width="${(n - sel - 1) * 100}" height="118" fill="#000" fill-opacity=".04"/>` : ''}`;
+  return `<div class="pc"><div class="pcs"><div class="pcin" style="${n > 6 ? `min-width:${n * 56}px` : ''}">
+    <div class="cols">${sc.cols.map((c, i) => { const col = COLOR[c.color]; const on = sel === i;
+      return `<div class="col" data-word="${rk}|${i}" role="button" tabindex="0" style="${on ? `background:${col}18;outline:2px solid ${col};` : ''}${sel != null && !on ? 'opacity:.4;' : ''}"><span class="p">${c.pinyin}</span><span class="z" style="color:${col}">${esc(c.word)}</span><div class="si"><span class="sicon" style="background:${col}"><span class="mi">${SICON[c.color]}</span></span></div></div>`; }).join('')}</div>
+    <div class="plot"><div class="yax">${[8, 4, 0, -4, -8].map((v) => `<span class="tk" style="top:${Y(v)}px">${v}</span>`).join('')}<span class="lab">semitone</span></div>
+      <svg viewBox="0 0 ${W} 118" preserveAspectRatio="none">${shade}${grid}${model}${stu}</svg><div class="rpad"></div></div></div></div>
+    <div class="lg">${needs ? '<span class="lhint"><span class="mi">north_west</span>Tap a word for details.</span>' : ''}<span><i class="solid"></i>Your recording</span><span><i class="dash"></i>Model pronunciation</span></div>
+  </div>`;
+};
+
+const wordFeedback = (c) => {
+  const col = COLOR[c.color], skipped = c.color === 'grey', good = c.color === 'green';
+  const toneRows = c.rows.filter((r) => r.toneBad), soundRows = c.rows.filter((r) => r.rimeBad);
+  let right = '';
+  toneRows.forEach((r) => { right += `<div class="tc"><div class="h">Tone</div><div class="two">
+    <div><span class="k">Your tone</span><span class="big" style="color:#9ca3af">${applyTone(r.py, r.heard)}</span>${arrow(r.heard, '#9ca3af')}<span class="cap" style="color:#9ca3af">Tone ${r.heard} · ${TONE_LABELS[r.heard]}</span></div>
+    <div class="vd"></div>
+    <div><span class="k">Target tone</span><span class="big" style="color:#EF4444">${r.py}</span>${arrow(r.tone, '#EF4444')}<span class="cap" style="color:#EF4444">Tone ${r.tone} · ${TONE_LABELS[r.tone]}</span></div></div></div>`; });
+  if (soundRows.length) {
+    const bad = soundRows.map((r) => `"${splitIR(r.py).rime}"`);
+    right += `<div class="tc"><div class="h">Sounds</div><div class="snd">${c.rows.map((r) => { const { initial, rime } = splitIR(r.py);
+      return `<span style="display:flex;gap:2px">${initial ? `<span>${initial}</span>` : ''}<span class="${r.rimeBad ? 'bad' : ''}" style="${r.rimeBad ? `color:${col};background:${col}15` : ''}">${rime}</span></span>`; }).join('')}</div><div class="fhint">Focus on ${bad.join(' and ')}.</div></div>`;
+  }
+  if (skipped) right += `<div class="st"><span class="c" style="width:48px;height:48px;background:#f1f5f9"><span class="mi" style="font-size:24px;color:#9ca3af">mic_off</span></span><div><div class="a">Word not detected</div><div class="b">Try saying it clearly.</div></div></div>`;
+  if (good) right += `<div class="st"><span class="c" style="width:40px;height:40px;background:#f0fdf4"><span class="mi" style="font-size:24px;color:#22C55E">check_circle</span></span><div style="color:#059669;font-size:14px;font-weight:600">Great pronunciation!</div></div>`;
+  return `<div class="wf"><div class="lc">
+      <span class="z ${good ? 'good' : ''}" style="color:${skipped ? '#9ca3af' : col}">${esc(c.word)}</span><span class="p ${good ? 'good' : ''}">${c.pinyin}</span>
+      <button class="cmp" style="background:${skipped ? '#f0fdf4' : col + '12'};color:${skipped ? '#22C55E' : col}"><span class="mi">${skipped ? 'volume_up' : 'play_arrow'}</span>${skipped ? 'Listen again' : 'Compare'}</button>
+    </div><div class="wrc">${right}</div></div>`;
+};
+const ARROWS = { 1: 'M6 10 L34 10', 2: 'M6 16 L34 4', 3: 'M6 4 C14 18, 26 18, 34 8', 4: 'M6 4 L34 16', 5: 'M6 11 L34 11' };
+const arrow = (t, c) => `<svg width="40" height="20" viewBox="0 0 40 20" fill="none"><defs><marker id="ta${t}${c.slice(1)}" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5" fill="${c}"/></marker></defs><path d="${ARROWS[t]}" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none" marker-end="url(#ta${t}${c.slice(1)})"/></svg>`;
+const toneOf = (syl) => { const m = 'āēīōūǖ|áéíóúǘ|ǎěǐǒǔǚ|àèìòùǜ'.split('|'); for (let t = 0; t < 4; t++) if ([...syl].some((c) => m[t].includes(c))) return t + 1; return 5; };
+const senCols = (si) => ({ cols: M.SENTENCES[si].words.flatMap(([w, py], wi) => {
+  if (M.isPunct(w)) return [];
+  const color = V2C[wordStatus(si, wi)], syl = py.split(' ');
+  const rows = syl.map((p, k) => { const tone = toneOf(p), bad = color === 'red' && k === 0; return { py: p, tone, heard: bad ? (tone === 4 ? 2 : 4) : tone, toneBad: bad, rimeBad: color === 'yellow' && k === syl.length - 1 }; });
+  return [{ word: w, pinyin: syl.join(''), color, rows }];
+}) });
+const SEL = {};
+const senDetail = (si) => { const sc = senCols(si); let sel = SEL[si];
+  if (sel == null) { const f = ['red', 'grey', 'yellow'].map((k) => sc.cols.findIndex((c) => c.color === k)).find((i) => i >= 0); sel = f == null ? null : f; }
+  const v = S.scores[si], res = v2Result(si), allRows = v2Rows(si);
+  const head = `<div class="v2top"><div class="v2h"><span class="res ${res}">${{ perfect: 'Perfect!', ok: 'Good job!', retry: 'Try again!' }[res]}</span>${v2Parts(allRows)}</div><div class="v2ov"><b style="color:${res === 'retry' ? '#EF4444' : 'var(--ds-ink)'}">${v}</b><span>/ 100</span></div></div>`;
+  return `${head}${pitchChart(sc, sel, si)}${sel != null ? wordFeedback(sc.cols[sel]) : ''}`; };
+/* 2026-12-01 使用者「重新練的那頁不用再出現一次狀態圓點」：單練待錄只留字色＋拼音，結論列與圓點都拿掉（新分數那頁照舊） */
+const v2Plain = (si) => `<div class="vcols">${v2Rows(si).map((r) => `<span class="vc c-${r.color}"><span class="py">${S.py ? r.py : ''}</span><span class="zh">${esc(r.ch)}</span></span>`).join('')}</div>`;
+/* 2026-12-01 使用者「詞卡一張，有錯的都全部展示，不用點擊後再換」（新分數頁）：音高圖不選詞，底下一張卡列出所有紅／灰／黃的詞 */
+const senDetailAll = (si) => { const sc = senCols(si), bad = sc.cols.filter((c) => c.color !== 'green');
+  return `${pitchChart(sc, null, si)}${bad.length ? `<div class="wfall">${bad.map(wordFeedback).join('')}</div>` : ''}`; };
+const avgScore = () => S.scores.reduce((a, v) => a + v, 0) / N;
+const resultSen = (si, words) => {
+  const v = S.scores[si], weak = v < WEAK, re = S.redone[si] !== undefined, open = S.open === si;
+  const chip = `<span class="schip ${tier(v)}" title="${re ? `Was ${S.redone[si]}` : ''}">${re ? '<span class="mi">north</span>' : ''}${v}<small>/100</small></span>`;
+  return `<div class="rrow ${weak ? 'weak' : ''} ${re ? 'redone' : ''} ${open ? 'open' : ''}" data-si="${si}">
+    <div class="rhead" data-act="rowtoggle" data-si="${si}" role="button" tabindex="0" aria-expanded="${open}" aria-label="Sentence ${si + 1}, score ${v} out of 100. ${open ? 'Hide' : 'Show'} each word">
+      <span class="num">${si + 1}</span>${chip}<span class="line">${esc(M.SENTENCES[si].zh)}</span>
+      ${weak ? `${drillBtn(si)}` : ''}<span class="mi chev">expand_more</span></div>
+    ${open ? `<div class="rdetail"><span class="sen" data-si="${si}">${v2Html(si)}${S.tr ? `<span class="tr">${esc(M.SENTENCES[si].tr)}</span>` : ''}</span></div>` : ''}
+  </div>`;
+};
+/* 2026-12-01 使用者「先聽 Understand the meaning 的時候可以跳句」：英文整篇時點任一句，從那句接著播 */
+const englishHtml = () => M.SENTENCES.map((s, si) => `<span class="sen en ${si < S.si ? 'past' : si === S.si ? 'cur' : 'todo'}" data-si="${si}" data-act="jumpen" role="button" tabindex="0" aria-label="Play from sentence ${si + 1}">${esc(s.tr)}</span>`).join('');
+
+// 播放中只改 class，不重畫整頁
+const updateKaraoke = () => {
+  const live = S.screen === 'listen' || S.screen === 'record';   // 只有在播／在錄才動高亮；ready／recorded 的課文是靜態的
+  if (live) document.querySelectorAll('.sen').forEach((el) => {
+    const si = +el.dataset.si;
+    el.classList.remove('past', 'cur', 'todo');
+    el.classList.add(si < S.si ? 'past' : si === S.si ? 'cur' : 'todo');
+  });
+  const cnt = live ? document.getElementById('sentcnt') : null; if (cnt) cnt.innerHTML = `Sentence <b>${Math.min(N, S.si + 1)}</b> of ${N}`;
+  const tm = document.getElementById('ptime'); if (tm) tm.innerHTML = `<b>${M.mmss(Math.min(elapsed(), phaseTotal()))}</b> / ${M.mmss(phaseTotal())}`;
+  const fill = document.getElementById('pfill'); if (fill) fill.style.width = `${Math.min(100, elapsed() / phaseTotal() * 100)}%`;
+  const rt = document.getElementById('rectime'); if (rt) rt.textContent = M.mmss(S.recSecs);
+  syncChips();
+  const prog = live ? document.getElementById('progfill') : null; if (prog) { const c = Math.min(N, S.si + 1); prog.style.width = `${c / N * 100}%`; document.getElementById('prognum').innerHTML = `<b>${c}</b> / <i>${N}</i>`; }
+  const cur = document.querySelector('.sen.cur'), box = document.getElementById('passage');
+  if (cur && box) box.scrollTop = Math.max(0, cur.offsetTop - box.offsetTop - box.clientHeight / 2 + cur.offsetHeight / 2);
+};
+
+/* ---------- 播放引擎：一句一句，TTS 或計時器 ---------- */
+let raf = null, senTimer = null, senStart = 0, run = 0;
+const synth = S.tts ? window.speechSynthesis : null;
+const pickVoice = (lang) => { const vs = synth ? synth.getVoices() : []; return vs.find((v) => v.lang.replace('_', '-').toLowerCase() === lang) || vs.find((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2))) || null; };
+if (synth) synth.getVoices();   // 第一次呼叫才會載入
+
+const stopEngine = () => { run += 1; if (raf) cancelAnimationFrame(raf); raf = null; if (senTimer) clearTimeout(senTimer); senTimer = null; if (synth) synth.cancel(); };
+
+const sweep = (myRun, dur) => {   // 句內線性掃
+  const tick = () => {
+    if (myRun !== run) return;
+    S.f = Math.min(0.98, (performance.now() - senStart) / 1000 / dur);
+    updateKaraoke();
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+};
+
+const playSentence = (si, onDone) => {
+  stopEngine();
+  const myRun = run;
+  S.si = si; S.f = 0; S.ended = false;
+  const meaning = S.phase === 'meaning';
+  const dur = meaning ? enDur(si) : senDur(si);
+  senStart = performance.now();
+  updateKaraoke();
+  sweep(myRun, dur);
+  const finish = () => { if (myRun !== run) return; if (raf) cancelAnimationFrame(raf); raf = null; onDone(); };
+  if (synth) {
+    const u = new SpeechSynthesisUtterance(meaning ? M.SENTENCES[si].tr : M.SENTENCES[si].zh);
+    u.lang = meaning ? 'en-US' : 'zh-CN';
+    const v = pickVoice(meaning ? 'en-us' : 'zh-cn'); if (v) u.voice = v;
+    u.rate = meaning ? 0.92 / speedFactor() : 0.95 / speedFactor();
+    u.onend = finish; u.onerror = finish;
+    synth.speak(u);
+    senTimer = setTimeout(finish, (dur + 3) * 1000);   // 保險：TTS 沒回 onend 也往下走
+  } else {
+    senTimer = setTimeout(finish, dur * 1000);
+  }
+};
+
+const playFrom = (si) => {   // 聽整篇：從第 si 句接著播到底
+  S.paused = false;
+  const next = (i) => {
+    if (i >= N) {
+      if (S.phase === 'meaning') { S.phase = 'chinese'; render(); playFrom(0); return; }   // 英文唸完 → 中文整篇
+      S.si = N; S.f = 0; S.ended = true; updateKaraoke(); renderPlayerBtn();
+      setTimeout(() => { if (S.screen === 'listen' && S.ended) go('ready'); }, 900);   // 聽完自動進「輪到你」
+      return;
+    }
+    playSentence(i, () => next(i + 1));
+  };
+  next(si);
+  renderPlayerBtn();
+};
+
+const teleprompter = (si) => {   // 錄的時候：只掃不出聲
+  const next = (i) => {
+    if (i >= N) { S.si = N; S.f = 0; S.ended = true; updateKaraoke(); const h = document.getElementById('rechelp'); if (h) h.textContent = 'The highlight has finished — tap stop when you are done.'; return; }
+    stopEngine();
+    const myRun = run;
+    S.si = i; S.f = 0; senStart = performance.now(); updateKaraoke();
+    sweep(myRun, senDur(i));
+    senTimer = setTimeout(() => { if (myRun === run) next(i + 1); }, senDur(i) * 1000);
+  };
+  next(si);
+};
+
+/* ---------- 錄音 ---------- */
+let recorder = null, chunks = [], stream = null, recTimer = null, recAudio = null;
+const startRecording = async () => {
+  chunks = [];
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.start();
+  } catch (e) { recorder = null; toast('Microphone not available — the prompter runs, nothing is recorded.'); }
+  S.recSecs = 0;
+  recTimer = setInterval(() => { S.recSecs += 1; const rt = document.getElementById('rectime'); if (rt) rt.textContent = M.mmss(S.recSecs); }, 1000);
+};
+const stopRecording = () => new Promise((resolve) => {
+  clearInterval(recTimer);
+  if (!recorder || recorder.state === 'inactive') { resolve(); return; }
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    if (S.recUrl) URL.revokeObjectURL(S.recUrl);
+    S.recUrl = URL.createObjectURL(blob);
+    stream?.getTracks().forEach((t) => t.stop());
+    resolve();
+  };
+  recorder.stop();
+});
+const playRecording = (btn) => {
+  if (recAudio) { recAudio.pause(); recAudio = null; render(); return; }
+  if (!S.recUrl) { toast('Nothing was recorded.'); return; }
+  recAudio = new Audio(S.recUrl);
+  recAudio.onended = () => { recAudio = null; render(); };
+  recAudio.play();
+  render();
+};
+
+/* ---------- 小零件 ---------- */
+const toast = (msg) => { let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('on'), 2600); };
+/* 2026-12-01 v26：頂列照 Timer／Free response——型別標籤＋練習名＋1–6 句方塊（正在唸＝綠框、唸過＝淡綠，不能點）＋熊貓 */
+const chipState = (k) => {
+  if (['result', 'recorded', 'scoring', 'done'].includes(S.screen)) return 'ok';
+  if (S.screen === 'drill') return k === S.ds ? 'cur' : '';
+  if (S.screen === 'listen' || S.screen === 'record') return k < S.si ? 'ok' : k === S.si ? 'cur' : '';
+  return '';
+};
+/* 2026-12-01 使用者「Read the passage 上半部應該就不會有題號」：整篇一起唸的畫面（輪到你／錄音中／錄好了／評分中）頂列不放句方塊 */
+const READING = ['ready', 'record', 'recorded', 'scoring'];
+const syncChips = () => document.querySelectorAll('.jmp span').forEach((el, k) => { el.className = chipState(k); });
+const progress = () => `<div class="prog"><span class="tpill"><span class="mi">record_voice_over</span>CONTENT MIRRORING</span><span class="part">${esc(M.PROJECT.name)}</span><span style="flex:1"></span>${READING.includes(S.screen) ? '' : `<div class="jmp" aria-label="${N} sentences">${M.SENTENCES.map((_, k) => `<span class="${chipState(k)}">${k + 1}</span>`).join('')}</div>`}<span class="buddy" aria-hidden="true"></span></div>`;
+const progressOld = () => { const c = S.screen === 'start' ? 1 : S.screen === 'listen' || S.screen === 'record' ? Math.min(N, S.si + 1) : S.screen === 'ready' ? 1 : N; return `<div class="prog"><div class="track"><div class="fill" id="progfill" style="width:${c / N * 100}%"></div></div><div class="num" id="prognum"><b>${c}</b> / <i>${N}</i></div></div>`; };
+const metaHtml = (icon, label, helper, right = '') => `<div class="meta"><div class="l"><span class="ic"><span class="mi">${icon}</span></span><div><div class="lbl">${label}</div>${helper ? `<div class="hlp" id="rechelp">${helper}</div>` : ''}</div></div>${right ? `<span class="cnt" id="sentcnt">${right}</span>` : ''}</div>`;
+/* 2026-12-01 v26：引導提示照 Free response——一次一句、依動作換顏色（聽＝藍、錄＝珊瑚、回聽／送出＝綠）；錄音中不放 */
+const hintRow = (h, right = '') => `<div class="hintrow">${h ? `<div class="hint ${h[0]}" role="status"><span class="hi" aria-hidden="true"><span class="mi">${h[1]}</span></span><p>${h[2]}</p></div>` : '<span></span>'}${right ? `<span class="cnt">${right}</span>` : ''}</div>`;
+const sw = (key, on, lg = false) => `<span class="sw ${lg ? 'lg' : ''} ${on ? 'on' : ''}" data-toggle="${key}" role="switch" aria-checked="${on}"></span>`;
+
+/* 2026-12-01 使用者「重練的次數照 Attempt 次數」：每句最多 3 次＝整篇唸過的次數＋這句單練的次數；用完就不能再單練 */
+const MAXA = 3;
+const sentAtt = (si) => S.attempt + (S.dcount[si] || 0);
+const drillBtn = (si) => sentAtt(si) >= MAXA
+  ? `<button class="drillbtn" disabled aria-label="Sentence ${si + 1}: no attempts left"><span class="mi">mic</span>Practice</button>`
+  : `<button class="drillbtn" data-act="drill" data-si="${si}" aria-label="Practice sentence ${si + 1} on its own"><span class="mi">mic</span>Practice</button>`;
+const titleRow = (title, att = S.attempt) => `<div class="trow"><div class="t">${title}</div><div class="r">
+  <span class="attempt">Attempt <b>${att}</b> / <i>${MAXA}</i></span>
+  <span class="gearwrap"><button class="gear" data-act="gear"><span class="mi">settings</span></button>
+  ${S.gear ? `<div class="gpanel"><div class="gh">Settings <span class="mi" data-act="gear" style="cursor:pointer">close</span></div>
+    <div class="gr">Pinyin ${sw('py', S.py)}</div><div class="gr">Translation ${sw('tr', S.tr)}</div><div class="gr">Translation first ${sw('tfirst', S.tfirst)}</div>
+    <div class="gr">Speed <span class="speedchips">${Object.keys(SPEED_VAL).map((k) => `<button class="sc ${k === S.speed ? 'on' : ''}" data-speed="${k}">${k}</button>`).join('')}</span></div></div>` : ''}</span>
+</div></div>`;
+
+const renderPlayerBtn = () => { const b = document.getElementById('pbtn'); if (b) b.innerHTML = `<span class="mi">${S.ended ? 'replay' : S.paused ? 'play_arrow' : 'pause'}</span>`; };
+
+/* ---------- 各畫面 ---------- */
+const screens = {
+  start: () => `<div class="card"><div class="startbg"><div class="start">
+    <img class="mascot" src="../../assets/game/v2/moscot/1.webp" alt="">
+    <span class="mtag"><span class="mi">mic</span>Content Mirroring</span>
+    <div class="pname">${esc(M.PROJECT.name)}</div>
+    <div class="mode">Content Mirroring</div>
+    <div class="sub">Read the whole passage aloud</div>
+    <div class="statcard">
+      <div><span class="n"><span class="ic"><span class="mi">chat_bubble_outline</span></span><b>${N}</b></span><span class="k">SENTENCES</span></div>
+      <div><span class="n"><span class="ic"><span class="mi">schedule</span></span><b>~${Math.max(1, Math.round(TOTAL / 60))}</b></span><span class="k">MIN</span></div>
+    </div>
+    <div class="setcard">
+      <div class="sr"><div><div class="a">Listen first</div><div class="b">Hear the whole passage before you read</div></div>${sw('listen', S.listen, true)}</div>
+      <div class="sr"><div><div class="a">Show Pinyin</div><div class="b">Show Chinese pronunciation (Pinyin)</div></div>${sw('py', S.py, true)}</div>
+      <div class="sr"><div><div class="a">Show Translation</div><div class="b">Show English meaning</div></div>${sw('tr', S.tr, true)}</div>
+      <div class="sr"><div><div class="a">Translation First</div><div class="b">Hear the English meaning before the Chinese passage</div></div>${sw('tfirst', S.tfirst, true)}</div>
+    </div>
+    <button class="startbtn" data-act="start"><span class="mi">${S.listen ? 'headphones' : 'mic'}</span>Start Practice<span class="mi">arrow_forward</span></button>
+  </div></div></div>`,
+
+  listen: () => {
+    const meaning = S.phase === 'meaning';
+    return `<div class="card"><div class="right"><div class="rwrap">${titleRow(meaning ? 'Understand the meaning' : 'Listen to the passage')}
+      <div class="msgs"><div class="pcard listen active">
+        ${meaning ? hintRow(['blue', 'translate', 'Listen to the English meaning first. Tap a sentence to jump to it.'])
+                  : hintRow(['blue', 'headphones', 'Listen to the passage. Tap a sentence to jump to it.'])}
+        <div class="passage" id="passage">${meaning ? englishHtml() : passageHtml('karaoke')}</div>
+      </div></div>
+      <div class="player">
+        <span class="aeb">${meaning ? 'MEANING' : 'PASSAGE'}</span><button class="pbtn" id="pbtn" data-act="playpause"><span class="mi">${S.ended ? 'replay' : S.paused ? 'play_arrow' : 'pause'}</span></button>
+        <div class="ptrack"><i id="pfill" style="width:${Math.min(100, elapsed() / phaseTotal() * 100)}%"></i></div>
+        <span class="ptime" id="ptime"><b>${M.mmss(Math.min(elapsed(), phaseTotal()))}</b> / ${M.mmss(phaseTotal())}</span>
+        ${S.tfirst ? `<span class="chip"><span class="mi">translate</span>English first</span>` : ''}<span class="chip"><span class="mi">speed</span>${S.speed}</span><span class="chip"><span class="mi">record_voice_over</span>Xiaorou</span>
+      </div>
+      <div class="recarea"><button class="linkbtn" data-act="skip">Skip to reading<span class="mi">arrow_forward</span></button></div>
+    </div></div></div>`;
+  },
+
+  ready: () => `<div class="card"><div class="right"><div class="rwrap">${titleRow('Read the passage')}
+    <div class="msgs"><div class="pcard practice">
+      ${hintRow(['coral', 'mic', 'Tap the mic and read the whole passage.'], `${N} sentences · ~${M.mmss(totalDur())}`)}
+      <div class="passage" id="passage">${passageHtml('static')}</div>
+    </div></div>
+    <div class="recarea"><div class="wavez">${barsHtml('', WL)}<div class="rbwrap bounce"><button class="rb" data-act="rec"><span class="mi">mic</span></button></div>${barsHtml('', WR)}</div>
+      <div class="cap" id="readycap">Tap to start recording</div>
+      <button class="linkbtn" data-act="listenagain"><span class="mi">replay</span>Listen again</button></div>
+  </div></div></div>`,
+
+  record: () => `<div class="card"><div class="right"><div class="rwrap">${titleRow('Read the passage')}
+    <div class="msgs"><div class="pcard repeat active">
+      <div class="passage" id="passage">${passageHtml('karaoke')}</div>
+    </div></div>
+    <div class="recarea live"><div class="live-ind" role="status"><span class="dot" aria-hidden="true"></span><b>Recording</b><span class="tm" id="rectime">${M.mmss(S.recSecs)}</span><span class="bars2" aria-hidden="true">${[10,18,26,16,22,12,20,14].map((h, k) => `<i style="--h:${h}px; animation-delay:${k * .09}s"></i>`).join('')}</span></div><button class="stopbtn" data-act="stop"><span class="mi">stop</span>Stop</button></div>
+  </div></div></div>`,
+
+  recorded: () => `<div class="card"><div class="right"><div class="rwrap">${titleRow('Read the passage')}
+    <div class="msgs"><div class="pcard practice">
+      ${hintRow(['green', 'play_arrow', 'Play it back. Retry, or Submit to get your score.'], `Recorded · ${M.mmss(S.recSecs)}`)}
+      <div class="passage" id="passage">${passageHtml('static')}</div>
+    </div></div>
+    <div class="recarea"><div class="wavez">${barsHtml(recAudio ? 'grey on' : 'grey', WL)}<div class="rbwrap ${recAudio ? '' : 'bounce'}"><button class="rb grey" data-act="playrec"><span class="mi">${recAudio ? 'stop' : 'play_arrow'}</span></button></div>${barsHtml(recAudio ? 'grey on' : 'grey', WR)}</div>
+      <div class="cap">${recAudio ? 'Playing your recording...' : 'Tap to play your recording'}</div>
+      <div style="display:flex;gap:16px;margin-top:4px"><button class="pill ghost" data-act="retry"><span class="mi">refresh</span>Retry</button><span class="pulse"><button class="pill go" data-act="submit">Submit</button></span></div></div>
+  </div></div></div>`,
+
+  scoring: () => `<div class="card"><div class="right"><div class="rwrap">${titleRow('Read the passage')}
+    <div class="msgs"><div class="pcard practice dim">
+      ${hintRow(null, `Recorded · ${M.mmss(S.recSecs)}`)}
+      <div class="passage" id="passage">${passageHtml('static')}</div>
+    </div></div>
+    <div class="recarea">
+      <div class="tip"><div class="emo">🐼</div><div class="dk">Did you know?</div><div class="tx">The Chinese word for "panda" (熊猫) literally means "bear cat".</div></div>
+      <div class="rbwrap"><span class="rings amber"></span><button class="rb proc"><span class="wv"><i style="height:16px"></i><i style="height:24px;animation-delay:.1s"></i><i style="height:32px;animation-delay:.2s"></i><i style="height:20px;animation-delay:.3s"></i></span></button></div>
+      <div class="cap">Analyzing your pronunciation...<br>A whole passage takes longer than one sentence — about a minute.</div></div>
+  </div>${S.game ? gameModal() : ''}</div></div>`,
+
+  /* 2026-12-01 使用者「改成跟一樣的結果頁」：照 v26 統一結果頁（result-proposal.html）——左邊熊貓＋型別＋大分數＋Done well／Need practice＋Submit to Teacher／Practice again；
+     右邊每句一列（需要練習的排前面），低於 80 的列有 Practice（單練規則照 v22），點一列展開 V2 一字一欄。原本的平均總結條、My recording／Redo／End Practice、完成卡都拿掉 */
+  result: () => {
+    const r = Math.round(avgScore()), nNp = S.scores.filter((v) => v < WEAK).length;
+    const t3 = (v) => (v >= 80 ? 'good' : v >= 60 ? 'mid' : 'low');
+    const row = (si) => { const v = S.scores[si], np = v < WEAK, re = S.redone[si] !== undefined, open = S.open === si;
+      return `<div class="row ${np ? 'np' : ''} ${open ? 'open' : ''}" data-act="rowtoggle" data-si="${si}" role="button" tabindex="0" aria-expanded="${open}">
+        <span class="n">${si + 1}</span><span class="tx"><b>${esc(M.SENTENCES[si].zh)}</b><small>${esc(M.SENTENCES[si].tr)}</small></span>
+        ${np ? `${drillBtn(si)}` : ''}
+        <span class="rchip ${t3(v)}" title="${re ? `Was ${S.redone[si]}` : ''}">${re ? '<span class="mi">north</span>' : ''}${v}</span><span class="mi cv">expand_more</span>
+        ${open ? `<div class="det" data-act="noop">${senDetail(si)}${np ? '' : `<div class="detact">${drillBtn(si)}</div>`}</div>` : ''}</div>`; };
+    const idx = M.SENTENCES.map((_, i) => i), needs = idx.filter((i) => S.scores[i] < WEAK), goods = idx.filter((i) => S.scores[i] >= WEAK);
+    const list = (needs.length ? `<div class="grp">Need practice</div>${needs.map(row).join('')}` : '') + (goods.length ? `<div class="grp">Done well</div>${goods.map(row).join('')}` : '');
+    return `<div class="rstage"><section class="rc" aria-label="Your result"><div class="rgrid"><div class="sum">
+      <img class="mascot-r" src="../../assets/game/v2/moscot/4.webp" alt="">
+      <span class="rtag"><span class="mi">mic</span>Content Mirroring</span>
+      <p class="proj">${esc(M.PROJECT.name)}</p>
+      <div class="rscore"><b class="c-${t3(r)}">${r}</b><span>/ 100</span></div>
+      <div class="score-lbl">Average score</div>
+      <div class="counts"><span class="cnt ok"><span class="mi">check</span>${N - nNp} Done well</span>${nNp ? `<span class="cnt np"><span class="mi">replay</span>${nNp} Need practice</span>` : ''}</div>
+      <div class="acts">
+        ${S.submitted ? `<div class="sent"><span class="mi">task_alt</span>Sent to your teacher</div>` : `<button class="btn pri" type="button" data-act="submit2"><span class="mi">send</span>Submit to Teacher</button>`}
+        <button class="btn sec" type="button" data-act="again"><span class="mi">replay</span>Practice again</button>
+        <button class="back" type="button" data-act="again"><span class="mi">arrow_back</span>Back to Assignment List</button>
+      </div></div>
+      <div class="list"><h6><span>Results</span><span>${N} sentences</span></h6><div class="rows" id="passage">${list}</div></div>
+    </div></section></div>`;
+  },
+};
+
+/* 2026-11-16：單練一句（結果頁 Practice 進來）——聽 → 錄 → 送出 → 新分數；整篇照樣只能一起唸 */
+/* 2026-12-01 使用者「New score 往上擺」：大分數移到課文卡外面，標題列正中間 */
+const nsHead = () => { const si = S.ds, v = S.scores[si], prev = S.redone[si], t = v >= 80 ? 'good' : v >= 60 ? 'mid' : 'low';
+  return `<div class="nshead"><div class="nslbl">New score</div>
+    <div class="nsrow">${prev != null ? `<span class="nsold">${prev}</span><span class="mi nsarr" aria-hidden="true">arrow_forward</span>` : ''}<b class="nsnew c-${t}">${v}</b><span class="nsden">/ 100</span>${prev != null && v > prev ? `<span class="nsup"><span class="mi">trending_up</span>+${v - prev}</span>` : ''}</div></div>`; };
+const drillCard = (graded, lit) => {
+  /* 2026-12-01 使用者「重新結果這頁重新排列、讓分數提高醒目一點、重新出現折線圖」：新分數頁＝大字 60 → 80 ＋ 漲幾分，底下接跟結果頁展開一樣的 V2 回饋（音高圖＋詞卡） */
+  if (S.d === 'scored') { const si = S.ds;
+    return `<div class="msgs"><div class="pcard drill result nsc"><div class="passage">
+      <div class="det nsdet">${senDetailAll(si)}</div></div></div></div>`; }
+  const si = S.ds, prev = S.d === 'scored' && S.redone[si] !== undefined ? S.redone[si] : null;
+  const right = S.d === 'scored' ? `<span class="was">${prev !== null ? `<span class="schip ${tier(prev)}">${prev}<small>/100</small></span><span class="mi arrow">arrow_forward</span>` : ''}<span class="schip ${tier(S.scores[si])}">${S.scores[si]}<small>/100</small></span></span>`
+    : `<span class="was">Last score <span class="schip ${tier(S.scores[si])}">${S.scores[si]}<small>/100</small></span></span>`;
+  const label = { ready: ['record_voice_over', 'Practice this sentence', 'The red and amber words need work. Listen, then read it once.'], record: ['record_voice_over', 'Read aloud', ''], recorded: ['record_voice_over', 'Your reading', 'Listen back, then submit.'], scoring: ['record_voice_over', 'Your reading', ''], scored: ['chat', 'New score', 'This sentence’s score on the result page is updated.'] }[S.d];
+  return `<div class="msgs"><div class="pcard drill ${graded ? 'result' : S.d === 'record' ? 'repeat active' : 'practice'} ${S.d === 'scoring' ? 'dim' : ''}">
+    ${S.d === 'scored' ? metaHtml(label[0], label[1], label[2], right) : (S.d === 'ready' ? `<div class="hintrow"><button class="dl ref ${S.dPlaying ? 'on' : ''}" data-act="dplay"><span class="mi">${S.dPlaying ? 'stop' : 'volume_up'}</span>${S.dPlaying ? 'Playing…' : 'Listen to the reader'}</button><span class="cnt">${right}</span></div>` : hintRow({ recorded: ['green', 'play_arrow', 'Play it back. Retry, or Submit to get your score.'] }[S.d] || null, right))}
+    <div class="passage"><span class="sen ${lit ? 'cur' : ''}" data-si="${si}">${graded ? (S.d === 'ready' ? v2Plain(si) : v2Html(si)) : `<span class="ws">${wordsHtml(si, false)}</span>`}${S.tr ? `<span class="tr">${esc(M.SENTENCES[si].tr)}</span>` : ''}</span></div></div></div>`;
+};
+screens.drill = () => {
+  const head = `<div class="dtop"><button class="backlink" data-act="drillback"><span class="mi">arrow_back</span>Back to result</button></div>`;
+  let ttl = titleRow(S.d === 'scored' ? '' : `Sentence ${S.ds + 1} of ${N}`, sentAtt(S.ds));
+  if (S.d === 'scored') ttl = ttl.replace('<div class="r">', `${nsHead()}<div class="r">`);   // 2026-12-01 使用者「把分數往上移，跟 Attempt 同一排」   // 2026-12-01 使用者「Sentence 4 of 6 也拿掉」（新分數頁）
+  let area = '';
+  if (S.d === 'ready') area = `<div class="recarea"><div class="wavez">${barsHtml('', WL)}<div class="rbwrap bounce"><button class="rb" data-act="drec"><span class="mi">mic</span></button></div>${barsHtml('', WR)}</div>
+      <div class="cap" id="readycap">Tap to record this sentence</div>
+      <div class="dlisten"><button class="dl mine ${S.dMine ? 'on' : ''}" data-act="dmine"><span class="mi">${S.dMine ? 'stop' : 'play_arrow'}</span>${S.dMine ? 'Playing…' : 'My last try'}</button></div></div>`;
+  else if (S.d === 'record') area = `<div class="recarea live"><div class="live-ind" role="status"><span class="dot" aria-hidden="true"></span><b>Recording</b><span class="tm" id="rectime">${M.mmss(S.recSecs)}</span><span class="bars2" aria-hidden="true">${[10,18,26,16,22,12,20,14].map((h, k) => `<i style="--h:${h}px; animation-delay:${k * .09}s"></i>`).join('')}</span></div><button class="stopbtn" data-act="dstop"><span class="mi">stop</span>Stop</button></div>`;
+  else if (S.d === 'recorded') area = `<div class="recarea"><div class="wavez">${barsHtml(recAudio ? 'grey on' : 'grey', WL)}<div class="rbwrap ${recAudio ? '' : 'bounce'}"><button class="rb grey" data-act="playrec"><span class="mi">${recAudio ? 'stop' : 'play_arrow'}</span></button></div>${barsHtml(recAudio ? 'grey on' : 'grey', WR)}</div>
+      <div class="cap">${recAudio ? 'Playing your recording...' : 'Tap to play your recording'}</div>
+      <div style="display:flex;gap:16px;margin-top:4px"><button class="pill ghost" data-act="dretry"><span class="mi">refresh</span>Retry</button><span class="pulse"><button class="pill go" data-act="dsubmit">Submit</button></span></div></div>`;
+  else if (S.d === 'scoring') area = `<div class="recarea"><div class="rbwrap"><span class="rings amber"></span><button class="rb proc"><span class="wv"><i style="height:16px"></i><i style="height:24px;animation-delay:.1s"></i><i style="height:32px;animation-delay:.2s"></i><i style="height:20px;animation-delay:.3s"></i></span></button></div>
+      <div class="cap">Analyzing your pronunciation...</div></div>`;
+  const actions = S.d === 'scored' ? `<div class="actions">${sentAtt(S.ds) < MAXA ? `<button class="pill ghost" data-act="dagain"><span class="mi">refresh</span>Try again</button>` : ''}<span class="pulse"><button class="pill go" data-act="drillback"><span class="mi">arrow_back</span>Back to result</button></span></div>` : '';
+  return `<div class="card"><div class="right"><div class="rwrap">${ttl}${S.d === 'scored' ? '' : head}${drillCard(S.d === 'ready' || S.d === 'scored', S.d === 'record')}${area}${actions}</div></div></div>`;
+};
+const drillScore = () => { const si = S.ds; S.dcount[si] = (S.dcount[si] || 0) + 1; if (S.redone[si] === undefined) S.redone[si] = S.scores[si]; S.scores[si] = Math.min(100, S.scores[si] + 20); };   // 假評分：每次 +20，上限 100
+const goDrill = (d) => { stopEngine(); clearTimeout(S.dMineT); if (S.dMineA) { S.dMineA.pause(); S.dMineA = null; } S.dMine = false; if (recAudio) { recAudio.pause(); recAudio = null; } S.screen = 'drill'; S.d = d; S.dPlaying = false;
+  if (d === 'record'){ render(); startRecording(); return; }
+  if (d === 'scoring'){ render(); setTimeout(() => { if (S.screen === 'drill' && S.d === 'scoring'){ drillScore(); goDrill('scored'); } }, 2000); return; }
+  render(); };
+
+const doneCard = () => `<div class="doneov"><div class="done">
+  <img class="mascot" src="../../assets/game/v2/moscot/2.webp" alt="" onerror="this.src='../../assets/game/v2/moscot/1.webp'">
+  <div class="top"><div class="pn">${esc(M.PROJECT.name)}</div><div class="h">Practice Complete!</div>
+    <div class="box"><div class="avg">Average: <b>${Math.round(avgScore())}</b> / 100</div><span class="enc"><span class="mi">trending_up</span>${avgScore() >= 90 ? 'Excellent work! Keep it up!' : avgScore() >= 60 ? 'Great progress! Keep practicing!' : 'Nice effort! One more round will help!'}</span></div></div>
+  <div class="btns"><button class="submit" data-act="submitteacher"><span class="mi">send</span>Submit To Teacher</button><button class="again" data-act="again"><span class="mi">refresh</span>Practice Again</button><button class="back" data-act="again"><span class="mi">arrow_back</span>Back to Assignments</button></div>
+</div></div>`;
+
+/* 配對小遊戲：三對，真的可以翻 */
+const GAME_PAIRS = [['🌍', '地球', 'dì qiú'], ['💡', '关灯', 'guān dēng'], ['🛍️', '购物袋', 'gòu wù dài']];
+let game = null;
+const newGame = () => { const cards = []; GAME_PAIRS.forEach((p, i) => { cards.push({ id: `e${i}`, pair: i, emoji: p[0] }); cards.push({ id: `t${i}`, pair: i, text: p[1], py: p[2] }); }); for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; } game = { cards, up: [], matched: new Set(), lock: false }; };
+const gameModal = () => { if (!game) newGame(); return `<div class="scrim"><div class="mg"><div class="mh">Match the pairs while we score</div><div class="ms">The whole passage takes a little longer</div>
+  <div class="grid">${game.cards.map((c) => { const open = game.up.includes(c.id) || game.matched.has(c.id); return `<div class="c ${open ? 'up' : ''} ${game.matched.has(c.id) ? 'ok' : ''}" data-card="${c.id}">${open ? (c.emoji || `${c.text}<small>${c.py}</small>`) : '?'}</div>`; }).join('')}</div><div class="lp"><i id="gamelp"></i></div></div></div>`; };
+const flipCard = (id) => {
+  if (!game || game.lock || game.up.includes(id) || game.matched.has(id)) return;
+  game.up.push(id);
+  if (game.up.length === 2) {
+    const [a, b] = game.up.map((x) => game.cards.find((c) => c.id === x));
+    game.lock = true;
+    setTimeout(() => { if (a.pair === b.pair) { game.matched.add(a.id); game.matched.add(b.id); } game.up = []; game.lock = false; if (game.matched.size === 6) newGame(); if (S.screen === 'scoring') render(); }, a.pair === b.pair ? 300 : 700);
+  }
+  render();
+};
+
+/* ---------- 換畫面 ---------- */
+const go = (screen) => {
+  stopEngine();
+  if (recAudio) { recAudio.pause(); recAudio = null; }
+  S.screen = screen; S.gear = false;
+  if (screen === 'listen') { S.si = 0; S.f = 0; S.ended = false; S.paused = false; S.phase = S.tfirst ? 'meaning' : 'chinese'; render(); playFrom(0); return; }
+  if (screen === 'record') { S.si = 0; S.f = 0; S.ended = false; render(); startRecording().then(() => teleprompter(0)); return; }
+  if (screen === 'scoring') { S.attempt += 1; newGame(); render(); let p = 0; const lp = setInterval(() => { p += 2; const el = document.getElementById('gamelp'); if (el) el.style.width = `${p}%`; if (p >= 100) clearInterval(lp); }, 80); setTimeout(() => { clearInterval(lp); if (S.screen === 'scoring') go('result'); }, 4200); return; }
+  render();
+};
+
+const render = () => {
+  const area = document.getElementById('area');
+  if (S.screen === 'done') S.submitted = true;   // 2026-12-01：完成卡拿掉，?screen=done＝按過 Submit to Teacher 的結果頁
+  const body = (screens[S.screen === 'done' ? 'result' : S.screen] || screens.start)();
+  const startWrap = S.screen === 'start';
+  const bare = ['start', 'done', 'result'].includes(S.screen);
+  area.className = `area${bare ? '' : ' panel'}`;
+  area.innerHTML = bare ? (startWrap ? `<div class="pad">${body}</div>` : body) : progress() + `<div class="pad">${body}</div>`;
+  document.querySelectorAll('.pc .pcs').forEach((b) => { const c = b.querySelector('.col[style*="outline"]'); if (c) b.scrollLeft = c.offsetLeft - b.clientWidth / 2 + c.offsetWidth / 2; });   // 選中的詞捲進來
+  updateKaraoke();
+  {
+    const links = [['開始', '?screen=start'], ['先聽英文', '?screen=listen&tfirst=1&phase=meaning&t=14'], ['聽·句3', '?screen=listen&t=20'], ['聽·翻譯', '?screen=listen&t=20&tr=1'], ['輪到你', '?screen=ready'], ['錄·句5', '?screen=record&t=40'], ['錄好了', '?screen=recorded'], ['評分中', '?screen=scoring'], ['結果', '?screen=result'], ['結果·展開句4', '?screen=result&open=4'], ['單練·句4', '?screen=drill&s=4'], ['單練·新分數', '?screen=drill&s=4&d=scored'], ['已交', '?screen=done']];
+    document.getElementById('devbar').innerHTML = links.map(([t, h]) => `<a href="${h}" class="${location.search.split('&tts')[0] === h ? 'cur' : ''}">${t}</a>`).join(' · ');
+  }
+};
+
+/* ---------- 事件：一個代理 ---------- */
+document.addEventListener('click', async (e) => {
+  const tg = e.target.closest('[data-toggle]');
+  if (tg) { const k = tg.dataset.toggle; S[k] = !S[k]; render(); return; }
+  const sp = e.target.closest('[data-speed]');
+  if (sp) { S.speed = sp.dataset.speed; render(); return; }
+  const wd = e.target.closest('[data-word]');
+  if (wd) { const [si, i] = wd.dataset.word.split('|').map(Number); SEL[si] = i; render(); return; }
+  const card = e.target.closest('[data-card]');
+  if (card) { flipCard(card.dataset.card); return; }
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  if (act === 'gear') { S.gear = !S.gear; render(); }
+  else if (act === 'start') go(S.listen ? 'listen' : 'ready');
+  else if (act === 'playpause') {
+    if (S.ended) { S.phase = S.tfirst ? 'meaning' : 'chinese'; render(); playFrom(0); }
+    else if (S.paused) { playFrom(S.si); }
+    else { stopEngine(); S.paused = true; S.f = 0; updateKaraoke(); renderPlayerBtn(); }
+  }
+  else if (act === 'skip') go('ready');
+  else if (act === 'jumpen') { stopEngine(); S.si = +el.dataset.si; S.f = 0; S.ended = false; updateKaraoke(); playFrom(S.si); }
+  else if (act === 'listenagain') go('listen');
+  else if (act === 'rec') {   // 產品：按下去先 Get ready… 3 2 1
+    const cap = document.getElementById('readycap'); const btn = el;
+    let n = 3; btn.innerHTML = `<b style="font-size:26px">${n}</b>`; cap.innerHTML = '<span style="color:#22C55E;font-weight:600">Get ready...</span>';
+    const cd = setInterval(() => { n -= 1; if (n <= 0) { clearInterval(cd); go('record'); } else btn.innerHTML = `<b style="font-size:26px">${n}</b>`; }, 500);
+  }
+  else if (act === 'stop') { stopEngine(); await stopRecording(); go('recorded'); }
+  else if (act === 'playrec') playRecording(el);
+  else if (act === 'retry') go('ready');
+  else if (act === 'submit') go('scoring');
+  else if (act === 'redo') go('ready');
+  else if (act === 'end') go('done');
+  else if (act === 'rowtoggle') { S.open = S.open === +el.dataset.si ? -1 : +el.dataset.si; render(); scrollOpenRow(); }
+  /* 2026-11-16：單練一句。整篇的錄音先收起來，回結果頁再放回（My recording 還是整篇那段） */
+  else if (act === 'drill') { S.wholeUrl = S.recUrl; S.recUrl = null; S.ds = +el.dataset.si; goDrill('ready'); }
+  else if (act === 'drillback') { stopEngine(); if (S.recUrl && S.recUrl !== S.wholeUrl) URL.revokeObjectURL(S.recUrl); S.recUrl = S.wholeUrl || null; go('result'); }
+  else if (act === 'dmine') {   // 2026-12-01：放整篇錄音裡這一句那段（沒有錄音就假播那句的秒數）
+    clearTimeout(S.dMineT); if (S.dMineA) { S.dMineA.pause(); S.dMineA = null; }
+    if (S.dMine) { S.dMine = false; render(); return; }
+    if (S.dPlaying) { stopEngine(); S.dPlaying = false; }
+    let start = 0; for (let i = 0; i < S.ds; i++) start += senDur(i);
+    const dur = senDur(S.ds); S.dMine = true; render();
+    if (S.wholeUrl) { const a = new Audio(S.wholeUrl); a.currentTime = start; a.play().catch(() => {}); S.dMineA = a; }
+    S.dMineT = setTimeout(() => { if (S.dMineA) { S.dMineA.pause(); S.dMineA = null; } S.dMine = false; if (S.screen === 'drill') render(); }, dur * 1000);
+  }
+  else if (act === 'dplay') { clearTimeout(S.dMineT); if (S.dMineA) { S.dMineA.pause(); S.dMineA = null; } S.dMine = false; if (S.dPlaying) { stopEngine(); S.dPlaying = false; render(); } else { S.phase = 'chinese'; S.dPlaying = true; render(); playSentence(S.ds, () => { S.dPlaying = false; if (S.screen === 'drill') render(); }); } }
+  else if (act === 'drec') {
+    const cap = document.getElementById('readycap'); const btn = el;
+    let n = 3; btn.innerHTML = `<b style="font-size:26px">${n}</b>`; cap.innerHTML = '<span style="color:#22C55E;font-weight:600">Get ready...</span>';
+    const cd = setInterval(() => { n -= 1; if (n <= 0) { clearInterval(cd); goDrill('record'); } else btn.innerHTML = `<b style="font-size:26px">${n}</b>`; }, 500);
+  }
+  else if (act === 'dstop') { await stopRecording(); goDrill('recorded'); }
+  else if (act === 'dretry') goDrill('ready');
+  else if (act === 'dsubmit') goDrill('scoring');
+  else if (act === 'dagain') goDrill('ready');
+  else if (act === 'submit2') { S.submitted = true; render(); }
+  else if (act === 'again') { S.submitted = false; }
+  if (act === 'again') { S.attempt = 0; S.recUrl = null; go('start'); }
+  else if (act === 'submitteacher') { el.innerHTML = '<span class="mi">check_circle</span>Already Submitted'; el.style.background = '#DCFCE7'; el.style.color = '#15803D'; el.style.boxShadow = 'none'; }
+});
+
+const scrollOpenRow = () => { const r = document.querySelector('.rrow.open'), box = document.getElementById('passage'); if (!r || !box) return;
+  const top = r.offsetTop - box.offsetTop, bottom = top + r.offsetHeight;
+  if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = Math.min(top - 8, bottom - box.clientHeight + 8);
+  else if (top < box.scrollTop) box.scrollTop = top - 8; };   // 展開的句子整列捲進來
+document.addEventListener('keydown', (e) => { const h = e.target.closest?.('.rhead, .row, .sen[data-act], [data-word]'); if (h && (e.key === 'Enter' || e.key === ' ') && e.target === h) { e.preventDefault(); h.click(); } });   // 2026-11-16：列可用鍵盤展開
+
+/* ---------- 起步：深連結停在那一刻，否則從開始卡 ---------- */
+if (deepT !== null && (S.screen === 'listen' || S.screen === 'record')) {
+  const p = positionAt(deepT); S.si = p.si; S.f = p.f; S.ended = p.ended; S.paused = true; S.recSecs = Math.round(deepT);
+  render();
+} else if (S.screen === 'listen' || S.screen === 'record') {
+  go(S.screen);
+} else {
+  if (S.screen === 'drill' && S.d === 'scored') drillScore();
+  if (S.screen === 'result' && S.open >= 0) setTimeout(scrollOpenRow, 0);   // 2026-11-16：深連結直接看新分數
+  if (S.screen === 'drill') S.recSecs = 7;
+  if (S.screen === 'recorded' || S.screen === 'scoring' || S.screen === 'result' || S.screen === 'done') S.recSecs = 58;
+  if (S.screen === 'result' || S.screen === 'done' || S.screen === 'scoring' || S.screen === 'drill') S.attempt = 1;
+  render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classroom Baseline</title>
+<!-- v27 提案：基準 classroom-baseline.html ＋ program-switcher.js（Program Selector）。以下為基準檔頭註解。
+
+===========================================================================
+基準檔 —— 現行產品 /school/classroom（Classroom Management）的複刻，不是提案。
+出處：dahua-dash origin/develop @ 47392946（2026-11-24 snapshot）
+  src/app/school/classroom/page.js → src/sections/school/classroom/index.js（1154 行：頁頭、兩張 StatCard、
+    All Classrooms 卡、班級卡、Create / Edit Classroom 對話框、卡片 ··· 選單）
+  src/sections/school/_shared/
+    manage-students-dialog.js（Manage Students／DeleteClassDialog／ProgramTypeMissingDialog）
+    use-manage-students.js（勾選差集＝pendingCount、搜尋只比名字）
+    use-delete-class.js · use-class-menu.js · class-mutations.js（createClass → addUsersToClass 加其他老師）
+    class-data-issues.js（班名旁 ⓘ tooltip 的規則與文字）
+    program-members.js（老師選項＝SCHOOL_ADMIN／COORDINATOR／CLASS_TEACHER；Total Students＝各班人數直接相加）
+  src/sections/school/invitations/invite-student-dialog.js（Invite Students：Email／Invite Code／Pending 三個分頁）
+  src/components/dahua/school/stat-card.js · src/components/empty-content/inline-empty.js
+  src/enum/program.js（CHINESE_GRADE_SYSTEM='ACTFL'、九個 ACTFL level）· src/enum/invite-code.js（Expires In 四個選項）
+  src/sections/projects/helper/getLevelTypeColors.js（ACTFL chip：blue100 底 / blue800 字）
+  src/layouts/dashboard/{main,menu-by-role,nav-items}.js（/school/classroom 走 hasTintedBg；側欄依角色）
+  src/theme/palette.js（dahua.green 50/100/200/500）· overrides/{dialog,button,alert,avatar,popover,menu}.js
+  外殼（側欄、header、StatCard、對話框）CSS 沿用 ../v9-program/program.html 的做法。
+  dahua-admin 的 class-form.js 是 DAHUA admin 後台用的，這一頁沒有開它（這頁的建立／編輯表單寫在 index.js 裡）。
+
+網址參數
+  ?role=teacher(預設)|coordinator|admin   teacher＝CLASS_TEACHER（getUserClasses，只看到自己是成員的班）；
+                                           coordinator／admin＝getProgramClasses（整個 program 的班）
+  &empty=1         沒有任何班級
+  &q=<字>          搜尋（只比班名，contains、不分大小寫）；沒結果時出 No classrooms match "<字>"
+  &menu=<id>       打開那張卡的 ··· 選單（c1…c5）
+  &tip=1           打開 Chinese 5 Honors 班名旁的資料問題 tooltip
+  &dlg=create|edit|students|delete|invite|pending|missing   &cls=<id>
+  &tab=email|code|pending（dlg=invite 時）  &code=1（Invite Code 分頁有一組有效代碼）
+
+★ 無法在程式碼確認／未畫的
+  1. 老師在卡片上只有頭像（縮寫），沒有名字、沒有 tooltip——程式就是這樣，不是漏畫。
+  2. getUserClasses（老師）不帶 programId；後端是否只回目前 program 的班，前端看不出來。
+     前端用 klass.programId 去查成員、更新、刪除，所以理論上可能混到別的 program 的班。
+  3. 頁頭的 Invite Students 不會重設 inviteMethods：先從選單開過「Pending Invites」再按頁頭按鈕，
+     對話框只剩 Pending 一個分頁（不顯示分頁列）。這裡照「沒先開過」畫三個分頁。
+  4. Pending 分頁的綠色 Alert「Some students are not assigned to a class…」在這頁實際到不了：
+     有傳 visibleClasses 時，沒有 classId 的邀請會被濾掉。未畫。
+  5. 卡片列表沒有排序（照 API 回傳順序）；availableTeachers 的順序也是 API 順序。這裡的順序是假的。
+  6. 所有 snackbar（建立成功、重複名稱錯誤等）沒畫。重複名稱判斷：同 name＋subjectType＋grade＋level 擋下。
+  7. 側欄 Annotation 只有在 annotator 名單上的人才有；Planning 是 devOnly（prod 隱藏），這裡照 prod 不畫。
+     跟 program-baseline 一致：不畫 Annotation。
+  8. ProgramTypeMissingDialog（?dlg=missing）在 authUser.program.type 是空的時候自動跳、只能登出。
+===========================================================================
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&family=Material+Icons+Outlined&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root{
+  --primary:#00CB61; --primary-dark:#00A749; --primary-lighter:#BBF1D0;
+  --secondary:#FF6A71; --secondary-light:#FFD0C3; --secondary-darker:#932145;
+  --warning:#FFAB00; --warning-light:#FFD666; --warning-lighter:#FFF5CC; --warning-darker:#7A4100;
+  --info:#508AFC; --info-lighter:#DCECFE; --info-darker:#0F2478;
+  --error:#FF5630; --error-dark:#B71D18;
+  --text:#212B36; --text2:#637381; --text3:#919EAB;
+  --divider:rgba(145,158,171,.2);
+  --grey200:#F4F6F8; --grey400:#C4CDD5; --grey600:#637381;
+  --g50:#F0FDF4; --g100:#DCFCE7; --g200:#D1FAE5; --g500:#10B981;
+  --blue100:#DBEAFE; --blue800:#1E40AF;
+  --shadow-card:0 0 2px 0 rgba(145,158,171,.2), 0 12px 24px -4px rgba(145,158,171,.12);
+  --shadow-drop:0 0 2px 0 rgba(145,158,171,.24), -20px 20px 40px -4px rgba(145,158,171,.24);
+}
+body{ font-family:'Public Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:#f4f7fb; color:var(--text); line-height:1.5; font-size:14px; -webkit-font-smoothing:antialiased; padding-bottom:44px; }
+.mi{ font-family:'Material Icons Round'; font-weight:normal; font-style:normal; line-height:1; letter-spacing:normal; text-transform:none;
+  white-space:nowrap; direction:ltr; -webkit-font-feature-settings:'liga'; -webkit-font-smoothing:antialiased; user-select:none; }
+.mo{ font-family:'Material Icons Outlined'; font-weight:normal; font-style:normal; line-height:1; letter-spacing:normal; text-transform:none;
+  white-space:nowrap; direction:ltr; -webkit-font-feature-settings:'liga'; user-select:none; }
+button, input, select{ font-family:inherit; }
+
+/* ---------- 外殼（同 v9-program/program.html） ---------- */
+.side{ position:fixed; top:0; left:0; bottom:0; width:240px; background:#fff; border-right:1px dashed var(--divider); display:flex; flex-direction:column; z-index:50; }
+.side .logo{ margin:24px 0 8px 32px; height:37px; display:flex; align-items:center; }
+.side .logo img{ height:37px; width:auto; display:block; }
+.nav{ flex:1; overflow-y:auto; scrollbar-width:none; } .nav::-webkit-scrollbar{ display:none; }
+.nav .grp{ padding:0 16px; margin-top:16px; }
+.nav .grp > .sh{ font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#454F5B; padding:16px 8px 8px 12px; margin-bottom:4px; line-height:1.5; }
+.nav .grp > .sh.blank{ color:transparent; }
+.nav a{ display:flex; align-items:center; min-height:44px; margin-bottom:4px; border-radius:8px; padding:4px 8px 4px 12px; color:var(--text2); text-decoration:none; font-size:14px; font-weight:500; }
+.nav a .mi{ font-size:24px; width:24px; height:24px; margin-right:16px; flex:none; }
+.nav a:hover{ background:rgba(145,158,171,.08); }
+.nav a.on{ color:var(--primary); background:rgba(0,203,97,.08); font-weight:600; }
+.side .report{ padding:40px 16px; text-align:center; }
+.side .report a{ font-size:14px; font-weight:700; color:#7A0916; text-decoration:underline; }
+.navtoggle{ position:fixed; top:32px; left:228px; z-index:60; width:26px; height:26px; border-radius:50%; border:1px dashed var(--divider);
+  background:rgba(255,255,255,.48); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; color:var(--text2); }
+.navtoggle .mi{ font-size:16px; }
+.mainwrap{ margin-left:240px; min-height:100vh; }
+.hdr{ position:fixed; top:0; left:240px; right:0; height:80px; z-index:40; background:rgba(244,247,251,.8); backdrop-filter:blur(6px);
+  display:flex; align-items:center; justify-content:flex-end; padding:0 40px; }
+.hdr .acct{ width:40px; height:40px; border-radius:50%; margin-right:16px; background:rgba(145,158,171,.08); display:flex; align-items:center; justify-content:center; }
+.hdr .acct .av{ width:36px; height:36px; border-radius:50%; border:2px solid #fff; background:var(--warning); color:var(--text); font-weight:600; font-size:20px; display:flex; align-items:center; justify-content:center; }
+.main{ padding:88px 40px 88px; }
+
+/* ---------- 頁頭：mb 4 ---------- */
+.pg-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:32px; gap:16px; }
+.pg-head .l{ display:flex; align-items:center; gap:16px; }
+.pg-head .ic{ width:48px; height:48px; border-radius:50%; background:var(--grey200); flex:none; display:flex; align-items:center; justify-content:center; color:var(--text2); }
+.pg-head .ic .mi{ font-size:26px; }
+.pg-head .r{ display:flex; gap:8px; }
+.h4{ font-size:24px; font-weight:700; line-height:1.5; }
+.body2{ font-size:14px; line-height:22px; }
+.t2{ color:var(--text2); }
+
+/* MUI Button medium：高 36、px 12、radius 8、14/700 */
+.btn{ height:36px; padding:6px 12px; border-radius:8px; font-size:14px; font-weight:700; line-height:24px; display:inline-flex; align-items:center; gap:8px;
+  cursor:pointer; border:0; background:transparent; color:var(--primary); white-space:nowrap; }
+.btn .mi{ font-size:20px; margin-left:-4px; }
+.btn.text{ padding:6px 8px; } .btn.text:hover{ background:rgba(0,203,97,.08); }
+.btn.outl{ border:1px solid rgba(0,203,97,.5); padding:5px 11px; } .btn.outl:hover{ border-color:var(--primary); box-shadow:0 0 0 .5px var(--primary); }
+.btn.cont{ background:var(--primary); color:#fff; } .btn.cont:hover{ background:var(--primary-dark); box-shadow:0 8px 16px 0 rgba(0,203,97,.24); }
+.btn.err{ background:var(--error); color:#fff; } .btn.err:hover{ background:var(--error-dark); }
+.btn[disabled]{ background:rgba(145,158,171,.24); color:rgba(145,158,171,.8); cursor:default; box-shadow:none; }
+.btn.text[disabled]{ background:transparent; }
+.btn.full{ width:100%; justify-content:center; }
+
+/* ---------- StatCard ×2：Grid xs12 sm6 md4、spacing 3、mb 4 ---------- */
+.stats{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; margin-bottom:32px; }
+.card{ background:#fff; border-radius:16px; box-shadow:var(--shadow-card); position:relative; }
+.stat{ padding:24px; }
+.stat .row{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+.stat .ttl{ margin-bottom:4px; font-size:14px; font-weight:700; line-height:22px; }
+.stat .val{ font-size:32px; font-weight:700; line-height:1.5; }
+.stat .sub{ display:block; margin-top:4px; font-size:12px; color:var(--text2); }
+.stat .ib{ width:48px; height:48px; border-radius:16px; flex:none; display:flex; align-items:center; justify-content:center; }
+.stat .ib .mi{ font-size:24px; }
+
+/* ---------- All Classrooms 卡：borderRadius 3 (24) / p 3 ---------- */
+.list-card{ border-radius:24px; padding:24px; }
+.list-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+.sub1{ font-size:16px; font-weight:700; line-height:1.5; }
+.ctrl{ height:40px; border:1px solid var(--divider); border-radius:8px; background:#fff; padding:0 14px; display:flex; align-items:center; font-size:14px; color:var(--text); }
+.ctrl:hover{ border-color:var(--text); }
+.ctrl .mi{ font-size:20px; color:var(--text3); margin-right:8px; }
+.ctrl input{ border:0; outline:0; font:inherit; color:inherit; background:transparent; width:100%; min-width:0; }
+.ctrl input::placeholder{ color:var(--text3); opacity:1; }
+.ctrl.search{ width:240px; }
+.empty{ text-align:center; padding:32px 0; color:var(--text2); }
+.empty.b1{ font-size:16px; line-height:1.5; }
+.empty.b1 p{ margin-bottom:.35em; }
+.empty.b2{ font-size:14px; }
+
+/* 班級卡：Grid xs12 sm6 lg4、spacing 3 */
+.grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; }
+@media (max-width:1199px){ .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } .stats{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.ccard{ border:1px solid var(--g200); border-radius:24px; overflow:visible; background:#fff; display:flex; flex-direction:column; height:100%; }
+.ccard .top{ border-radius:23px 23px 0 0; background:var(--g50); padding:20px 24px 16px; border-bottom:1px solid var(--g100); display:flex; justify-content:space-between; align-items:flex-start; }
+.ccard .top .l{ display:flex; gap:12px; align-items:center; min-width:0; }
+.ccard .cic{ width:40px; height:40px; border-radius:12px; background:var(--g500); flex:none; display:flex; align-items:center; justify-content:center; }
+.ccard .cic .mi{ color:#fff; font-size:22px; }
+.ccard .nmrow{ display:flex; align-items:center; gap:4px; min-width:0; position:relative; }
+.ccard .nm{ font-size:16px; font-weight:700; line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ccard .issue{ font-size:20px; color:var(--info); cursor:default; flex:none; }
+.ccard .chips{ display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+.lchip{ height:24px; padding:0 8px; border-radius:8px; background:var(--blue100); color:var(--blue800); font-weight:600; font-size:11.2px; display:inline-flex; align-items:center; white-space:nowrap; }
+.more{ width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:var(--grey600); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; }
+.more:hover, .more.on{ background:rgba(145,158,171,.08); }
+.more .mi{ font-size:24px; }
+.ccard .bd{ padding:24px; flex:1; }
+.cap-h{ font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; line-height:1.5; color:var(--text); }
+.avs{ display:flex; gap:6px; flex-wrap:wrap; row-gap:6px; }
+.av{ width:28px; height:28px; border-radius:50%; flex:none; font-size:11.2px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.av.tea{ background:var(--warning-light); color:var(--warning-darker); }
+.av.stu{ background:var(--secondary-light); color:var(--secondary-darker); }
+.hr{ border-top:1px solid var(--g100); margin:16px 0; }
+.stus{ display:flex; flex-direction:column; gap:6px; }
+.stus .s{ display:flex; gap:8px; align-items:center; font-size:14px; line-height:22px; }
+.cap{ font-size:12px; line-height:1.5; color:var(--text2); }
+.pend{ display:flex; align-items:center; gap:8px; color:var(--warning); }
+.pend .mi{ font-size:16px; }
+.pend span:last-child{ font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+
+/* Tooltip（arrow） */
+.iw{ position:relative; display:inline-flex; flex:none; }
+.tip{ position:absolute; top:calc(100% + 10px); left:50%; transform:translateX(-50%); z-index:20; background:rgba(33,43,54,.92); color:#fff; border-radius:8px; padding:4px 8px; min-width:260px; font-size:12px; line-height:1.5; }
+.tip::before{ content:''; position:absolute; top:-6px; left:calc(50% - 6px); border:6px solid transparent; border-top:0; border-bottom-color:rgba(33,43,54,.92); }
+.tip b{ font-weight:600; display:block; margin-bottom:2px; }
+
+/* Menu（popover dropdown：p 4、radius 10） */
+.menu{ position:absolute; z-index:30; background:#fff; border-radius:10px; box-shadow:var(--shadow-drop); padding:4px; min-width:200px; }
+.menu .it{ display:flex; align-items:center; padding:6px 8px; border-radius:6px; font-size:14px; line-height:22px; cursor:pointer; margin-bottom:4px; white-space:nowrap; }
+.menu .it:last-child{ margin-bottom:0; }
+.menu .it:hover{ background:rgba(145,158,171,.08); }
+.menu .it .mi{ font-size:20px; margin-right:12px; }
+.menu .it.red{ color:var(--error); }
+.wchip{ margin-left:8px; height:20px; min-width:20px; padding:0 6px; border-radius:8px; background:var(--warning); color:var(--text); font-weight:700; font-size:11.2px; display:inline-flex; align-items:center; justify-content:center; }
+
+/* ---------- Dialog ---------- */
+.ov{ position:fixed; inset:0; z-index:1300; background:rgba(22,28,36,.8); display:flex; align-items:center; justify-content:center; }
+.dlg{ width:600px; max-width:calc(100% - 64px); max-height:calc(100% - 64px); background:#fff; border-radius:16px; box-shadow:-40px 40px 80px -8px rgba(0,0,0,.24); display:flex; flex-direction:column; }
+.dlg.w560{ width:560px; } .dlg.xs{ width:444px; } .dlg.auto{ width:auto; max-width:600px; }
+.dt{ padding:24px; font-size:18px; font-weight:700; line-height:28px; }
+.dt .row{ display:flex; align-items:center; gap:8px; }
+.dt .row .mi{ font-size:24px; color:var(--primary); }
+.dt.red .row, .dt.red .row .mi{ color:var(--error); }
+.dt .st{ font-size:14px; font-weight:400; line-height:22px; color:var(--text2); margin-top:4px; }
+.dc{ padding:0 24px; overflow:auto; }
+.dc .txt{ font-size:16px; line-height:1.5; color:var(--text2); }
+.dc .txt a{ color:var(--primary); }
+.da{ padding:24px; display:flex; justify-content:flex-end; gap:12px; }
+.fcol{ display:flex; flex-direction:column; gap:16px; padding-top:8px; }
+.f{ position:relative; }
+.f > label.fl{ position:absolute; top:-9px; left:9px; padding:0 5px; background:#fff; z-index:1; font-size:12px; font-weight:600; color:var(--text2); line-height:1.4; }
+.f.ph > label.fl{ top:17px; font-size:14px; font-weight:400; color:var(--text3); pointer-events:none; background:transparent; }
+.f .in{ width:100%; height:56px; border:1px solid var(--divider); border-radius:8px; background:#fff; padding:0 14px; display:flex; align-items:center; gap:8px; font-size:16px; color:var(--text); }
+.f .in:hover{ border-color:var(--text); }
+.f .in.sm{ height:40px; font-size:14px; }
+.f.dis .in{ border-color:rgba(145,158,171,.24); color:var(--text3); }
+.f.dis .in:hover{ border-color:rgba(145,158,171,.24); }
+.f.dis > label.fl{ color:var(--text3); }
+.f .in input{ border:0; outline:0; font:inherit; color:inherit; background:transparent; width:100%; }
+.f .in input::placeholder{ color:var(--text3); opacity:1; }
+.f.ph .in input::placeholder{ color:transparent; }
+.f .in select{ border:0; outline:0; font:inherit; color:inherit; background:transparent; appearance:none; -webkit-appearance:none; flex:1; cursor:pointer; }
+.f .in .caret{ margin-left:auto; font-size:24px; color:var(--text2); }
+.f.ph:has(.in.sm) > label.fl{ top:9px; }
+.f .help{ font-size:12px; color:var(--text3); margin:8px 14px 0; line-height:1.5; }
+.sub2{ font-size:14px; font-weight:600; line-height:22px; margin-bottom:8px; }
+.fcl{ display:flex; align-items:center; margin-left:-11px; font-size:14px; line-height:22px; cursor:pointer; }
+.fcl.dis{ color:var(--text3); cursor:default; }
+/* Checkbox：padding 9、icon 24 */
+.cb{ width:42px; height:42px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.cb i{ width:18px; height:18px; border:2px solid var(--grey600); border-radius:4px; display:block; position:relative; }
+.cb.on i{ background:var(--primary); border-color:var(--primary); }
+.cb.on i::after{ content:''; position:absolute; left:4px; top:0; width:5px; height:10px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.cb.dis.on i{ background:rgba(145,158,171,.8); border-color:transparent; }
+.alert{ display:flex; gap:12px; padding:6px 16px; border-radius:8px; font-size:14px; line-height:22px; }
+.alert .mi{ font-size:22px; padding:7px 0; }
+.alert div{ padding:8px 0; }
+.alert.info{ background:var(--info-lighter); color:var(--info-darker); } .alert.info .mi{ color:var(--info); }
+.alert.warn{ background:var(--warning-lighter); color:var(--warning-darker); } .alert.warn .mi{ color:var(--warning); }
+.divider{ border-top:1px solid var(--divider); }
+/* Manage Students */
+.paper{ border:1px solid var(--divider); border-radius:8px; padding:8px; max-height:420px; overflow-y:auto; }
+.srow{ display:flex; align-items:center; gap:8px; padding:6px 8px; }
+.srow:hover{ background:rgba(145,158,171,.08); }
+.srow .cb{ margin:-9px 0; cursor:pointer; }
+.av24{ width:24px; height:24px; border-radius:50%; background:var(--grey400); color:#fff; font-size:10.4px; font-weight:500; display:flex; align-items:center; justify-content:center; flex:none; }
+.srow .n{ font-size:14px; line-height:22px; } .srow .e{ font-size:12px; color:var(--text2); }
+/* Invite dialog */
+.tabs{ display:flex; gap:40px; margin-top:12px; border-bottom:1px solid var(--divider); }
+.tabs .tb{ font-size:14px; font-weight:600; line-height:22px; padding:13px 0 11px; color:var(--text2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.tabs .tb.on{ color:var(--text); border-bottom-color:var(--text); }
+.ichip{ height:24px; border-radius:999px; background:#ecfdf5; color:#047857; font-size:12px; font-weight:700; border:1px solid #bbf7d0; padding:0 8px; display:inline-flex; align-items:center; }
+.codebox{ padding:18px; border-radius:16px; background:#f8fafc; border:1px solid #e2e8f0; text-align:center; }
+.codebox .k{ font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:.4px; margin-bottom:6px; }
+.codebox .code{ font-size:34px; font-weight:900; color:#0f172a; letter-spacing:1.6px; line-height:1.15; }
+.codebox .row{ display:flex; gap:8px; align-items:center; justify-content:center; margin-top:8px; }
+.exp{ height:24px; border-radius:999px; font-size:12px; font-weight:800; padding:0 10px; display:inline-flex; align-items:center; background:#ecfdf5; color:#047857; border:1px solid #bbf7d0; }
+.sq{ width:28px; height:28px; border:1px solid #e2e8f0; border-radius:8px; color:#64748b; background:#fff; display:inline-flex; align-items:center; justify-content:center; }
+.sq .mi{ font-size:18px; }
+.ptable{ border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; }
+.ptable table{ width:100%; border-collapse:collapse; font-size:14px; }
+.ptable th{ text-align:left; font-weight:600; background:#f8fafc; padding:6px 16px; line-height:24px; border-bottom:1px dashed var(--divider); }
+.ptable td{ padding:6px 16px; line-height:22px; border-bottom:1px dashed var(--divider); }
+.ptable tr:last-child td{ border-bottom:0; }
+.ptable .r{ text-align:right; }
+.del{ width:30px; height:30px; border:0; border-radius:50%; background:transparent; color:#ef4444; display:inline-flex; align-items:center; justify-content:center; }
+.del .mi{ font-size:20px; }
+
+/* ---------- 說明條（照 v21 proposal.html） ---------- */
+.baseline{ position:fixed; left:0; right:0; bottom:0; background:#1B3A2A; color:#fff; font-size:12px;
+  padding:8px 16px; display:flex; gap:14px; align-items:center; justify-content:center; flex-wrap:wrap; z-index:1400; }
+.baseline b{ color:#BBF1D0; }
+.baseline .bl-home{ display:inline-flex; align-items:center; gap:2px; border:1px solid rgba(255,255,255,.35); border-bottom-color:rgba(255,255,255,.35); border-radius:6px; padding:1px 8px 1px 4px; margin-right:12px; font-weight:700; } .baseline .bl-home .mi{ font-size:14px; }
+.baseline a{ color:#fff; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.35); }
+.baseline a.cur{ color:#BBF1D0; border-bottom-color:#BBF1D0; font-weight:700; }
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="logo"><img src="../../assets/dh_aI.webp" alt="DAHUA AI"></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="report"><a href="#">Report Issue</a></div>
+</aside>
+<div class="navtoggle"><span class="mi">chevron_left</span></div>
+
+<div class="mainwrap">
+  <div class="hdr"><div class="acct"><div class="av" id="meAv">J</div></div></div>
+  <div class="main" id="main"></div>
+</div>
+<div id="layer"></div>
+
+<div class="baseline">
+  <span><a href="../index.html" class="bl-home" title="Versions &amp; Iteration index"><span class="mi">arrow_back</span>Index</a><b>提案 · Program Selector /school/classroom</b>　<a href="program-proposal.html">Program 提案</a> · <a href="classroom-baseline.html">基準</a> · <a href="spec.html">Spec ↗</a> · <a href="?pg=c27">Chinese 2027</a> · <a href="?pg=c27&open=1">清單打開</a> · <a href="?pg=c26">Suspended</a> · <a href="?pg=c27&one=1">只有一個</a></span>
+  <span id="links">
+    <a href="?">老師（預設）</a> ·
+    <a href="?role=coordinator">Coordinator</a> ·
+    <a href="?role=admin">School Admin</a> ·
+    <a href="?empty=1">沒有班級</a> ·
+    <a href="?q=zzz">搜尋無結果</a> ·
+    <a href="?menu=c1">··· 選單</a> ·
+    <a href="?role=admin&amp;menu=c1">··· 選單（Admin）</a> ·
+    <a href="?tip=1">資料問題 ⓘ</a> ·
+    <a href="?dlg=create">Create</a> ·
+    <a href="?dlg=edit&amp;cls=c1">Edit</a> ·
+    <a href="?dlg=edit&amp;cls=c3">Edit 舊資料</a> ·
+    <a href="?dlg=students&amp;cls=c1">Manage Students</a> ·
+    <a href="?dlg=delete&amp;cls=c1">Delete</a> ·
+    <a href="?dlg=invite">Invite（頁頭）</a> ·
+    <a href="?dlg=invite&amp;cls=c1&amp;tab=code&amp;code=1">Invite Code</a> ·
+    <a href="?dlg=pending&amp;cls=c1">Pending Invites</a> ·
+    <a href="?dlg=missing">Program Data Not Found</a>
+  </span>
+</div>
+
+<script>
+(function(){
+  const P = new URLSearchParams(location.search);
+  const ROLE = ['coordinator','admin'].includes(P.get('role')) ? P.get('role') : 'teacher';
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+  // ---------- 側欄：menu-by-role.js（CHINESE＝非 ESL；ESL-only 項目全濾掉、空 section 拿掉）----------
+  const NAVS = {
+    teacher: [
+      [' ', [['space_dashboard','Dashboard']]],
+      ['content', [['folder','Projects','projects-proposal.html']]],
+      ['practice', [['assignment','Practice List','practice-proposal.html'],['sports_esports','Word Game']]],
+      ['overview', [['people','Students'],['school','Classes','classroom-proposal.html'],['emoji_events','Leaderboard'],['groups','Program','program-proposal.html']]],
+    ],
+    admin: [
+      ['school', [['view_kanban','Dashboard'],['analytics','Insight']]],
+      ['content', [['folder','Projects','projects-proposal.html']]],
+      ['practice', [['assignment','Practice List','practice-proposal.html'],['sports_esports','Word Game']]],
+      ['overview', [['groups','Program','program-proposal.html'],['school','Classes','classroom-proposal.html'],['emoji_events','Leaderboard']]],
+    ],
+  };
+  NAVS.coordinator = NAVS.teacher; // coordinator 第一組沒有 subheader（undefined），項目同老師（Planning devOnly、ESL 項濾掉）
+  const roleQ = ROLE === 'teacher' ? '' : '?role=' + ROLE;
+  document.getElementById('nav').innerHTML = NAVS[ROLE].map(([sh, items], i) =>
+    '<div class="grp">' + (sh.trim() ? '<div class="sh">' + sh + '</div>' : (ROLE === 'coordinator' && i === 0 ? '' : '<div class="sh blank">&nbsp;</div>')) +
+    items.map(([ic, t, href]) => '<a href="' + (href ? href + (href.startsWith('classroom') ? roleQ : '') : '#') + '"' + (t === 'Classes' ? ' class="on"' : '') + '><span class="mi">' + ic + '</span>' + t + '</a>').join('') +
+    '</div>').join('');
+
+  // ---------- 假資料 ----------
+  const ACTFL = [
+    ['ACTFL_NOVICE_LOW','Novice Low'],['ACTFL_NOVICE_MID_HIGH','Novice Mid/Novice High'],['ACTFL_INTERMEDIATE_LOW','Intermediate Low'],
+    ['ACTFL_INTERMEDIATE_MID','Intermediate Mid'],['ACTFL_INTERMEDIATE_HIGH_ADVANCED_LOW','Intermediate High/Advanced Low'],['ACTFL_ADVANCED_MID','Advanced Mid'],
+    ['ACTFL_ADVANCED_HIGH','Advanced High'],['ACTFL_SUPERIOR','Superior'],['ACTFL_DISTINGUISHED','Distinguished'],
+  ];
+  const ACTFL_LABEL = Object.fromEntries(ACTFL);
+  const TEACHERS = [
+    { id:'t1', name:'Joey Tsai', role:'teacher' },
+    { id:'t2', name:'Mei Lin', role:'coordinator' },
+    { id:'t3', name:'Kevin Wang', role:'teacher' },
+    { id:'t4', name:'Sarah Chen', role:'admin' },
+  ];
+  const ME = { teacher:'t1', coordinator:'t2', admin:'t4' }[ROLE];
+  const meT = TEACHERS.find((t) => t.id === ME);
+  document.getElementById('meAv').textContent = meT.name[0];
+  const FN = ['Emma','Liam','Olivia','Noah','Ava','Ethan','Sophia','Lucas','Mia','Mason','Isabella','Logan','Amelia','James','Harper','Benjamin','Evelyn','Elijah','Abigail','Henry','Ella','Jack','Chloe','Owen','Grace','Leo','Zoe','Ryan','Lily','Nathan','Hannah','Aiden','Nora','Caleb','Aria','Dylan','Ruby','Isaac','Ivy','Jason'];
+  const LN = ['Wong','Patel','Kim','Nguyen','Garcia','Lee','Smith','Chen','Brown','Davis','Lopez','Wu','Martin','Huang','Clark','Lewis','Young','Allen','Ho','King'];
+  const STUDENTS = FN.map((f, i) => ({ id:'s' + i, name:f + ' ' + LN[i % LN.length], email:(f + '.' + LN[i % LN.length]).toLowerCase() + '@student.school.edu' }));
+  const rng = (a, b) => STUDENTS.slice(a, b).map((s) => s.id);
+  let CLASSES = [
+    { id:'c1', name:'Chinese 4A', grade:'ACTFL', level:'ACTFL_NOVICE_MID_HIGH', teacherIds:['t1','t2'], studentIds:rng(0,18) },
+    { id:'c2', name:'Chinese 4B', grade:'ACTFL', level:'ACTFL_NOVICE_LOW', teacherIds:['t1'], studentIds:rng(18,33) },
+    // 舊資料：grade 不是 ACTFL、level 不是 ACTFL code → 班名旁 ⓘ；chip 走 /^\d+$/ → "ACTFL Level 3"
+    { id:'c3', name:'Chinese 5 Honors', grade:'HSK', level:'3', teacherIds:['t1','t3'], studentIds:rng(33,35) },
+    { id:'c4', name:'Heritage Chinese', grade:'ACTFL', level:'ACTFL_INTERMEDIATE_LOW', teacherIds:['t1'], studentIds:[] },
+    // 只有 coordinator／admin 看得到（Joey 不是成員）；grade 空 → "Grade System is missing."
+    { id:'c5', name:'Chinese 6', grade:'', level:'ACTFL_INTERMEDIATE_MID', teacherIds:['t3'], studentIds:rng(5,17) },
+  ];
+  if (ROLE === 'teacher') CLASSES = CLASSES.filter((c) => c.teacherIds.includes(ME));
+  if (P.get('empty')) CLASSES = [];
+  const PENDING_INV = [
+    { email:'ruby.lee@student.school.edu', cls:'c1', date:'2026-11-18' },
+    { email:'tommy.ho@student.school.edu', cls:'c1', date:'2026-11-20' },
+    { email:'zara.kim@student.school.edu', cls:'c2', date:'2026-11-21' },
+  ];
+  const visibleIds = new Set(CLASSES.map((c) => c.id));
+  const pendingBy = {};
+  PENDING_INV.forEach((p) => { if (visibleIds.has(p.cls)) pendingBy[p.cls] = (pendingBy[p.cls] || 0) + 1; });
+  const canInvite = ROLE !== 'admin';             // isClassTeacher || isCoordinator
+  const isSelf = (id) => ROLE === 'teacher' && id === ME; // 只有 CLASS_TEACHER 鎖自己
+  const tName = (id) => TEACHERS.find((t) => t.id === id).name;
+  const sById = Object.fromEntries(STUDENTS.map((s) => [s.id, s]));
+  const initials = (n) => n.split(' ').map((w) => w[0]).join('');
+  const ACTFL_CODES = ACTFL.map((a) => a[0]);
+
+  // class-data-issues.js（非 ESL 規則）
+  const issuesOf = (c) => {
+    const out = [];
+    if (!c.grade) out.push('Grade System is missing.');
+    else if (c.grade !== 'ACTFL') out.push('Grade System should be "ACTFL" (current: "' + c.grade + '").');
+    if (!c.level) out.push('Level is missing.');
+    else if (!ACTFL_CODES.includes(c.level)) out.push('Level is not a valid ACTFL code (current: "' + c.level + '").');
+    return out;
+  };
+  const levelLabel = (lv) => /^\d+$/.test(lv) ? 'Level ' + lv : (ACTFL_LABEL[lv] || lv);
+
+  const st = { q: P.get('q') || '', menu: P.get('menu'), tip: !!P.get('tip'), dlg: P.get('dlg'), cls: P.get('cls'), tab: P.get('tab'), code: !!P.get('code') };
+
+  // ---------- 主頁 ----------
+  function statCard(title, val, sub, icon, color) {
+    return '<div class="card stat"><div class="row"><div><div class="ttl">' + title + '</div><div class="val" style="color:' + color + '">' + val + '</div><span class="sub">' + sub + '</span></div>' +
+      '<div class="ib" style="background:linear-gradient(135deg,' + color + '20 0%,' + color + '10 100%);color:' + color + '"><span class="mi">' + icon + '</span></div></div></div>';
+  }
+  function classCard(c) {
+    const iss = issuesOf(c);
+    const stu = c.studentIds.map((id) => sById[id]);
+    return '<div class="ccard">' +
+      '<div class="top"><div class="l"><div class="cic"><span class="mi">school</span></div><div style="min-width:0">' +
+        '<div class="nmrow"><span class="nm">' + esc(c.name) + '</span>' +
+          (iss.length ? '<span class="iw"><span class="mo issue" aria-label="Class data issues">info</span>' +
+            (st.tip && c.id === 'c3' ? '<div class="tip"><b>This class has data issues:</b>' + iss.map((m) => '<div>• ' + esc(m) + '</div>').join('') + '</div>' : '') + '</span>' : '') +
+        '</div>' +
+        '<div class="chips">' + (c.level ? '<span class="lchip">ACTFL ' + esc(levelLabel(c.level)) + '</span>' : '') + '</div>' +
+      '</div></div><button class="more' + (st.menu === c.id ? ' on' : '') + '" data-menu="' + c.id + '" aria-label="More"><span class="mi">more_horiz</span></button></div>' +
+      '<div class="bd">' +
+        '<span class="cap-h">Teachers (' + c.teacherIds.length + ')</span>' +
+        '<div class="avs">' + c.teacherIds.map((id) => '<div class="av tea">' + esc(initials(tName(id))) + '</div>').join('') + '</div>' +
+        '<div class="hr"></div>' +
+        '<span class="cap-h">Students (' + stu.length + ')</span>' +
+        (stu.length ? '<div class="stus">' + stu.slice(0, 3).map((s) => '<div class="s"><div class="av stu">' + esc(initials(s.name)) + '</div>' + esc(s.name) + '</div>').join('') +
+          (stu.length > 3 ? '<span class="cap" style="padding-left:4px">+' + (stu.length - 3) + ' more</span>' : '') + '</div>'
+          : '<span class="cap" style="display:block;margin-top:4px">No students enrolled</span>') +
+        (pendingBy[c.id] > 0 ? '<div class="hr"></div><div class="pend"><span class="mi">schedule</span><span>Pending Invites (' + pendingBy[c.id] + ')</span></div>' : '') +
+      '</div></div>';
+  }
+  function renderMain() {
+    const total = CLASSES.reduce((n, c) => n + c.studentIds.length, 0);
+    let list;
+    if (!CLASSES.length) {
+      list = '<div class="empty b1"><p>No classrooms found. Create your first classroom to get started.</p></div>';
+    } else {
+      const q = st.q.toLowerCase();
+      const f = q ? CLASSES.filter((c) => c.name.toLowerCase().includes(q)) : CLASSES;
+      list = '<div class="list-top"><span class="sub1">All Classrooms</span><label class="ctrl search"><span class="mi">search</span><input id="q" placeholder="Search classrooms..." value="' + esc(st.q) + '"></label></div>' +
+        (f.length ? '<div class="grid">' + f.map(classCard).join('') + '</div>' : '<div class="empty b2">No classrooms match "' + esc(st.q) + '"</div>');
+    }
+    document.getElementById('main').innerHTML =
+      '<div class="pg-head"><div class="l"><div class="ic"><span class="mi">school</span></div><div><h1 class="h4">Classroom Management</h1><div class="body2 t2">Manage classrooms, assign teachers, and organize students.</div></div></div>' +
+      '<div class="r">' + (canInvite ? '<button class="btn outl" data-act="invite-head"><span class="mi">mail</span>Invite Students</button>' : '') +
+      '<button class="btn cont" data-act="create"><span class="mi">add</span>Create Classroom</button></div></div>' +
+      '<div class="stats">' + statCard('Total Classrooms', CLASSES.length, 'All classes in program', 'school', '#00CB61') + statCard('Total Students Enrolled', total, 'Across all classrooms', 'people', '#FF6A71') + '</div>' +
+      '<div class="card list-card">' + list + '</div>';
+    const q = document.getElementById('q');
+    if (q) q.addEventListener('input', (e) => { st.q = e.target.value; st.menu = null; renderMain(); renderMenu(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  }
+
+  // ---------- ··· 選單 ----------
+  function renderMenu() {
+    const old = document.getElementById('menu'); if (old) old.remove();
+    if (!st.menu) return;
+    const btn = document.querySelector('[data-menu="' + st.menu + '"]'); if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    const m = document.createElement('div');
+    m.className = 'menu'; m.id = 'menu';
+    m.innerHTML =
+      '<div class="it" data-act="students"><span class="mi">people</span>Manage Students</div>' +
+      (canInvite ? '<div class="it" data-act="invite"><span class="mi">person_add</span>Invite Students</div>' : '') +
+      '<div class="it" data-act="pending"><span class="mi">schedule</span>Pending Invites' + (pendingBy[st.menu] > 0 ? '<span class="wchip">' + pendingBy[st.menu] + '</span>' : '') + '</div>' +
+      '<div class="it" data-act="edit"><span class="mi">edit</span>Edit Classroom</div>' +
+      '<div class="it red" data-act="delete"><span class="mi">delete</span>Delete Classroom</div>';
+    document.body.appendChild(m);
+    m.style.top = (r.bottom + window.scrollY) + 'px';
+    m.style.left = Math.min(r.left, window.innerWidth - m.offsetWidth - 16) + 'px';
+  }
+
+  // ---------- 對話框 ----------
+  const cb = (on, dis, attrs) => '<span class="cb' + (on ? ' on' : '') + (dis ? ' dis' : '') + '" ' + (attrs || '') + '><i></i></span>';
+  const levelSelect = (cur) => '<div class="f' + (cur ? '' : ' ph') + '"><label class="fl">Level</label><div class="in"><select data-k="level"><option value=""' + (cur ? '' : ' selected') + ' hidden></option>' +
+    ACTFL.map(([c, l]) => '<option value="' + c + '"' + (c === cur ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><span class="mi caret">arrow_drop_down</span></div></div>';
+  const gradeField = '<div class="f dis"><label class="fl">Grade System</label><div class="in"><input value="ACTFL" disabled></div><div class="help">Chinese classes always use ACTFL grading.</div></div>';
+  const teacherBoxes = (ids) => '<div><div class="sub2">Assign Teacher(s)</div><div>' + TEACHERS.map((t) => {
+    const self = isSelf(t.id);
+    return '<label class="fcl' + (self ? ' dis' : '') + '" data-tid="' + t.id + '">' + cb(ids.includes(t.id), self) + (self ? esc(t.name) + ' (You)' : esc(t.name)) + '</label>';
+  }).join('') + '</div></div>';
+
+  function formDialog(mode) {
+    const c = CLASSES.find((x) => x.id === st.cls) || CLASSES[0];
+    const f = mode === 'create'
+      ? { name:'', level:'', ids: ROLE === 'teacher' ? [ME] : [] }
+      : { name:c.name, level: ACTFL_CODES.includes(c.level) ? c.level : '', ids: c.teacherIds.concat(ROLE === 'teacher' && !c.teacherIds.includes(ME) ? [ME] : []), og:c.grade, ol:c.level };
+    const body = '<div class="fcol">' +
+      '<div class="f' + (f.name ? '' : ' ph') + '"><label class="fl">Classroom Name</label><div class="in"><input data-k="name" value="' + esc(f.name) + '"' + (mode === 'create' ? ' placeholder="e.g., Math 101"' : '') + '></div></div>' +
+      (mode === 'edit' && f.og && f.og !== 'ACTFL' ? '<div class="alert info"><span class="mi">info</span><div>Grade System will be updated to "ACTFL" on save (legacy value: "' + esc(f.og) + '").</div></div>' : '') +
+      gradeField +
+      (mode === 'edit' && f.ol && !ACTFL_CODES.includes(f.ol) ? '<div class="alert warn"><span class="mi">warning</span><div>Please select a valid ACTFL level. Legacy value "' + esc(f.ol) + '" cannot be kept under the new format.</div></div>' : '') +
+      levelSelect(f.level) + teacherBoxes(f.ids) +
+      (mode === 'edit' ? '<div class="divider"></div><span class="cap">Tip: You can assign multiple teachers to a single class.</span>' : '') +
+      '</div>';
+    return { cls:'', html:
+      '<div class="dt"><div class="row"><span class="mi">' + (mode === 'create' ? 'add_circle' : 'edit') + '</span>' + (mode === 'create' ? 'Create New Classroom' : 'Edit Classroom') + '</div></div>' +
+      '<div class="dc">' + body + '</div>' +
+      '<div class="da"><button class="btn text" data-act="close">Cancel</button><button class="btn cont" id="go">' + (mode === 'create' ? 'Create Classroom' : 'Save Changes') + '</button></div>',
+      after: (root) => {
+        const state = { name:f.name, level:f.level, ids:new Set(f.ids) };
+        const go = root.querySelector('#go');
+        const sync = () => { go.disabled = !state.name || !state.level || state.ids.size === 0; };
+        root.querySelector('[data-k="name"]').addEventListener('input', (e) => { state.name = e.target.value; sync(); });
+        root.querySelector('[data-k="level"]').addEventListener('change', (e) => { state.level = e.target.value; e.target.closest('.f').classList.toggle('ph', !e.target.value); sync(); });
+        root.querySelectorAll('[data-tid]').forEach((l) => l.addEventListener('click', (e) => {
+          e.preventDefault(); const id = l.dataset.tid; if (isSelf(id)) return;
+          state.ids.has(id) ? state.ids.delete(id) : state.ids.add(id); l.querySelector('.cb').classList.toggle('on', state.ids.has(id)); sync();
+        }));
+        sync();
+      } };
+  }
+
+  function studentsDialog() {
+    const c = CLASSES.find((x) => x.id === st.cls) || CLASSES[0];
+    const enrolled = new Set(c.studentIds); const changes = new Set();
+    return { cls:'w560', html:
+      '<div class="dt"><div class="row"><span class="mi">people</span><span>Manage Students — ' + esc(c.name) + '</span></div><div class="st">Check students to enroll, uncheck to remove from this classroom.</div></div>' +
+      '<div class="dc"><div class="f" style="margin-bottom:16px"><div class="in"><span class="mi" style="font-size:24px;color:var(--text2)">search</span><input id="sq" placeholder="Search students by name..."></div></div>' +
+      '<div class="paper" role="group" aria-label="Students list" id="slist"></div></div>' +
+      '<div class="da"><button class="btn text" data-act="close">Cancel</button><button class="btn cont" id="go" disabled>Save Changes </button></div>',
+      after: (root) => {
+        const list = root.querySelector('#slist'), go = root.querySelector('#go');
+        const draw = (q) => {
+          const f = STUDENTS.filter((s) => s.name.toLowerCase().includes(q.toLowerCase()));
+          list.innerHTML = f.map((s) => '<div class="srow">' + cb(enrolled.has(s.id), false, 'data-sid="' + s.id + '"') + '<div class="av24">' + esc(initials(s.name).toUpperCase()) + '</div><div style="overflow:hidden"><div class="n">' + esc(s.name) + '</div><div class="e">' + esc(s.email) + '</div></div></div>').join('') +
+            (f.length ? '' : '<div class="body2 t2" style="padding:16px">No students match your search.</div>');
+        };
+        list.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-sid]'); if (!b) return; const id = b.dataset.sid;
+          enrolled.has(id) ? enrolled.delete(id) : enrolled.add(id); changes.has(id) ? changes.delete(id) : changes.add(id);
+          b.classList.toggle('on', enrolled.has(id));
+          go.disabled = changes.size === 0; go.textContent = 'Save Changes ' + (changes.size ? '(' + changes.size + ')' : '');
+        });
+        root.querySelector('#sq').addEventListener('input', (e) => draw(e.target.value));
+        draw('');
+      } };
+  }
+
+  function deleteDialog() {
+    return { cls:'xs', html:
+      '<div class="dt red"><div class="row"><span class="mi">delete</span>Delete Classroom</div></div>' +
+      '<div class="dc"><p class="txt">Are you sure you want to delete this classroom? This action cannot be undone.</p></div>' +
+      '<div class="da"><button class="btn text" data-act="close">Cancel</button><button class="btn err">Delete</button></div>' };
+  }
+
+  function missingDialog() {
+    return { cls:'auto', noClose:true, html:
+      '<div class="dt"><div class="row"><span class="mi" style="color:var(--warning)">info</span>Program Data Not Found</div></div>' +
+      '<div class="dc"><p class="txt">We couldn\'t find a valid program type for your account. Please contact Dahua for assistance.</p><p class="txt" style="margin-top:8px">Contact: <a href="mailto:service@dahua.ai">service@dahua.ai</a></p></div>' +
+      '<div class="da"><button class="btn err">Logout</button></div>' };
+  }
+
+  function inviteDialog(onlyPending) {
+    const target = st.cls ? CLASSES.find((x) => x.id === st.cls) : null;
+    const methods = onlyPending ? ['pending'] : ['email','code','pending'];
+    let tab = methods.includes(st.tab) ? st.tab : methods[0];
+    const tabLabel = { email:'Email', code:'Invite Code', pending:'Pending' };
+    const picker = target ? '' : '<div class="f ph"><label class="fl">Select a Class</label><div class="in sm"><select><option value="" hidden selected></option>' + CLASSES.map((c) => '<option>' + esc(c.name) + '</option>').join('') + '</select><span class="mi caret">arrow_drop_down</span></div></div>';
+    const bodyFor = (t) => {
+      if (t === 'email') return '<div class="fcol" style="gap:18px;padding-top:20px">' + picker +
+        '<div class="f ph"><label class="fl">Email Addresses</label><div class="in"><input placeholder=""></div></div>' +
+        '<span class="cap">Add one or more student email addresses. You can paste multiple emails separated by commas, spaces, or new lines.</span></div>';
+      if (t === 'code') return '<div class="fcol" style="padding-top:20px">' + picker +
+        '<div class="f"><label class="fl">Expires In</label><div class="in sm"><select><option>1 Hour</option><option>7 Days</option><option>30 Days</option><option>No Expiry</option></select><span class="mi caret">arrow_drop_down</span></div></div>' +
+        '<div class="codebox"><div class="k">Active Class Code</div>' +
+          (st.code && target ? '<div style="font-size:12px;font-weight:700;color:#64748b;letter-spacing:.4px;margin-bottom:4px">Join with</div><div class="code">K7QF2M</div>' +
+            '<div class="row"><span class="exp">Expires in 6d 23h</span><span class="sq" title="Copy code"><span class="mi">content_copy</span></span><span class="sq" title="Revoke code"><span class="mi">delete</span></span></div>' +
+            '<div style="font-size:12px;color:#94a3b8;margin-top:8px">Students enter this code to join your class</div>'
+          : '<div style="font-size:14px;font-weight:700;color:#64748b;padding:12px 0">No active invite code yet.</div><div style="font-size:12px;color:#94a3b8">Generate a code and share it with students.</div>') +
+        '</div><button class="btn cont full"><span class="mi">add</span>Generate New Code</button>' +
+        '<div style="font-size:12px;color:#94a3b8;line-height:1.6;text-align:center">Codes stay valid until they expire or are revoked. Students can enter it during onboarding or from “Join a Class” on their dashboard.</div></div>';
+      const rows = PENDING_INV.filter((p) => target ? p.cls === target.id : visibleIds.has(p.cls));
+      return '<div style="padding-top:16px"><div class="f" style="margin-bottom:16px"><div class="in sm"><span class="mi" style="font-size:20px;color:#94a3b8">search</span><input placeholder="Search by email..."></div></div>' +
+        (rows.length ? '<div class="ptable"><table><thead><tr><th>Email</th><th>Class</th><th>Date</th><th class="r">Actions</th></tr></thead><tbody>' +
+          rows.map((p) => '<tr><td style="font-weight:500">' + esc(p.email) + '</td><td style="color:#64748b;white-space:nowrap">' + esc(CLASSES.find((c) => c.id === p.cls).name) + '</td><td style="color:#94a3b8;white-space:nowrap">' + p.date + '</td><td class="r"><button class="del"><span class="mi">delete</span></button></td></tr>').join('') +
+          '</tbody></table></div>' : '<div class="body2" style="text-align:center;padding:32px 0;color:#94a3b8">No pending invitations</div>') +
+        '<div style="font-size:12px;color:#94a3b8;margin-top:12px;text-align:center">' + rows.length + ' pending invitation' + (rows.length !== 1 ? 's' : '') + '</div></div>';
+    };
+    const build = () =>
+      '<div class="dt"><div class="row"><span class="mi">person_add</span><span>Invite Students' + (target ? ' — ' + esc(target.name) : '') + '</span></div>' +
+      (methods.length > 1 ? '<div class="tabs">' + methods.map((m) => '<span class="tb' + (m === tab ? ' on' : '') + '" data-tab="' + m + '">' + tabLabel[m] + '</span>').join('') + '</div>' : '') + '</div>' +
+      '<div class="dc">' + bodyFor(tab) + '</div>' +
+      '<div class="da"><button class="btn text" data-act="close">' + (tab === 'email' ? 'Cancel' : 'Done') + '</button>' + (tab === 'email' ? '<button class="btn cont" disabled>Send Invites</button>' : '') + '</div>';
+    return { cls:'', html:build(), after: (root) => {
+      root.addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (!t) return; tab = t.dataset.tab; root.querySelector('.dlg').innerHTML = build(); });
+    } };
+  }
+
+  function renderDialog() {
+    const layer = document.getElementById('layer'); layer.innerHTML = '';
+    if (!st.dlg) return;
+    if (st.dlg !== 'missing' && st.dlg !== 'create' && st.dlg !== 'invite' && !CLASSES.length) return;
+    const d = { create:() => formDialog('create'), edit:() => formDialog('edit'), students:studentsDialog, delete:deleteDialog, missing:missingDialog,
+      invite:() => inviteDialog(false), pending:() => inviteDialog(true) }[st.dlg];
+    if (!d) return;
+    const o = d();
+    layer.innerHTML = '<div class="ov" id="ov"><div class="dlg ' + o.cls + '" role="dialog">' + o.html + '</div></div>';
+    const ov = document.getElementById('ov');
+    if (o.after) o.after(ov);
+    // TextField label：沒值時在框內，focus 或有值才縮到框線上（MUI shrink）
+    ov.querySelectorAll('.f input:not([disabled])').forEach((inp) => {
+      const f = inp.closest('.f'); if (!f.querySelector('label.fl')) return;
+      inp.addEventListener('focus', () => f.classList.remove('ph'));
+      inp.addEventListener('blur', () => f.classList.toggle('ph', !inp.value));
+    });
+    ov.addEventListener('click', (e) => {
+      if (o.noClose) return;
+      if (e.target === ov || e.target.closest('[data-act="close"]')) { st.dlg = null; renderDialog(); }
+    });
+  }
+
+  // ---------- 事件 ----------
+  document.addEventListener('click', (e) => {
+    const mb = e.target.closest('[data-menu]');
+    if (mb) { st.menu = st.menu === mb.dataset.menu ? null : mb.dataset.menu; st.tip = false; renderMain(); renderMenu(); return; }
+    const a = e.target.closest('[data-act]');
+    if (a && !e.target.closest('#ov')) {
+      const act = a.dataset.act;
+      if (act === 'create') { st.dlg = 'create'; }
+      else if (act === 'invite-head') { st.dlg = 'invite'; st.cls = null; st.tab = 'email'; }
+      else if (['students','edit','delete','invite','pending'].includes(act)) { st.cls = st.menu; st.dlg = act; st.tab = act === 'invite' ? 'email' : 'pending'; st.code = false; }
+      st.menu = null; renderMain(); renderMenu(); renderDialog(); return;
+    }
+    if (st.menu && !e.target.closest('#menu')) { st.menu = null; renderMain(); renderMenu(); }
+  });
+
+  renderMain(); renderMenu(); renderDialog();
+
+  // 說明條目前狀態
+  const cur = location.search.replace(/^\?/, '');
+  document.querySelectorAll('#links a').forEach((l) => { if (l.getAttribute('href').replace(/^\?/, '') === cur) l.classList.add('cur'); });
+})();
+</script>
+<script src="program-switcher.js"></script>
+</body>
+</html>

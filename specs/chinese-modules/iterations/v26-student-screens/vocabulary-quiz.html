@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocabulary Quiz — v26 學生端基準（現行複刻）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="student-shell.css">
+<!-- ===========================================================================
+   基準檔 —— 現行學生端 Vocabulary Quiz（practiceType VOCABULARY ＋ generateVocaUpdatedArticleArrayType MULTIPLE_CHOICE）
+   照 dahua-dash origin/develop @ 81f9ceff（2026-11-23 fetch）複刻，sx 逐項照抄：
+     src/sections/assignments/content/index.js   isVocabMultipleChoice → <MCPractice mcQuestions={adaptVocabMCQuestions(...)}>，
+                                                 只傳 assignmentSk／practiceSk／practiceName（沒傳 projectContents、examMode、timeLimit）
+     src/sections/assignments/content/mc/vocab-mc.js   adaptVocabMCQuestions（questionType、stem、question、vocabulary、choice、answer；不帶 category）、
+                                                 singleHanPlaybackRate（單一漢字放慢 0.7 倍）
+     src/sections/assignments/content/mc/index.js   QuestionScreen／McStemContent／CompletedScreen
+     src/sections/assignments/content/mc/use-mc-practice.js   選了就鎖、立刻顯示對錯
+     src/sections/assignments/content/mc/scoring.js   分數顏色（80／60 三階）、鼓勵語
+     src/enum/practices.js   MC_QUESTION_TYPE_LABELS（八種題型標籤）、MC_TYPE_COLORS（沒有 VOCAB_* → 標籤色 fallback #666）
+     src/utils/vocab-mc-question-build.js   題幹種類（文字／圖片／聲音）、答案欄位（translation／vocabulary／pinyin）、四個選項 A–D
+     src/theme/palette.js   primary #00CB61、primary.lighter #BBF1D0、error.lighter #FFE9D5、success #22C55E、error #FF5630
+   mc/ 資料夾 6e3134d1..81f9ceff 沒有變動，題卡／完成頁的 CSS 從 v17 student-quiz.css 複製過來。
+   跟 Comprehension Quiz（同一個 MCPractice）的差別：
+     · 沒有左邊 Project Content 課文欄（沒傳 projectContents → Grid 單欄 md=12）
+     · 沒有 Test Mode 倒數（沒傳 examMode／timeLimit）
+     · 題卡只有一顆題型標籤（灰 #666），沒有分類標籤（adapter 不帶 category），沒有 Translation 開關（只有 comprehension 分類才有）
+     · 題幹有三種：文字（Chinese → Translation 題幹是中文詞；Translation → Chinese／Pinyin 題幹是英文翻譯）、
+       圖片（Image → Chinese／Pinyin，img 最高 200px）、聲音（Audio → …，64px 圓鈕 ＋ Click to play audio，播放中變 Playing...）
+   現行行為：
+     · 選了就鎖、立刻顯示對錯（正確選項綠框＋勾、選錯的紅框＋叉、其他半透明）
+     · Previous／Next 可以來回；沒選不能 Next；最後一題 Finish（全部答完才能按）
+     · 單一漢字的聲音題放慢 0.7 倍播放（這裡沒有聲音，只畫按鈕狀態）
+     · 中途離開再回來：跳到第一題沒答的
+     · 交卷後 CompletedScreen：分數圈、Correct／Wrong／Total、鼓勵語、Submit to Teacher（交了變 Submitted）、Back to Practice List、Question Review
+   網址參數：?i=N 第幾題（1 起，八題各一種題型） · &sel=A 選了 A（顯示對錯） · &all=1 全部答完（最後一題 Finish 可按） · &playing=1 聲音題播放中
+            ?screen=done 完成頁 · &submitted=1 已交給老師
+   缺的素材：Image 題的單字圖（VOCABULARY_IMAGES/… 走 CDN，本機沒有）→ 畫成 200px 高空白框＋image 圖示代替；聲音不播。
+   分數：現行由後端 submitMCPracticeAnswers 算，這裡用 答對數／總題數 ×100 四捨五入（未對後端確認）。
+   假資料：「我的一天」課文的詞（起床、早饭、学校、图书馆、面包、牛奶、自行车、睡觉），每種題型一題、干擾選項取其他詞的同欄位。
+   =========================================================================== -->
+<style>
+/* ---------- QuestionScreen：進度列（px 24 · pb 8 · bg paper · border-bottom） ---------- */
+.prog{ display:flex; align-items:center; gap:12px; padding:0 24px 8px; border-bottom:1px solid var(--divider); flex:none; background:#fff; }
+.prog .bar{ flex:1; min-width:0; height:6px; border-radius:999px; background:#E2E8F0; overflow:hidden; }
+.prog .bar i{ display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#77ED8B 0%,#22C55E 100%); transition:width .3s ease; }
+.prog .cnt{ font-size:14px; color:var(--muted); flex:none; } .prog .cnt b{ font-weight:800; font-size:18px; color:#22C55E; } .prog .cnt em{ font-style:normal; font-weight:700; color:var(--ink); }
+
+/* ---------- 內容區：Container lg · py 24 · pb 40；單欄 ---------- */
+.scroll{ flex:1; min-height:0; overflow:auto; }
+.ct{ max-width:1200px; margin:0 auto; padding:24px 24px 40px; }
+.card{ background:#fff; border-radius:24px; box-shadow:var(--card-shadow); }
+.card-c{ padding:24px; }
+
+/* 題卡 */
+.chips{ display:flex; align-items:center; gap:8px; margin-bottom:16px; }
+.chip{ height:24px; display:inline-flex; align-items:center; gap:4px; padding:0 8px; border-radius:12px; font-size:13px; font-weight:600; }
+.stem{ margin-bottom:24px; padding:24px; border-radius:16px; background:var(--grey06); border:1px solid var(--grey12); text-align:center; }
+.stem h5{ font-size:20px; font-weight:600; line-height:1.5; white-space:pre-wrap; }
+/* 圖片題幹：img display block · mx auto · maxHeight 200 · borderRadius 8（缺圖，空白框代替） */
+.stem-img{ display:flex; align-items:center; justify-content:center; margin:0 auto; width:200px; height:200px; max-width:100%; border-radius:8px; border:1px dashed rgba(145,158,171,.4); color:var(--text3); }
+.stem-img .mi{ font-size:40px; }
+/* 聲音題幹：IconButton 64 · primary.lighter／main；播放中 error.lighter／main；caption text.secondary */
+.stem-au{ display:flex; flex-direction:column; align-items:center; gap:8px; }
+.aubtn{ width:64px; height:64px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:#BBF1D0; color:#00CB61; }
+.aubtn:hover{ background:#49DE91; }
+.aubtn .mi{ font-size:40px; }
+.aubtn.on{ background:#FFE9D5; color:#FF5630; } .aubtn.on:hover{ background:#FFAC82; }
+.stem-au small{ font-size:12px; color:var(--text2); }
+.opts{ display:flex; flex-direction:column; gap:12px; }
+.opt{ padding:16px; border-radius:16px; border:2px solid var(--divider); display:flex; align-items:center; gap:12px; cursor:pointer; transition:all .2s; }
+.opt:hover{ border-color:var(--primary); background:rgba(0,203,97,.04); }
+.opt .k{ width:32px; height:32px; border-radius:50%; background:var(--grey12); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; flex:none; }
+.opt .v{ flex:1; font-size:16px; font-weight:500; }
+.opt .mi{ font-size:22px; }
+.opt.ok{ border-color:var(--success); background:rgba(34,197,94,.1); cursor:default; } .opt.ok .mi{ color:var(--success); }
+.opt.bad{ border-color:var(--error); background:rgba(255,86,48,.1); cursor:default; } .opt.bad .mi{ color:var(--error); }
+.opt.dim{ opacity:.5; cursor:default; } .opt.ok:hover,.opt.bad:hover,.opt.dim:hover{ background:revert-layer; }
+
+/* MUI Button */
+.btns{ display:flex; justify-content:space-between; margin-top:24px; }
+.btn{ height:36px; padding:0 16px; border-radius:8px; font-size:14px; font-weight:700; display:inline-flex; align-items:center; gap:8px; }
+.btn .mi{ font-size:20px; }
+.btn.ct-p{ background:var(--primary); color:#fff; box-shadow:0 8px 16px rgba(0,203,97,.24); }
+.btn.ct-s{ background:var(--success); color:#fff; box-shadow:0 8px 16px rgba(34,197,94,.24); }
+.btn.ol{ border:1px solid rgba(145,158,171,.32); color:var(--text); }
+.btn:disabled{ background:rgba(145,158,171,.24); color:rgba(145,158,171,.8); box-shadow:none; border-color:rgba(145,158,171,.24); cursor:default; }
+.btn.lg{ height:48px; padding:0 22px; font-size:15px; border-radius:8px; }
+.btn.full{ width:100%; justify-content:center; }
+
+/* CompletedScreen */
+.done{ max-width:900px; margin:0 auto; padding:32px 24px 48px; }
+.done .card{ border-radius:32px; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,.1); }
+.done-hd{ background:linear-gradient(135deg,#F0FDF4 0%,#DCFCE7 100%); padding:32px 0; text-align:center; }
+.done-hd h4{ font-size:24px; font-weight:800; color:#1E293B; margin-bottom:8px; } .done-hd p{ font-size:14px; color:var(--text2); }
+.done-bd{ padding:32px; display:flex; flex-direction:column; align-items:center; gap:24px; }
+.ring{ width:140px; height:140px; border-radius:50%; border:8px solid; display:flex; flex-direction:column; align-items:center; justify-content:center; } .ring b{ font-size:48px; font-weight:800; line-height:1; } .ring small{ font-size:12px; font-weight:600; }
+.trio{ display:flex; gap:24px; } .trio div{ display:flex; flex-direction:column; align-items:center; padding:12px 16px; border-radius:16px; } .trio b{ font-size:20px; font-weight:800; } .trio small{ font-size:12px; font-weight:600; }
+.enc{ display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:999px; font-size:14px; font-weight:700; } .enc .mi{ font-size:18px; }
+.done-act{ width:100%; display:flex; flex-direction:column; gap:12px; margin-top:16px; }
+/* Chip label="Submitted" color="success" · fontWeight 700 · py 2.5 */
+.subm{ height:40px; border-radius:20px; background:var(--success); color:#fff; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+.rv-t{ font-size:18px; font-weight:700; margin:32px 0 16px; }
+.rv{ border:1px solid; border-radius:16px; padding:20px; margin-bottom:16px; background:#fff; }
+.rv .chips{ margin-bottom:12px; }
+.rv .stem{ text-align:left; padding:12px; margin-bottom:16px; border:0; } .rv .stem h5{ font-size:16px; font-weight:600; }
+.rv-a{ display:flex; align-items:center; gap:8px; padding:10px; border-radius:8px; font-size:14px; margin-top:8px; } .rv-a .mi{ font-size:16px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="../../assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="area" id="area"></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="index.html" class="bl-home"><span class="mi">arrow_back</span>Index</a><b>基準</b>　v26 · 學生端 · Vocabulary Quiz</span><span id="devbar"></span></div>
+
+<script>
+/* 假資料：照後端 multipleChoiceQuestions 的形狀（questionType、stem、options、correctAnswer、vocabSource），再走 adaptVocabMCQuestions */
+const NAME = '我的一天';
+const RAW = [
+  { questionType: 'VOCAB_MC_CN_TO_EN', stem: { type: 'text', value: '起床' }, vocabSource: { vocabulary: '起床' },
+    options: [['A', 'library'], ['B', 'to get up'], ['C', 'breakfast'], ['D', 'to sleep']], correctAnswer: 'B' },
+  { questionType: 'VOCAB_MC_IMAGE_TO_CN', stem: { type: 'image', s3Path: 'VOCABULARY_IMAGES/zh-CN/面包_001.png' }, vocabSource: { vocabulary: '面包' },
+    options: [['A', '牛奶'], ['B', '学校'], ['C', '面包'], ['D', '早饭']], correctAnswer: 'C' },
+  { questionType: 'VOCAB_MC_IMAGE_TO_PINYIN', stem: { type: 'image', s3Path: 'VOCABULARY_IMAGES/zh-CN/自行车_001.png' }, vocabSource: { vocabulary: '自行车' },
+    options: [['A', 'zì xíng chē'], ['B', 'tú shū guǎn'], ['C', 'niú nǎi'], ['D', 'xué xiào']], correctAnswer: 'A' },
+  { questionType: 'VOCAB_MC_EN_TO_CN', stem: { type: 'text', value: 'school' }, vocabSource: { vocabulary: '学校' },
+    options: [['A', '图书馆'], ['B', '睡觉'], ['C', '起床'], ['D', '学校']], correctAnswer: 'D' },
+  { questionType: 'VOCAB_MC_EN_TO_PINYIN', stem: { type: 'text', value: 'breakfast' }, vocabSource: { vocabulary: '早饭' },
+    options: [['A', 'miàn bāo'], ['B', 'zǎo fàn'], ['C', 'shuì jiào'], ['D', 'qǐ chuáng']], correctAnswer: 'B' },
+  { questionType: 'VOCAB_MC_AUDIO_TO_EN', stem: { type: 'audio', s3Path: 'audio/图书馆.mp3' }, vocabSource: { vocabulary: '图书馆' },
+    options: [['A', 'milk'], ['B', 'bicycle'], ['C', 'library'], ['D', 'school']], correctAnswer: 'C' },
+  { questionType: 'VOCAB_MC_AUDIO_TO_CN', stem: { type: 'audio', s3Path: 'audio/牛奶.mp3' }, vocabSource: { vocabulary: '牛奶' },
+    options: [['A', '牛奶'], ['B', '面包'], ['C', '自行车'], ['D', '早饭']], correctAnswer: 'A' },
+  { questionType: 'VOCAB_MC_AUDIO_TO_PINYIN', stem: { type: 'audio', s3Path: 'audio/睡觉.mp3' }, vocabSource: { vocabulary: '睡觉' },
+    options: [['A', 'xué xiào'], ['B', 'qǐ chuáng'], ['C', 'zǎo fàn'], ['D', 'shuì jiào']], correctAnswer: 'D' },
+];
+/* adaptVocabMCQuestions（vocab-mc.js） */
+const QS = RAW.map((q) => ({
+  questionType: q.questionType,
+  stem: q.stem,
+  question: q.stem?.type === 'text' ? q.stem?.value || '' : '',
+  vocabulary: q.vocabSource?.vocabulary ?? '',
+  choice: Object.fromEntries(q.options),
+  answer: [q.correctAnswer],
+}));
+/* MC_QUESTION_TYPE_LABELS（practices.js）；MC_TYPE_COLORS 沒有 VOCAB_* → '#666' */
+const LABELS = {
+  VOCAB_MC_CN_TO_EN: 'Chinese → Translation', VOCAB_MC_IMAGE_TO_CN: 'Image → Chinese', VOCAB_MC_IMAGE_TO_PINYIN: 'Image → Pinyin',
+  VOCAB_MC_EN_TO_CN: 'Translation → Chinese', VOCAB_MC_EN_TO_PINYIN: 'Translation → Pinyin', VOCAB_MC_AUDIO_TO_EN: 'Audio → Translation',
+  VOCAB_MC_AUDIO_TO_CN: 'Audio → Chinese', VOCAB_MC_AUDIO_TO_PINYIN: 'Audio → Pinyin',
+};
+const TYPE_COLOR = '#666';
+const N = QS.length;
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const hex6 = (h) => h.length === 4 ? `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}` : h;
+const alpha = (hex, a) => { const n = parseInt(hex6(hex).slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+const qs = new URLSearchParams(location.search);
+const S = {
+  screen: qs.get('screen') || 'q',
+  i: Math.min(N, Math.max(1, +qs.get('i') || 1)) - 1,
+  answers: {},
+  playing: qs.get('playing') === '1' ? `question-stem-${Math.min(N, Math.max(1, +qs.get('i') || 1)) - 1}` : null,
+  submitted: qs.get('submitted') === '1',
+};
+const WRONG_IN_DONE = { 2: 'B', 5: 'D' };   // 完成頁示範：第 3、6 題答錯
+const fillAll = () => QS.forEach((q, k) => { S.answers[k] = WRONG_IN_DONE[k] || q.answer[0]; });
+if (qs.get('all') === '1' || S.screen === 'done') fillAll();
+if (qs.get('sel')) S.answers[S.i] = qs.get('sel');
+
+const typeChip = (q) => { const c = hex6(TYPE_COLOR); return `<span class="chip" style="background:${alpha(c, .12)}; color:${c}">${esc(LABELS[q.questionType] || q.questionType)}</span>`; };
+
+/* McStemContent */
+const stemContent = (q, audioId) => {
+  if (q.stem?.type === 'image' && q.stem.s3Path) return `<div class="stem-img" role="img" aria-label="Question stem"><span class="mi">image</span></div>`;
+  if (q.stem?.type === 'audio' && q.stem.s3Path) {
+    const on = S.playing === audioId;
+    return `<div class="stem-au"><button class="aubtn ${on ? 'on' : ''}" data-act="au" data-id="${audioId}" aria-label="Play audio"><span class="mi">${on ? 'pause_circle' : 'play_circle'}</span></button>
+      <small>${on ? 'Playing...' : 'Click to play audio'}</small></div>`;
+  }
+  return `<h5>${esc(q.question)}</h5>`;
+};
+
+const optionRow = (k, v, cls = '', icon = '') => `<div class="opt ${cls}" data-act="sel" data-k="${k}" role="button" tabindex="0"><span class="k">${k}</span><span class="v">${esc(v)}</span>${icon}</div>`;
+
+const questionScreen = () => {
+  const q = QS[S.i], sel = S.answers[S.i], fb = !!sel, ans = q.answer[0];
+  const opts = Object.entries(q.choice).filter(([k]) => /^[A-F]$/.test(k)).map(([k, v]) => {
+    if (!fb) return optionRow(k, v);
+    if (k === ans) return optionRow(k, v, 'ok', '<span class="mi">check_circle</span>');
+    if (k === sel) return optionRow(k, v, 'bad', '<span class="mi">cancel</span>');
+    return optionRow(k, v, 'dim');
+  }).join('');
+  const last = S.i === N - 1, all = Object.keys(S.answers).length === N;
+  return `<div class="prog"><div class="bar"><i style="width:${((S.i + 1) / N) * 100}%"></i></div><span class="cnt"><b>${S.i + 1}</b> / <em>${N}</em></span></div>
+    <div class="scroll"><div class="ct">
+      <div class="card"><div class="card-c">
+        <div class="chips">${typeChip(q)}</div>
+        <div class="stem">${stemContent(q, `question-stem-${S.i}`)}</div>
+        <div class="opts">${opts}</div>
+      </div></div>
+      <div class="btns">
+        <button class="btn ol" data-act="prev" ${S.i === 0 ? 'disabled' : ''}><span class="mi">arrow_back</span>Previous</button>
+        ${last ? `<button class="btn ct-s" data-act="finish" ${all ? '' : 'disabled'}><span class="mi">check</span>Finish</button>`
+               : `<button class="btn ct-p" data-act="next" ${sel ? '' : 'disabled'}>Next<span class="mi">arrow_forward</span></button>`}
+      </div>
+    </div></div>`;
+};
+
+/* scoring.js */
+const scoreColor = (s) => s >= 80 ? '#22C55E' : s >= 60 ? '#F59E0B' : '#EF4444';
+const encourage = (s) => s >= 90 ? 'Excellent work!' : s >= 70 ? 'Good job, keep it up!' : s >= 50 ? 'Not bad, review and try again!' : 'Keep practicing!';
+
+const completedScreen = () => {
+  const correct = QS.filter((q, k) => S.answers[k] === q.answer[0]).length;
+  const score = Math.round(correct / N * 100), c = scoreColor(score);
+  const action = S.submitted ? '<div class="subm">Submitted</div>' : '<button class="btn ct-p lg full" data-act="submit"><span class="mi">send</span>Submit to Teacher</button>';
+  return `<div class="scroll"><div class="done"><div class="card">
+      <div class="done-hd"><h4>Practice Complete!</h4><p>${esc(NAME)}</p></div>
+      <div class="done-bd">
+        <div class="ring" style="border-color:${c}; background:${alpha(c, .08)}; color:${c}"><b>${score}</b><small>/ 100</small></div>
+        <div class="trio"><div style="background:${alpha('#22C55E', .1)}; color:#22C55E"><b>${correct}</b><small>Correct</small></div><div style="background:${alpha('#EF4444', .1)}; color:#EF4444"><b>${N - correct}</b><small>Wrong</small></div><div style="background:${alpha('#3B82F6', .1)}; color:#3B82F6"><b>${N}</b><small>Total</small></div></div>
+        <div class="enc" style="background:${alpha(c, .1)}; color:${c}"><span class="mi">trending_up</span>${encourage(score)}</div>
+        <div class="done-act">${action}<button class="btn ol lg full"><span class="mi">arrow_back</span>Back to Practice List</button></div>
+      </div></div>
+      <div class="rv-t">Question Review</div>
+      ${QS.map((q, i) => { const a = S.answers[i], ans = q.answer[0], ok = a === ans; return `<div class="rv" style="border-color:${ok ? 'rgba(34,197,94,.3)' : 'rgba(255,86,48,.3)'}">
+        <div class="chips"><span class="chip" style="background:${ok ? '#22C55E' : '#FF5630'}; color:#fff; font-weight:700">Q${i + 1}</span><span class="chip" style="background:${alpha('#666666', .12)}; color:#666; font-size:11.2px">${esc(LABELS[q.questionType])}</span></div>
+        <div class="stem">${stemContent(q, `review-stem-${i}`)}</div>
+        ${!ok && a ? `<div class="rv-a" style="background:rgba(255,86,48,.08); border:1px solid rgba(255,86,48,.2); color:#FF5630"><span class="mi">close</span>Your answer: <b>${a}. ${esc(q.choice[a])}</b></div>` : ''}
+        <div class="rv-a" style="background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.2); color:#22C55E"><span class="mi">check</span>Correct: <b>${ans}. ${esc(q.choice[ans])}</b></div>
+      </div>`; }).join('')}
+    </div></div>`;
+};
+
+const render = () => {
+  document.getElementById('area').innerHTML = S.screen === 'done' ? completedScreen() : questionScreen();
+};
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
+  const a = t.dataset.act;
+  if (a === 'sel' && !S.answers[S.i]) S.answers[S.i] = t.dataset.k;   // 選了就鎖
+  if (a === 'next') { S.i = Math.min(N - 1, S.i + 1); S.playing = null; }
+  if (a === 'prev') { S.i = Math.max(0, S.i - 1); S.playing = null; }
+  if (a === 'finish') { S.screen = 'done'; S.playing = null; }
+  if (a === 'submit') S.submitted = true;
+  if (a === 'au') S.playing = S.playing === t.dataset.id ? null : t.dataset.id;
+  render();
+});
+
+const links = [
+  ['?i=1', 'Chinese → Translation'], ['?i=2', 'Image → Chinese'], ['?i=3', 'Image → Pinyin'], ['?i=4', 'Translation → Chinese'],
+  ['?i=5', 'Translation → Pinyin'], ['?i=6', 'Audio → Translation'], ['?i=7', 'Audio → Chinese'], ['?i=8', 'Audio → Pinyin'],
+  ['?i=6&playing=1', '聲音播放中'], ['?i=1&sel=B', '答對'], ['?i=4&sel=A', '答錯'], ['?i=8&all=1', '最後一題 Finish'],
+  ['?screen=done', '完成頁'], ['?screen=done&submitted=1', '已交給老師'],
+];
+document.getElementById('devbar').innerHTML = links.map(([h, l]) => `<a href="${h}" class="${location.search === h ? 'cur' : ''}">${l}</a>`).join(' · ');
+render();
+</script>
+</body>
+</html>

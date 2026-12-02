@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Program 基準 v27</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=Material+Icons+Round&family=Material+Icons+Outlined&display=swap" rel="stylesheet">
+<!-- v27 提案：基準 program-baseline.html ＋ program-switcher.js（Program Selector）。以下為基準檔頭註解。
+ ===========================================================================
+  基準檔 —— 現行產品 /school/program 的複刻（不是提案）。從 v9-program/program.html 分出來，逐項照新程式碼改。
+  程式碼基準：dahua-dash origin/develop @ 47392946（2026-11-24 唯讀快照）
+  v9 之後動到這頁的 commit：be7b1033 Spanish program · 18a50162 student subscription periods ·
+    a3bca07e teachers adjust placement level · 新增 bulk-edit-students-dialog.js
+
+  每一塊的出處：
+    外殼   src/app/school/layout.js（DashboardLayout、Expire）· src/layouts/dashboard/{index,main,header,nav-vertical}.js
+           側欄  src/layouts/dashboard/menu-by-role.js（MENU_BY_ROLE + shouldHideMenuItem）· nav-items.js（標題／icon）
+           頁首  header.js：hasTintedBg（/school/program → #f4f7fb、無陰影）＋ ContentSearch（收合時是一顆搜尋 IconButton）＋ AccountPopover
+           GracePeriodBanner（layouts/dashboard/index.js；只有 SCHOOL_ADMIN 且 program 有 seatGraceEndDate）
+    頁頭   src/sections/school/program/index.js（Program Dashboard / Welcome back, {schoolName}! / Import Users 只有 SCHOOL_ADMIN）
+    統計卡 component/school-stats-overview.js · src/components/dahua/school/stat-card.js
+    使用者 component/school-users-section.js（三顆 Chip、All Classes、Search...、兩段表、Students 段右邊 Edit Students）
+           src/components/dahua/school/school-users-table.js · role-chip.js
+    批次   component/bulk-edit-students-dialog.js（Edit students）
+    單筆   src/sections/school/dahua-admin/components/user-form.js ＋ user-form-model.js（isEdit：Edit User）
+    確認框 src/components/custom-dialog/{common-confirm-dialog,type-to-confirm-dialog}.js
+    邀請   component/pending-invitations-section.js ＋ src/sections/school/invitations/components/{invitations-table,invitation-search-bar}.js
+    theme  src/theme/palette.js（沒有 grey[50]）· overrides/components/{dialog,alert,avatar,table}.js
+
+  角色差異（index.js）：
+    CLASS_TEACHER  canEdit＝只有自己班的學生列有鉛筆；沒有 Game Level 欄、沒有 Edit Students 鈕；
+                   Status 開關照樣畫出來、看起來可以按，但 handleToggleStatus 第一行就 return（canManageStudentStatus=false）。
+                   Pending Invitations 只列自己班級的邀請。
+    COORDINATOR    canManageStudentStatus → Game Level 欄 ＋ Edit Students 鈕 ＋ 開關真的會動；可編輯所有人（含老師列）。
+    SCHOOL_ADMIN   以上全部 ＋ Import Users ＋ 列尾紅色垃圾桶（Remove from program，TypeToConfirmDialog）。
+
+  網址參數（預設＝CLASS_TEACHER、CHINESE program）：
+    ?role=teacher|coordinator|admin   ?type=chinese|spanish   ?tab=all|teachers|students   &cls=<班名>   &q=<關鍵字>
+    &edit=<email>  Edit User 對話框          &bulk=1  Edit students 對話框（只有 coordinator／admin 有；teacher 時忽略）
+    &sel=<id,id>   bulk 先勾好（id 是假資料 s1…s8）   &tl=zh-CN|zh-TW  &gl=0~6   bulk 右欄先選好
+    &deact=<email> Deactivate Student 確認框（coordinator／admin）   &remove=<email> Remove User from Program（admin）
+    &grace=<天數>  admin 的超席位警示條
+
+  無法確認 / 刻意的取捨：
+    1. 側欄 Program 的 icon 現在是 SVG（/assets/icons/navbar/ic_program.svg），快照只有 src/ 沒有 public/，這裡沿用 v9 的 groups；
+       admin 的 Dashboard（ic_kanban）、Insight（ic_analytics）同理，用 Material 近似圖示。
+    2. Planning 是 devOnly：dev 站會出現在第一組，prod 不會。這裡照 prod 不畫。
+    3. Annotation 只有在 annotator 名單上才出現（isAnnotator），這裡不畫（v9 有畫是因為當時截圖那個帳號在名單上）。
+    4. Students / Seats 的分母是 program.capacity、「N seats available」= capacity − occupiedSeat；occupiedSeat 由後端算，
+       這裡假設＝Active 學生數（不含 Inactive），所以 8 / 40、33 seats available。
+    5. Teachers 卡的數字只算 CLASS_TEACHER（2），副標卻寫「Including 1 coordinator」——程式就是這樣，照畫。
+    6. 邀請的 Source 值是後端字串，前端沒有列舉，所以 Pending Invitations 只畫空狀態。
+    7. Deactivate 確認框的內文用 deactivateTarget.name，但 target 是 raw user（getUsers 只有 firstName/lastName），
+       實際畫面會是「Deactivate undefined? …」。照程式畫。
+    8. index.js 裡有一個「Adjust Word Game Level」小對話框（handleEditLevel），但 school-users-table.js 只拿 onEditLevel
+       決定要不要出 Game Level 欄，沒有任何地方呼叫它——畫面上開不到，所以不畫。改等級的路是 Edit User 裡的
+       Word Game Starting Level 或 Edit students 批次。
+    9. Edit students 按 Apply 後：handleBulkAssign 回傳 {succeeded, failed}，但對話框沒有用，直接關掉、也沒有 snackbar。
+   10. Edit User 的 program 非 Active 警示（isProgramInactive）在這頁實際上看不到：老師／admin 只會進到 Active 的 program
+       （select-bootstrap-program.js），所以不畫。訂閱期間欄位（showSubscriptionPeriod）這頁沒開，也不畫。
+   11. Spanish program：Target Language 欄與 Edit User 的 Target Language／Word Game Starting Level 都不出現（只認 CHINESE），
+       但 coordinator／admin 仍然有 Game Level 欄與 Edit students（下拉仍是 Simplified／Traditional Chinese）。照程式畫。
+   12. Snackbar（User updated successfully! 等）不畫；勾選框用 Material 圖示近似 theme 的 checkbox icon。
+   13. 假資料：學校、program 名、人名、班名、日期都是編的。
+   =========================================================================== -->
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root{
+  --primary:#00CB61; --primary-dark:#00A749; --primary-lighter:#BBF1D0;
+  --secondary:#FF6A71; --secondary-light:#FFD0C3; --secondary-dark:#DB4D60; --secondary-darker:#932145;
+  --warning:#FFAB00; --warning-light:#FFD666; --warning-dark:#B76E00; --warning-darker:#7A4100; --warning-lighter:#FFF5CC;
+  --success:#22C55E; --success-dark:#118D57; --success-lighter:#D3FCD2;
+  --error:#FF5630; --error-lighter:#FFE9D5;
+  --text:#212B36; --text2:#637381; --text3:#919EAB;
+  --divider:rgba(145,158,171,.2);
+  --grey200:#F4F6F8; --grey300:#DFE3E8; --grey600:#637381;
+  --shadow-card:0 0 2px 0 rgba(145,158,171,.2), 0 12px 24px -4px rgba(145,158,171,.12);
+  --shadow-dialog:-40px 40px 80px -8px rgba(0,0,0,.24);
+}
+body{
+  font-family:'Public Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:#f4f7fb; color:var(--text); line-height:1.5; font-size:14px; -webkit-font-smoothing:antialiased;
+  padding-bottom:44px;
+}
+.mi,.mo{ font-weight:normal; font-style:normal; line-height:1; letter-spacing:normal; text-transform:none; white-space:nowrap;
+  direction:ltr; -webkit-font-feature-settings:'liga'; -webkit-font-smoothing:antialiased; user-select:none; }
+.mi{ font-family:'Material Icons Round'; } .mo{ font-family:'Material Icons Outlined'; }
+button, input, select{ font-family:inherit; }
+
+/* ---------- 外殼：Sidebar 240 + Header 80 ---------- */
+.side{ position:fixed; top:0; left:0; bottom:44px; width:240px; background:#fff;
+  border-right:1px dashed var(--divider); display:flex; flex-direction:column; z-index:50; }
+.side .logo{ margin:24px 0 8px 32px; height:37px; display:flex; align-items:center; }
+.side .logo img{ height:37px; width:auto; display:block; }
+.nav{ flex:1; overflow-y:auto; scrollbar-width:none; } .nav::-webkit-scrollbar{ display:none; }
+.nav .grp{ padding:0 16px; margin-top:16px; }
+.nav .grp > .sh{ font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+  color:#454F5B; padding:16px 8px 8px 12px; margin-bottom:4px; line-height:1.5; }
+.nav .grp > .sh.blank{ color:transparent; }
+.nav a{ display:flex; align-items:center; min-height:44px; margin-bottom:4px; border-radius:8px;
+  padding:4px 8px 4px 12px; color:var(--text2); text-decoration:none; font-size:14px; font-weight:500; }
+.nav a .mi{ font-size:24px; width:24px; height:24px; margin-right:16px; flex:none; }
+.nav a:hover{ background:rgba(145,158,171,.08); }
+.nav a.on{ color:var(--primary); background:rgba(0,203,97,.08); font-weight:600; }
+.side .report{ padding:40px 16px; text-align:center; }
+.side .report a{ font-size:14px; font-weight:700; color:#7A0916; text-decoration:underline; }
+.navtoggle{ position:fixed; top:32px; left:228px; z-index:60; width:26px; height:26px; border-radius:50%;
+  border:1px dashed var(--divider); background:rgba(255,255,255,.48); backdrop-filter:blur(6px);
+  display:flex; align-items:center; justify-content:center; color:var(--text2); }
+.navtoggle .mi{ font-size:16px; }
+
+.mainwrap{ margin-left:240px; min-height:100vh; }
+.hdr{ position:fixed; top:0; left:241px; right:0; height:80px; z-index:40;
+  background:rgba(244,247,251,.8); backdrop-filter:blur(6px);
+  display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:0 40px; }
+.hdr .srch{ width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:var(--grey600);
+  display:flex; align-items:center; justify-content:center; }
+.hdr .srch .mi{ font-size:24px; }
+.hdr .hamb{ display:none; margin-right:auto; }   /* !lgUp 時 header 左邊的 ic_menu_item（SVG，用 menu 近似） */
+.hdr .acct{ width:40px; height:40px; border-radius:50%; margin-right:16px;
+  background:rgba(145,158,171,.08); display:flex; align-items:center; justify-content:center; }
+.hdr .acct .av{ width:36px; height:36px; border-radius:50%; border:2px solid #fff;
+  font-weight:600; font-size:20px; display:flex; align-items:center; justify-content:center; }
+.main{ padding:88px 40px 88px; }
+
+/* Alert standard（overrides/alert.js）*/
+.alert{ display:flex; gap:12px; padding:6px 16px; border-radius:8px; font-size:14px; line-height:22px; }
+.alert .mi{ font-size:22px; padding:7px 0; flex:none; }
+.alert .msg{ padding:8px 0; }
+.alert.warn{ background:var(--warning-lighter); color:var(--warning-darker); }
+.alert.warn .mi{ color:var(--warning); }
+.grace{ margin-bottom:16px; }
+
+/* ---------- 頁頭 ---------- */
+.pg-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:48px; }
+.pg-head .l{ display:flex; align-items:center; gap:16px; }
+.pg-head .ic{ width:48px; height:48px; border-radius:50%; background:var(--grey200); flex:none;
+  display:flex; align-items:center; justify-content:center; color:var(--text2); }
+.pg-head .ic .mi{ font-size:26px; }
+.h4{ font-size:24px; font-weight:700; line-height:1.5; }
+.h6{ font-size:18px; font-weight:700; line-height:28px; }
+.body2{ font-size:14px; line-height:22px; }
+.cap{ font-size:12px; line-height:1.5; }
+.sub2{ font-size:14px; font-weight:600; line-height:22px; }
+.t2{ color:var(--text2); } .t3{ color:var(--text3); }
+/* Button contained primary（medium 36）*/
+.btn{ height:36px; padding:6px 16px; border-radius:8px; font-size:14px; font-weight:700; line-height:24px; cursor:pointer;
+  border:0; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+.btn .mi{ font-size:20px; margin-left:-4px; }
+.btn.prim{ background:var(--primary); color:#fff; box-shadow:0 8px 16px 0 rgba(0,203,97,.24); }
+.btn.prim:hover{ background:var(--primary-dark); box-shadow:none; }
+.btn.succ{ background:var(--success); color:#fff; box-shadow:0 8px 16px 0 rgba(34,197,94,.24); }
+.btn.succ:hover{ background:var(--success-dark); box-shadow:none; }
+.btn.err{ background:var(--error); color:#fff; box-shadow:0 8px 16px 0 rgba(255,86,48,.24); }
+.btn.outl{ background:transparent; color:var(--text); border:1px solid rgba(145,158,171,.32); }
+.btn.outl:hover{ background:rgba(145,158,171,.08); border-color:var(--text); }
+.btn.txt{ background:transparent; color:var(--text); padding:6px 8px; }
+.btn.txt:hover{ background:rgba(145,158,171,.08); }
+.btn[disabled]{ background:rgba(145,158,171,.24); color:rgba(145,158,171,.8); box-shadow:none; cursor:default; border-color:transparent; }
+.btn.outl[disabled], .btn.txt[disabled]{ background:transparent; border-color:rgba(145,158,171,.24); }
+.btn.txt[disabled]{ border-color:transparent; }
+
+/* ---------- StatCard ×3 ---------- */
+.stats{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; margin-bottom:32px; }
+.card{ background:#fff; border-radius:16px; box-shadow:var(--shadow-card); position:relative; }
+.stat{ padding:24px; }
+.stat .row{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+.stat .ttl{ display:flex; align-items:center; gap:4px; margin-bottom:4px; font-size:14px; font-weight:700; line-height:22px; }
+.stat .ttl .mo{ font-size:16px; color:var(--text2); cursor:help; }
+.stat .val{ font-size:32px; font-weight:700; line-height:1.5; }
+.stat .sub{ display:block; margin-top:4px; font-size:12px; color:var(--text2); }
+.stat .ib{ width:48px; height:48px; border-radius:16px; flex:none; display:flex; align-items:center; justify-content:center; }
+.stat .ib .mi{ font-size:24px; }
+
+/* ---------- Program Users 卡 ---------- */
+.card-top{ padding:24px 24px 0; }
+.card-top .h6{ margin-bottom:24px; }
+.toolbar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; row-gap:12px; margin-bottom:16px; }
+.toolbar .sp{ flex:1; }
+.chip{ height:32px; padding:0 12px; border-radius:8px; font-size:13px; font-weight:600; display:inline-flex; align-items:center;
+  border:1px solid transparent; background:transparent; color:var(--text); cursor:pointer; }
+.chip.outlined{ border-color:rgba(145,158,171,.32); }
+.chip.outlined:hover{ background:rgba(145,158,171,.08); }
+.chip.filled{ background:var(--primary); color:#fff; }
+.ctrl{ height:40px; border:1px solid var(--divider); border-radius:8px; background:#fff; padding:0 14px;
+  display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text); cursor:pointer; position:relative; }
+.ctrl:hover{ border-color:var(--text); }
+.ctrl.sel{ min-width:140px; }
+.ctrl .caret{ margin-left:auto; font-size:24px; color:var(--text2); pointer-events:none; }
+.ctrl.search{ width:180px; cursor:text; }
+.ctrl.search .mi{ font-size:20px; color:var(--text3); }
+.ctrl input{ border:0; outline:0; font:inherit; color:inherit; background:transparent; width:100%; min-width:0; }
+.ctrl input::placeholder{ color:var(--text3); opacity:1; }
+.ctrl select{ border:0; outline:0; font:inherit; color:inherit; background:transparent; appearance:none; -webkit-appearance:none; flex:1; cursor:pointer; min-width:0; }
+.ctrl.md{ height:56px; width:100%; }
+.card-body{ padding:0 24px 24px; }
+.grp-sec{ margin-bottom:24px; }
+.grp-sec .gh{ display:flex; align-items:center; gap:8px; margin-bottom:12px; padding:0 8px; }
+.grp-sec .gh .mi{ font-size:20px; }
+/* Students 段的 Edit Students：Button small outlined inherit、radius 8、borderColor divider */
+.btn-sm{ margin-left:auto; height:30px; padding:4px 10px; border-radius:8px; border:1px solid var(--divider); background:transparent;
+  color:var(--text); font-size:13px; font-weight:700; line-height:22px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+.btn-sm .mi{ font-size:16px; }
+.btn-sm:hover{ background:rgba(145,158,171,.08); }
+
+/* ---------- MUI Table：head 'grey.50' 不存在 → 吃 override 的 background.neutral（grey200）；列 hover 同理無效 ---------- */
+.tblwrap{ overflow-x:auto; }
+table.mui{ width:100%; border-collapse:collapse; }
+table.mui th{ text-align:left; font-size:14px; font-weight:600; color:var(--text2); background:var(--grey200);
+  padding:16px; border-bottom:1px dashed var(--divider); line-height:22px; }
+table.mui th .mo{ font-size:16px; vertical-align:-3px; margin-left:4px; color:var(--text3); cursor:pointer; }
+table.mui td{ padding:16px; border-bottom:1px dashed var(--divider); vertical-align:middle; }
+table.mui tr:last-child td{ border-bottom-color:transparent; }
+table.mui th.r, table.mui td.r{ text-align:right; }
+.usr{ display:flex; align-items:center; gap:16px; }
+.av{ width:36px; height:36px; border-radius:50%; flex:none; font-size:12.8px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.av.stu{ background:var(--secondary-light); color:var(--secondary-darker); }
+.av.tea{ background:var(--warning-light); color:var(--warning-darker); }
+.usr .nm{ font-size:14px; font-weight:600; line-height:22px; }
+.usr .em{ font-size:12px; color:var(--text2); display:block; line-height:1.5; }
+.rchip{ height:24px; padding:0 8px; border-radius:8px; font-size:13px; font-weight:500; display:inline-flex; align-items:center; white-space:nowrap; }
+.rchip.warning{ color:var(--warning-dark); background:rgba(255,171,0,.16); }
+.rchip.secondary{ color:var(--secondary-dark); background:rgba(255,106,113,.16); }
+.rchip.default{ color:var(--text2); background:rgba(145,158,171,.16); }
+.stat-cell{ display:flex; align-items:center; width:100px; }
+.sw{ display:block; width:40px; height:24px; padding:4px 8px 4px 7px; position:relative; flex:none; cursor:pointer; border:0; background:transparent; }
+.sw .track{ display:block; width:25px; height:16px; border-radius:14px; background:rgba(145,158,171,.48); }
+.sw .thumb{ position:absolute; top:7px; left:10px; width:10px; height:10px; border-radius:50%; background:#fff; transition:transform .15s; }
+.sw.on .track{ background:var(--primary); }
+.sw.on .thumb{ transform:translateX(9px); }
+.stat-cell .cap{ color:var(--text2); font-weight:500; }
+.lvl{ font-size:14px; font-weight:600; line-height:22px; }
+.ibtn{ width:30px; height:30px; border-radius:50%; border:0; background:transparent; color:var(--grey600);
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+.ibtn:hover{ background:rgba(145,158,171,.08); }
+.ibtn .mi{ font-size:20px; }
+.ibtn.del{ color:var(--error); } .ibtn.del:hover{ background:var(--error-lighter); }
+.acts{ display:flex; gap:4px; justify-content:flex-end; }
+.empty{ text-align:center; padding:32px 16px; color:var(--text2); font-size:14px; }
+.empty-inline{ text-align:center; padding:32px 0; color:var(--text2); font-size:14px; }
+
+/* ---------- Pending Invitations ---------- */
+.card.pend{ margin:24px 0; }
+.pend .card-top .ctrl.md{ margin-bottom:16px; }
+.pager{ height:64px; display:flex; align-items:center; justify-content:flex-end; gap:24px; padding:0 8px 0 16px; font-size:14px; color:var(--text); }
+.pager .rpp{ display:flex; align-items:center; gap:4px; }
+.pager .rpp .mi{ font-size:16px; color:var(--text2); }
+.pager .arrows{ display:flex; margin-right:8px; }
+.pager .arrows .ibtn{ width:40px; height:40px; color:var(--text3); cursor:default; }
+.pager .arrows .ibtn:hover{ background:transparent; }
+.pager .arrows .ibtn .mi{ font-size:24px; }
+
+/* ---------- Dialog 共用（overrides/dialog.js：radius 16、margin 16、Title p 24、Content 0 24、Actions p 24 間距 12）---------- */
+.ov{ position:fixed; inset:0 0 44px 0; z-index:1300; background:rgba(22,28,36,.8); display:none; align-items:center; justify-content:center; }
+.ov.open{ display:flex; }
+.dlg{ width:calc(100% - 32px); max-height:calc(100% - 32px); background:#fff; border-radius:16px; box-shadow:var(--shadow-dialog);
+  display:flex; flex-direction:column; overflow:hidden; }
+.dlg.sm{ max-width:600px; } .dlg.md{ max-width:900px; }
+.dlg-title{ padding:24px; font-size:18px; font-weight:700; line-height:28px; }
+.dlg-content{ padding:0 24px; overflow:auto; }
+.dlg-text{ font-size:16px; line-height:1.5; color:var(--text2); }
+.dlg-actions{ padding:24px; display:flex; justify-content:flex-end; align-items:center; gap:12px; }
+.xbtn{ border-radius:50%; border:0; background:transparent; color:var(--grey600); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; }
+.xbtn:hover{ background:rgba(145,158,171,.08); }
+
+/* Edit User（user-form.js）*/
+.ed-hd{ padding:24px 24px 16px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.ed-hd .tt{ display:flex; align-items:center; gap:8px; font-size:18px; font-weight:700; line-height:28px; }
+.ed-hd .tt .mi{ font-size:22px; color:var(--primary); }
+.ed-hd .st{ font-size:14px; line-height:22px; color:var(--text2); margin-top:4px; }
+.ed-hd .xbtn{ width:30px; height:30px; margin-top:4px; } .ed-hd .xbtn .mi{ font-size:20px; }
+.hr{ height:0; border-top:1px solid var(--divider); flex:none; }
+.ed-bd{ padding:24px; overflow:auto; display:flex; flex-direction:column; gap:20px; }
+.ed-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.ed-ft{ padding:16px 24px; display:flex; justify-content:flex-end; gap:12px; }
+/* TextField（outlined、label shrink）*/
+.fld{ position:relative; }
+.fld > label.fl{ position:absolute; top:-8px; left:9px; padding:0 5px; background:#fff; z-index:1; font-size:12px; font-weight:600; color:var(--text2); line-height:1.2; white-space:nowrap; }
+.fld.dis > label.fl{ color:var(--text3); }
+.fld .in{ width:100%; height:56px; border:1px solid var(--divider); border-radius:8px; background:#fff; padding:0 14px; display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text); position:relative; }
+.fld.small .in{ height:40px; }
+.fld .in:hover{ border-color:var(--text); }
+.fld.dis .in{ border-color:rgba(145,158,171,.24); color:var(--text3); }
+.fld .in input{ border:0; outline:0; font:inherit; color:inherit; background:transparent; width:100%; }
+.fld .in select{ border:0; outline:0; font:inherit; color:inherit; background:transparent; appearance:none; -webkit-appearance:none; flex:1; cursor:pointer; min-width:0; }
+.fld .in select.empty{ font-style:italic; }
+.fld .in .caret{ margin-left:auto; font-size:24px; color:var(--text2); pointer-events:none; }
+.ed-sec{ display:flex; align-items:center; white-space:nowrap; }
+.ed-sec::before{ content:''; width:10%; border-top:1px solid var(--divider); }
+.ed-sec::after{ content:''; flex:1; border-top:1px solid var(--divider); }
+.ed-sec span{ padding:0 9.6px; font-size:12px; color:var(--text2); text-transform:uppercase; letter-spacing:.5px; line-height:1.5; }
+/* View Game Content：Button small text、12px 600 text.secondary、靠右、mt -0.5 */
+.vgc{ align-self:flex-end; margin-top:-24px; height:30px; padding:4px 5px; border:0; background:transparent; border-radius:8px;
+  font-size:12px; font-weight:600; color:var(--text2); display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+.vgc:hover{ background:rgba(145,158,171,.08); }
+.vgc .mi{ font-size:14px; }
+.lower-alert{ margin-top:-8px; }
+
+/* Edit students（bulk-edit-students-dialog.js）：Paper radius 24 */
+.dlg.bulk{ border-radius:24px; }
+.bk-hd{ padding:24px 24px 4px; display:flex; align-items:center; gap:8px; }
+.bk-hd > .mi{ font-size:22px; color:var(--success); }
+.bk-hd .tt{ font-size:18px; font-weight:800; line-height:28px; }
+.bk-hd .xbtn{ margin-left:auto; width:40px; height:40px; } .bk-hd .xbtn .mi{ font-size:22px; }
+.bk-grid{ display:grid; grid-template-columns:1fr 320px; min-height:400px; overflow:auto; }
+.bk-left{ display:flex; flex-direction:column; padding:16px 20px; min-width:0; }
+.bk-box{ border:1px solid var(--divider); border-radius:24px; display:flex; flex-direction:column; overflow:hidden; flex:1; }
+.bk-filters{ display:flex; gap:8px; padding:16px 16px 12px; background:#f8fafc; }
+.bk-filters .ctrl{ flex:1; min-width:0; }
+.bk-filters .ctrl.search{ width:auto; }
+.bk-all{ display:flex; align-items:center; padding:4px 16px; border-top:1px dashed var(--divider); border-bottom:1px dashed var(--divider); }
+.ck{ width:34px; height:34px; border-radius:50%; border:0; background:transparent; display:inline-flex; align-items:center; justify-content:center; color:var(--grey600); cursor:pointer; flex:none; }
+.ck .mi{ font-size:20px; }
+.ck.on{ color:var(--primary); }
+.bk-all .cap{ font-weight:600; } .bk-all .cnt{ margin-left:auto; color:var(--text2); }
+.bk-list{ flex:1; overflow-y:auto; max-height:420px; }
+.bk-row{ display:flex; align-items:center; gap:12px; padding:10px 16px; cursor:pointer; }
+.bk-row:hover{ background:rgba(145,158,171,.08); }
+.bk-row.on{ background:var(--success-lighter); }
+.bk-row .bav{ width:36px; height:36px; border-radius:50%; flex:none; color:#fff; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+.bk-row .who{ flex:1; min-width:0; }
+.bk-row .who .n{ font-size:14px; font-weight:700; line-height:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bk-row .who .c{ font-size:12px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+.bk-row .vals{ text-align:right; flex:none; font-size:12px; line-height:1.5; color:var(--text2); }
+.bk-row .vals b{ font-weight:700; color:var(--text); } .bk-row .vals b.none{ color:var(--text3); }
+.bk-right{ padding:16px 20px; }
+.overline{ font-size:12px; font-weight:800; line-height:1.5; text-transform:uppercase; letter-spacing:1px; color:var(--text2); }
+.bk-right .fld{ margin-top:12px; } .bk-right .fld + .hint + .fld{ margin-top:16px; }
+.hint{ display:block; margin-top:4px; font-size:12px; color:var(--text2); line-height:1.5; }
+.bk-ft{ padding:16px 24px; display:flex; align-items:center; gap:12px; border-top:1px solid var(--divider); }
+.bk-ft .sum{ margin-right:auto; font-size:14px; font-weight:600; color:var(--text2); }
+.bk-ft .sum b{ font-weight:700; }
+
+/* TypeToConfirm */
+.ttc-card{ padding:12px; border:1px solid var(--divider); border-radius:8px; background:var(--grey200); }
+.ttc-stack{ display:flex; flex-direction:column; gap:16px; padding-bottom:8px; }
+
+/* ---------- 頁底說明條（照 v21）---------- */
+.baseline{ position:fixed; left:0; right:0; bottom:0; background:#1B3A2A; color:#fff; font-size:12px;
+  padding:8px 16px; display:flex; gap:14px; align-items:center; justify-content:center; flex-wrap:wrap; z-index:1400; }
+.baseline b{ color:#BBF1D0; }
+.baseline .bl-home{ display:inline-flex; align-items:center; gap:2px; border:1px solid rgba(255,255,255,.35); border-bottom-color:rgba(255,255,255,.35); border-radius:6px; padding:1px 8px 1px 4px; margin-right:12px; font-weight:700; } .baseline .bl-home .mi{ font-size:14px; }
+.baseline a{ color:#fff; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.35); }
+.baseline a.cur{ color:#BBF1D0; border-bottom-color:#BBF1D0; font-weight:700; }
+
+@media (max-width:1199.95px){
+  .side, .navtoggle{ display:none; } .hdr .hamb{ display:flex; } .mainwrap{ margin-left:0; } .hdr{ left:0; padding:0 16px; } .main{ padding:88px 16px; }
+  .stats{ grid-template-columns:1fr; }
+  .bk-grid{ grid-template-columns:1fr; }
+}
+@media (max-width:600px){
+  .pg-head{ flex-wrap:wrap; gap:16px; }
+  .toolbar .ctrl.search, .toolbar .ctrl.sel{ width:100%; }
+  .ed-grid{ grid-template-columns:1fr; }
+  .bk-filters{ flex-direction:column; }
+}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="logo"><img src="../../assets/dh_aI.webp" alt="DAHUA AI"></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="report"><a href="#">Report Issue</a></div>
+</aside>
+<div class="navtoggle" aria-hidden="true"><span class="mi">chevron_left</span></div>
+
+<div class="mainwrap">
+  <div class="hdr">
+    <button class="srch hamb" aria-label="Open navigation"><span class="mi">menu</span></button>
+    <button class="srch" aria-label="Search"><span class="mi">search</span></button>
+    <div class="acct"><div class="av" id="acctAv"></div></div>
+  </div>
+
+  <div class="main">
+    <div id="grace"></div>
+
+    <!-- 頁頭：index.js -->
+    <div class="pg-head">
+      <div class="l">
+        <div class="ic"><span class="mi">groups</span></div>
+        <div>
+          <h1 class="h4">Program Dashboard</h1>
+          <div class="body2 t2">Welcome back, Riverside Academy!</div>
+        </div>
+      </div>
+      <div id="headActs"></div>
+    </div>
+
+    <!-- StatCard ×3 -->
+    <div class="stats" id="stats"></div>
+
+    <!-- Program Users -->
+    <div class="card">
+      <div class="card-top">
+        <h2 class="h6">Program Users</h2>
+        <div class="toolbar" id="toolbar">
+          <button class="chip filled" data-tab="all">All Users (<span>0</span>)</button>
+          <button class="chip outlined" data-tab="teachers">Teachers &amp; Coordinators (<span>0</span>)</button>
+          <button class="chip outlined" data-tab="students">Students (<span>0</span>)</button>
+          <div class="sp"></div>
+          <label class="ctrl sel"><select id="clsSel" aria-label="Class"><option value="all">All Classes</option></select><span class="mi caret">arrow_drop_down</span></label>
+          <label class="ctrl search"><span class="mi">search</span><input id="q" placeholder="Search..." aria-label="Search users"></label>
+        </div>
+      </div>
+      <div class="card-body" id="body"></div>
+    </div>
+
+    <!-- Pending Invitations（CLASS_TEACHER 只看自己班的邀請）-->
+    <div class="card pend">
+      <div class="card-top">
+        <h2 class="h6">Pending Invitations</h2>
+        <label class="ctrl md"><span class="mi" style="font-size:24px;color:var(--text3)">search</span><input placeholder="Search by email..." aria-label="Search invitations"></label>
+      </div>
+      <div class="tblwrap"><table class="mui">
+        <thead><tr><th>Email</th><th>Source</th><th>Role</th><th>Class</th><th>Created At</th><th class="r">Actions</th></tr></thead>
+        <tbody><tr><td colspan="6" class="empty">No pending invitations</td></tr></tbody>
+      </table></div>
+      <div class="pager">
+        <div class="rpp">Rows per page: <b style="font-weight:400;padding-left:8px">10</b><span class="mi">arrow_drop_down</span></div>
+        <div>0–0 of 0</div>
+        <div class="arrows"><button class="ibtn" disabled aria-label="Previous page"><span class="mi">chevron_left</span></button><button class="ibtn" disabled aria-label="Next page"><span class="mi">chevron_right</span></button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit User（user-form.js isEdit）-->
+<div class="ov" id="edOv">
+  <div class="dlg sm" role="dialog" aria-labelledby="edTitle">
+    <div class="ed-hd">
+      <div><div class="tt"><span class="mi">edit</span><span id="edTitle">Edit User</span></div><div class="st">Email, role, and program cannot be changed after creation.</div></div>
+      <button class="xbtn" data-close aria-label="Close"><span class="mi">close</span></button>
+    </div>
+    <div class="hr"></div>
+    <div class="ed-bd" id="edBd"></div>
+    <div class="hr"></div>
+    <div class="ed-ft"><button class="btn outl" data-close>Cancel</button><button class="btn succ" id="edSave" disabled>Save Changes</button></div>
+  </div>
+</div>
+
+<!-- Edit students（bulk-edit-students-dialog.js）-->
+<div class="ov" id="bkOv">
+  <div class="dlg md bulk" role="dialog" aria-labelledby="bkTitle">
+    <div class="bk-hd">
+      <span class="mi">edit</span>
+      <div><div class="tt" id="bkTitle">Edit students</div><div class="body2 t2">Pick the students, then set the fields to change. Fields left on Keep current are not touched.</div></div>
+      <button class="xbtn" data-close aria-label="Close"><span class="mi">close</span></button>
+    </div>
+    <div class="bk-grid">
+      <div class="bk-left"><div class="bk-box">
+        <div class="bk-filters">
+          <label class="ctrl search"><span class="mi">search</span><input id="bkQ" placeholder="Search students" aria-label="Search students"></label>
+          <label class="ctrl sel" id="bkClsWrap"><select id="bkCls" aria-label="Class"><option value="all">All classes</option></select><span class="mi caret">arrow_drop_down</span></label>
+        </div>
+        <div class="bk-all"><button class="ck" id="bkAll" aria-label="Select all"><span class="mi">check_box_outline_blank</span></button><span class="cap">Select all</span><span class="cap cnt" id="bkCnt">0 selected</span></div>
+        <div class="bk-list" id="bkList"></div>
+      </div></div>
+      <div class="bk-right">
+        <div class="overline">Set for selected</div>
+        <div class="fld small"><label class="fl">Target Language</label><div class="in"><select id="bkTl"></select><span class="mi caret">arrow_drop_down</span></div></div>
+        <span class="hint" id="bkTlHint"></span>
+        <div class="fld small"><label class="fl">Game Level</label><div class="in"><select id="bkGl"></select><span class="mi caret">arrow_drop_down</span></div></div>
+        <span class="hint" id="bkGlHint"></span>
+      </div>
+    </div>
+    <div class="bk-ft">
+      <div class="sum" id="bkSum">No students selected</div>
+      <button class="btn outl" data-close>Cancel</button>
+      <button class="btn succ" id="bkApply" disabled>Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deactivate Student（CommonConfirmDialog）-->
+<div class="ov" id="daOv">
+  <div class="dlg sm" role="dialog" aria-labelledby="daTitle">
+    <div class="dlg-title" id="daTitle">Deactivate Student</div>
+    <div class="dlg-content"><p class="dlg-text" id="daText"></p></div>
+    <div class="dlg-actions"><button class="btn txt" data-close>Cancel</button><button class="btn err" id="daOk">Deactivate</button></div>
+  </div>
+</div>
+
+<!-- Remove User from Program（TypeToConfirmDialog，SCHOOL_ADMIN）-->
+<div class="ov" id="rmOv">
+  <div class="dlg sm" role="dialog" aria-labelledby="rmTitle">
+    <div class="dlg-title" id="rmTitle" style="padding-bottom:8px">Remove User from Program</div>
+    <div class="dlg-content"><div class="ttc-stack">
+      <div class="ttc-card"><div class="sub2" style="font-weight:700" id="rmName"></div><div class="body2 t2" id="rmMeta"></div></div>
+      <div class="body2 t2">This takes effect immediately: class memberships, program profile, and language-teacher assignment in this program are removed. The account and learning history are kept — the user can be re-added later, but these settings must be rebuilt.</div>
+      <div class="fld small"><label class="fl">Type the user's full name to confirm</label><div class="in"><input id="rmIn" autocomplete="off"></div></div>
+    </div></div>
+    <div class="dlg-actions" style="padding:16px 24px"><button class="btn outl" data-close>Cancel</button><button class="btn err" id="rmOk" disabled>Remove</button></div>
+  </div>
+</div>
+
+<div class="baseline">
+  <span><a href="../index.html" class="bl-home" title="Versions &amp; Iteration index"><span class="mi">arrow_back</span>Index</a><b>提案 · Program Selector /school/program</b>　<a href="classroom-proposal.html">Classroom 提案</a> · <a href="program-baseline.html">基準</a> · <a href="spec.html">Spec ↗</a> · <a href="?pg=c27">Chinese 2027</a> · <a href="?pg=c27&open=1">清單打開</a> · <a href="?pg=c26">Suspended</a> · <a href="?pg=c27&one=1">只有一個</a></span>
+  <span id="links"></span>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var P = new URLSearchParams(location.search);
+  var ROLE = ({coordinator:'COORDINATOR', admin:'SCHOOL_ADMIN'})[P.get('role')] || 'CLASS_TEACHER';
+  var TYPE = P.get('type') === 'spanish' ? 'SPANISH' : 'CHINESE';
+  var isChinese = TYPE === 'CHINESE';
+  var canManage = ROLE !== 'CLASS_TEACHER';          // canManageStudentStatus（isSchoolAdmin || isCoordinator）
+  var canEditAny = ROLE !== 'CLASS_TEACHER';
+  var canDelete = ROLE === 'SCHOOL_ADMIN';
+  var canImport = ROLE === 'SCHOOL_ADMIN';
+
+  /* ---------- 假資料 ---------- */
+  var ME = { CLASS_TEACHER:{n:'Mei Lin', c:'#22C55E', fg:'#fff'}, COORDINATOR:{n:'Daniel Park', c:'#FF6A71', fg:'#fff'}, SCHOOL_ADMIN:{n:'Sarah Chen', c:'#FFAB00', fg:'#212B36'} }[ROLE];
+  var MY_CLASSES = ['Chinese 1A', 'Chinese 2B'];   // Mei Lin 帶的兩班（班導只能編這兩班的學生）
+  var USERS = [
+    {id:'t1', f:'Daniel', l:'Park',    e:'daniel.park@riverside.edu',  r:'PROGRAMME_COORDINATOR', cls:'', join:'2026-08-04'},
+    {id:'t2', f:'Mei',    l:'Lin',     e:'mei.lin@riverside.edu',      r:'CLASS_TEACHER', cls:'Chinese 1A, Chinese 2B', join:'2026-08-06'},
+    {id:'t3', f:'Carlos', l:'Rivera',  e:'carlos.rivera@riverside.edu', r:'CLASS_TEACHER', cls:'AP Chinese', join:'2026-08-11'},
+    {id:'s1', f:'Liam',   l:'Johnson', e:'liam.j@riverside.edu',   r:'STUDENT', cls:'Chinese 1A', tl:null,    gl:null, nl:'en', join:'2026-11-18'},
+    {id:'s2', f:'Sofia',  l:'Martinez',e:'sofia.m@riverside.edu',  r:'STUDENT', cls:'Chinese 1A', tl:'zh-CN', gl:null, nl:'es', join:'2026-10-02'},
+    {id:'s3', f:'Ethan',  l:'Wong',    e:'ethan.w@riverside.edu',  r:'STUDENT', cls:'Chinese 1A', tl:'zh-CN', gl:2,    nl:'en', join:'2026-09-02'},
+    {id:'s4', f:'Ava',    l:'Chen',    e:'ava.c@riverside.edu',    r:'STUDENT', cls:'Chinese 2B', tl:'zh-TW', gl:3,    nl:'en', join:'2026-08-28'},
+    {id:'s5', f:'Noah',   l:'Kim',     e:'noah.k@riverside.edu',   r:'STUDENT', cls:'Chinese 2B', tl:'zh-TW', gl:4,    nl:'ko', join:'2026-08-27', inactive:true},
+    {id:'s6', f:'Mia',    l:'Patel',   e:'mia.p@riverside.edu',    r:'STUDENT', cls:'Chinese 2B, AP Chinese', tl:'zh-CN', gl:4, nl:'en', join:'2026-08-26'},
+    {id:'s7', f:'Olivia', l:'Brown',   e:'olivia.b@riverside.edu', r:'STUDENT', cls:'AP Chinese', tl:'zh-CN', gl:5,    nl:'en', join:'2026-08-20'},
+    {id:'s8', f:'Lucas',  l:'Nguyen',  e:'lucas.n@riverside.edu',  r:'STUDENT', cls:'AP Chinese', tl:'zh-TW', gl:6,    nl:'vi', join:'2026-08-19'}
+  ];
+  if (!isChinese) USERS.forEach(function(u){ u.cls = u.cls.replace(/Chinese/g,'Spanish'); u.tl = null; });
+  if (!isChinese) MY_CLASSES = MY_CLASSES.map(function(c){ return c.replace('Chinese','Spanish'); });
+  var CAPACITY = 40;
+  var ROLE_LABEL = {PROGRAMME_COORDINATOR:'Programme Coordinator', CLASS_TEACHER:'Class Teacher', STUDENT:'Student'};
+  var PRIO = {PROGRAMME_COORDINATOR:0, CLASS_TEACHER:1};
+  var TL_OPTS = [['zh-CN','Simplified Chinese'],['zh-TW','Traditional Chinese']];
+  var LEVELS = [0,1,2,3,4,5,6];
+
+  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+  var name = function(u){ return (u.f + ' ' + u.l).trim(); };
+  var isStu = function(u){ return u.r === 'STUDENT'; };
+  var byEmail = function(e){ return USERS.filter(function(u){ return u.e === e; })[0]; };
+  // canEditRow：admin／coordinator 全部；班導只能編自己班的學生
+  var canEditRow = function(u){
+    if (canEditAny) return true;
+    if (!isStu(u)) return false;
+    return u.cls.split(', ').some(function(c){ return MY_CLASSES.indexOf(c) >= 0; });
+  };
+  var canDeleteRow = function(u){ return name(u) !== ME.n; };
+
+  // 原生語言清單：照 languageTags.js 的排法（中文三種、英文在前，其餘依英文名排序；es-MX／es-ES 不列）
+  var NATIVE = (function(){
+    var tags = ['en','zh-CN','zh-TW','zh-HK','es','hi','ar','pt','bn','ru','ja','pa','de','fr','ko','it','tr','nl','pl','uk','ro','vi','sw','ha','yo','ig','zu','am','he','fa','th','ms','id','tl','ur','gu','ta','te','kn','mr','ml','si','ne','el','cs','hu','da','fi','sv','no','is','sk','bg','sr','hr','bs','sl','lt','lv','et','mk','cy','ga','gd','eu','ca','gl','mt','sa','bo','mi','sm','haw','iu','my'];
+    var OV = {'zh-CN':'Simplified Chinese','zh-TW':'Traditional Chinese','zh-HK':'Traditional Chinese (Hong Kong)'};
+    var dn; try { dn = new Intl.DisplayNames(['en'], {type:'language'}); } catch (e) { dn = null; }
+    var nm = function(t){ return OV[t] || (dn ? dn.of(t) : t); };
+    var head = ['zh-CN','zh-TW','zh-HK','en'];
+    var tail = tags.filter(function(t){ return head.indexOf(t) < 0; }).sort(function(a,b){ return nm(a).localeCompare(nm(b)); });
+    return head.concat(tail).map(function(t){ return [t, nm(t)]; });
+  })();
+
+  /* ---------- 側欄：MENU_BY_ROLE ＋ shouldHideMenuItem（prod、非 annotator）---------- */
+  var IT = {
+    dash:['space_dashboard','Dashboard'], sdash:['view_kanban','Dashboard'], insight:['insights','Insight'],
+    projects:['folder','Projects'], qb:['quiz','Question Banks'], practice:['assignment','Practice List','practice-proposal.html'], wg:['sports_esports','Word Game'],
+    students:['people','Students'], classes:['school','Classes'], lb:['emoji_events','Leaderboard'], program:['groups','Program']
+  };
+  var MENU = {
+    CLASS_TEACHER: [[' ', ['dash']], ['content',['projects']], ['practice',['practice','wg']], ['overview',['students','classes','lb','program']]],
+    COORDINATOR:   [[null,['dash']], ['content',['projects']], ['practice',['practice','wg']], ['overview',['students','classes','lb','program']]],
+    SCHOOL_ADMIN:  [['school',['sdash','insight']], ['content',['projects']], ['practice',['practice','wg']], ['overview',['program','classes','lb']]]
+  }[ROLE];
+  var SPANISH_HIDDEN = ['wg','lb'];
+  document.getElementById('nav').innerHTML = MENU.map(function(sec){
+    var items = sec[1].filter(function(k){ return isChinese || SPANISH_HIDDEN.indexOf(k) < 0; });
+    if (!items.length) return '';
+    var sh = sec[0] == null ? '' : '<div class="sh' + (sec[0] === ' ' ? ' blank' : '') + '">' + (sec[0] === ' ' ? '&nbsp;' : sec[0]) + '</div>';
+    return '<div class="grp">' + sh + items.map(function(k){
+      return '<a href="' + (k === 'classes' ? 'classroom-proposal.html' : k === 'projects' ? 'projects-proposal.html' : k === 'practice' ? 'practice-proposal.html' : '#') + '"' + (k === 'program' ? ' class="on"' : '') + '><span class="mi">' + IT[k][0] + '</span>' + IT[k][1] + '</a>';
+    }).join('') + '</div>';
+  }).join('');
+  var av = document.getElementById('acctAv');
+  av.textContent = ME.n.charAt(0); av.style.background = ME.c; av.style.color = ME.fg;
+
+  /* ---------- 超席位警示（SCHOOL_ADMIN）---------- */
+  if (ROLE === 'SCHOOL_ADMIN' && P.get('grace') != null) {
+    var d = Math.max(0, parseInt(P.get('grace'), 10) || 0);
+    document.getElementById('grace').innerHTML = '<div class="alert warn grace"><span class="mi">warning</span><div class="msg">Your school is exceeding the seat limit.' +
+      (d > 0 ? ' ' + d + ' day(s) remaining before all accounts are restricted.' : ' Please resolve the seat limit issue immediately to avoid suspension.') + '</div></div>';
+  }
+  if (canImport) document.getElementById('headActs').innerHTML = '<button class="btn prim"><span class="mi">add</span>Import Users</button>';
+
+  /* ---------- 統計卡 ---------- */
+  function renderStats(){
+    var stu = USERS.filter(isStu).length;
+    var tea = USERS.filter(function(u){ return u.r === 'CLASS_TEACHER'; }).length;
+    var coo = USERS.filter(function(u){ return u.r === 'PROGRAMME_COORDINATOR'; }).length;
+    var occupied = USERS.filter(function(u){ return isStu(u) && !u.inactive; }).length;
+    var card = function(title, val, sub, icon, color, tip){
+      return '<div class="card stat"><div class="row"><div>' +
+        '<div class="ttl">' + title + (tip ? ' <span class="mo" title="' + esc(tip) + '">info</span>' : '') + '</div>' +
+        '<div class="val" style="color:' + color + '">' + val + '</div><span class="sub">' + sub + '</span></div>' +
+        '<div class="ib" style="background:linear-gradient(135deg,' + color + '20 0%,' + color + '10 100%);color:' + color + '"><span class="mi">' + icon + '</span></div></div></div>';
+    };
+    document.getElementById('stats').innerHTML =
+      card('Total Users', USERS.length, 'All program users', 'groups', '#00CB61') +
+      card('Students / Seats', stu + ' / ' + CAPACITY, Math.max(0, CAPACITY - occupied) + ' seats available', 'people', '#FF6A71', 'Shows how many students are using seats out of your total allocated capacity.') +
+      card('Teachers', tea, coo > 0 ? 'Including ' + coo + ' coordinator' + (coo > 1 ? 's' : '') : 'All class teachers in program', 'co_present', '#FFAB00');
+  }
+
+  /* ---------- Program Users ---------- */
+  var st = { tab: P.get('tab') || 'all', cls: P.get('cls') || 'all', q: P.get('q') || '' };
+  var TL_TIP = 'Setting a Target Language activates Word Game for the student\nOnce set, an invitation email will be sent to the student';
+  var GL_TIP = 'Set the student\'s starting level for Word Game\nIf not set, the student will take a placement test first\nChanging the level will send an email notification to the student';
+  var dash = '<span class="body2 t2">—</span>';
+
+  function head(isStudentGroup){
+    var showTl = isStudentGroup && isChinese, showGl = isStudentGroup && canManage;
+    return '<thead><tr><th>User</th><th>Role</th><th>Class</th>' +
+      (showTl ? '<th>Target Language<span class="mo" title="' + esc(TL_TIP) + '">info</span></th>' : '') +
+      (showGl ? '<th>Game Level<span class="mo" title="' + esc(GL_TIP) + '">info</span></th>' : '') +
+      '<th>Status</th><th>Join Date</th><th class="r">Actions</th></tr></thead>';
+  }
+  function row(u, isStudentGroup){
+    var s = isStu(u), active = !u.inactive;
+    var ini = name(u).split(' ').map(function(w){ return w[0]; }).join('');
+    var acts = (canEditRow(u) ? '<button class="ibtn" data-edit="' + esc(u.e) + '" title="Edit" aria-label="Edit ' + esc(name(u)) + '"><span class="mi">edit</span></button>' : '') +
+      (canDelete && canDeleteRow(u) ? '<button class="ibtn del" data-remove="' + esc(u.e) + '" title="Remove from program" aria-label="Delete ' + esc(name(u)) + '"><span class="mi">delete</span></button>' : '');
+    return '<tr>' +
+      '<td><div class="usr"><div class="av ' + (s ? 'stu' : 'tea') + '">' + esc(ini) + '</div><div><div class="nm">' + esc(name(u)) + '</div><span class="em">' + esc(u.e) + '</span></div></div></td>' +
+      '<td><span class="rchip ' + (s ? 'secondary' : 'warning') + '">' + ROLE_LABEL[u.r] + '</span></td>' +
+      '<td><span class="body2 t2">' + (u.cls ? esc(u.cls) : '—') + '</span></td>' +
+      (isStudentGroup && isChinese ? '<td>' + (u.tl ? '<span class="body2">' + u.tl + '</span>' : dash) + '</td>' : '') +
+      (isStudentGroup && canManage ? '<td>' + (u.gl != null ? '<span class="lvl">Level ' + u.gl + '</span>' : '<span class="body2 t3">—</span>') + '</td>' : '') +
+      '<td>' + (s ? '<div class="stat-cell"><button class="sw' + (active ? ' on' : '') + '" data-toggle="' + esc(u.e) + '" role="switch" aria-checked="' + active + '" aria-label="Status ' + esc(name(u)) + '"><span class="track"></span><span class="thumb"></span></button><span class="cap">' + (active ? 'Active' : 'Inactive') + '</span></div>' : '<span class="cap t2">—</span>') + '</td>' +
+      '<td><span class="body2">' + u.join + '</span></td>' +
+      '<td class="r"><div class="acts">' + acts + '</div></td></tr>';
+  }
+  function section(title, icon, color, list, isStudentGroup){
+    if (!list.length) return '';
+    var btn = isStudentGroup && canManage ? '<button class="btn-sm" id="openBulk"><span class="mi">edit</span>Edit Students</button>' : '';
+    return '<div class="grp-sec"><div class="gh"><span class="mi" style="color:' + color + '">' + icon + '</span><span class="sub2">' + title + ' (' + list.length + ')</span>' + btn + '</div>' +
+      '<div class="tblwrap"><table class="mui">' + head(isStudentGroup) + '<tbody>' + list.map(function(u){ return row(u, isStudentGroup); }).join('') + '</tbody></table></div></div>';
+  }
+  function filtered(){
+    var src = USERS.slice().sort(function(a,b){ return b.join.localeCompare(a.join); });   // createdAt 新→舊
+    var q = st.q.trim().toLowerCase();
+    if (q) src = src.filter(function(u){ return name(u).toLowerCase().indexOf(q) >= 0 || u.e.toLowerCase().indexOf(q) >= 0; });
+    if (st.cls !== 'all') src = src.filter(function(u){ return (u.cls || '').indexOf(st.cls) >= 0; });
+    return src;
+  }
+  function render(){
+    var src = filtered();
+    var tea = src.filter(function(u){ return !isStu(u); }).sort(function(a,b){ return PRIO[a.r] - PRIO[b.r]; });
+    var stu = src.filter(isStu);
+    var counts = {all: tea.length + stu.length, teachers: tea.length, students: stu.length};
+    document.querySelectorAll('#toolbar .chip').forEach(function(b){ b.querySelector('span').textContent = counts[b.dataset.tab]; b.className = 'chip ' + (b.dataset.tab === st.tab ? 'filled' : 'outlined'); });
+    var h = '';
+    if (st.tab !== 'students') h += section('Teachers &amp; Coordinators', 'co_present', 'var(--warning-dark)', tea, false);
+    if (st.tab !== 'teachers') h += section('Students', 'people', 'var(--secondary-dark)', stu, true);
+    if (!counts.all) h += '<div class="empty-inline">' + (st.q || st.cls !== 'all' ? 'No users match the current filters.' : 'No users found') + '</div>';
+    document.getElementById('body').innerHTML = h;
+    renderStats();
+  }
+  var CLASS_OPTS = [];
+  USERS.forEach(function(u){ (u.cls ? u.cls.split(', ') : []).forEach(function(c){ if (CLASS_OPTS.indexOf(c) < 0) CLASS_OPTS.push(c); }); });
+  CLASS_OPTS.sort();
+  var sel = document.getElementById('clsSel');
+  CLASS_OPTS.forEach(function(n){ var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+  sel.value = st.cls; document.getElementById('q').value = st.q;
+  document.getElementById('toolbar').addEventListener('click', function(e){ var b = e.target.closest('.chip'); if (!b) return; st.tab = b.dataset.tab; render(); });
+  sel.addEventListener('change', function(){ st.cls = sel.value; render(); });
+  document.getElementById('q').addEventListener('input', function(e){ st.q = e.target.value; render(); });
+
+  /* ---------- 對話框共用 ---------- */
+  var open = function(id){ document.getElementById(id).classList.add('open'); };
+  var closeAll = function(){ document.querySelectorAll('.ov.open').forEach(function(o){ o.classList.remove('open'); }); };
+  document.querySelectorAll('.ov').forEach(function(ov){
+    ov.addEventListener('click', function(e){ if (e.target === ov || e.target.closest('[data-close]')) ov.classList.remove('open'); });
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
+
+  /* ---------- Edit User ---------- */
+  var edBd = document.getElementById('edBd'), edSave = document.getElementById('edSave'), edUser = null;
+  var fld = function(label, inner, dis){ return '<div class="fld' + (dis ? ' dis' : '') + '"><label class="fl">' + label + '</label><div class="in">' + inner + '</div></div>'; };
+  var opts = function(list, cur){ return '<option value=""' + (cur ? '' : ' selected') + '>Not set</option>' + list.map(function(o){ return '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+  var selF = function(label, id, list, cur){ var empty = cur === '' || cur == null; return fld(label, '<select id="' + id + '" class="' + (empty ? 'empty' : '') + '">' + opts(list, empty ? '' : cur) + '</select><span class="mi caret">arrow_drop_down</span>'); };
+  function openEdit(u){
+    edUser = u;
+    var h = fld('Email', '<input value="' + esc(u.e) + '" disabled>', true) +
+      '<div class="ed-grid">' + fld('First Name', '<input id="edF" value="' + esc(u.f) + '">') + fld('Last Name', '<input id="edL" value="' + esc(u.l) + '">') + '</div>';
+    if (isStu(u)) {   // showProfileFields：學生才有
+      h += '<div class="ed-sec"><span>Learning Profile</span></div>' + selF('Native Language (optional)', 'edNl', NATIVE, u.nl || '');
+      if (isChinese) {
+        h += selF('Target Language (optional)', 'edTl', TL_OPTS, u.tl || '') +
+          selF('Word Game Starting Level (optional)', 'edGl', LEVELS.map(function(l){ return [l, 'Level ' + l]; }), u.gl == null ? '' : u.gl) +
+          '<div id="edLower"></div>' +
+          '<button class="vgc" type="button">View Game Content<span class="mi">open_in_new</span></button>';
+      }
+    }
+    edBd.innerHTML = h; edSave.disabled = true; open('edOv');
+    edBd.querySelectorAll('input:not([disabled]),select').forEach(function(el){
+      el.addEventListener('input', function(){ edSave.disabled = false; });
+      el.addEventListener('change', function(){ if (el.tagName === 'SELECT') el.classList.toggle('empty', !el.value); edSave.disabled = false; lowerAlert(); });
+    });
+  }
+  function lowerAlert(){
+    var g = document.getElementById('edGl'), box = document.getElementById('edLower');
+    if (!g || !box) return;
+    var show = g.value !== '' && edUser.gl != null && Number(g.value) < edUser.gl;
+    box.className = show ? 'lower-alert' : '';
+    box.innerHTML = show ? '<div class="alert warn"><span class="mi">warning</span><div class="msg">Lowering the level will lock stages above Level ' + g.value + '. Existing progress is preserved.</div></div>' : '';
+  }
+  edSave.addEventListener('click', function(){
+    if (!edUser) return;
+    edUser.f = document.getElementById('edF').value.trim() || edUser.f;
+    edUser.l = document.getElementById('edL').value.trim() || edUser.l;
+    var nl = document.getElementById('edNl'), tl = document.getElementById('edTl'), gl = document.getElementById('edGl');
+    if (nl) edUser.nl = nl.value || null;
+    if (tl) edUser.tl = tl.value || null;           // 選 Not set 會送 null，清掉
+    if (gl && gl.value !== '') edUser.gl = Number(gl.value);   // 選回 Not set 不會送（newLevel == null 就跳過）
+    closeAll(); render();
+  });
+
+  /* ---------- Edit students（bulk）---------- */
+  var KEEP = '__keep__';
+  var bk = { sel: (P.get('sel') || '').split(',').filter(Boolean), q: '', cls: 'all' };
+  var bkTl = document.getElementById('bkTl'), bkGl = document.getElementById('bkGl');
+  bkTl.innerHTML = '<option value="' + KEEP + '">Keep current</option>' + TL_OPTS.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+  bkGl.innerHTML = '<option value="' + KEEP + '">Keep current</option>' + LEVELS.map(function(l){ return '<option value="' + l + '">Level ' + l + '</option>'; }).join('');
+  if (P.get('tl')) bkTl.value = P.get('tl');
+  if (P.get('gl') != null && P.get('gl') !== '') bkGl.value = P.get('gl');
+  var COLORS = ['#2563EB', '#0B7A3B', '#EA7A21', '#0d9488', '#e11d48', '#7C3AED'];
+  var avColor = function(n){ var s = 0; for (var i = 0; i < n.length; i++) s += n.charCodeAt(i); return COLORS[s % COLORS.length]; };
+  var bkCls = document.getElementById('bkCls');
+  CLASS_OPTS.forEach(function(n){ var o = document.createElement('option'); o.value = n; o.textContent = n; bkCls.appendChild(o); });
+  // students prop＝Program Users 卡目前篩選後的學生（search／All Classes 會先作用）
+  var bkStudents = function(){ return filtered().filter(isStu); };
+  var summary = function(list, fn){ var c = {}, order = []; list.forEach(function(u){ var k = fn(u); if (!(k in c)) { c[k] = 0; order.push(k); } c[k]++; }); return order.map(function(k){ return c[k] + ' students ' + k; }).join(', '); };
+  function renderBulk(){
+    var all = bkStudents();
+    var list = all.filter(function(u){
+      if (bk.cls !== 'all' && (u.cls || '').indexOf(bk.cls) < 0) return false;
+      var q = bk.q.trim().toLowerCase();
+      return !q || name(u).toLowerCase().indexOf(q) >= 0 || u.e.toLowerCase().indexOf(q) >= 0;
+    });
+    var ids = list.map(function(u){ return u.id; });
+    var inView = bk.sel.filter(function(id){ return ids.indexOf(id) >= 0; });
+    var allOn = ids.length > 0 && inView.length === ids.length, some = inView.length > 0 && !allOn;
+    var allBtn = document.getElementById('bkAll');
+    allBtn.className = 'ck' + (allOn || some ? ' on' : '');
+    allBtn.firstChild.textContent = allOn ? 'check_box' : (some ? 'indeterminate_check_box' : 'check_box_outline_blank');
+    document.getElementById('bkCnt').textContent = bk.sel.length + ' selected';
+    document.getElementById('bkList').innerHTML = list.map(function(u){
+      var on = bk.sel.indexOf(u.id) >= 0, n = name(u);
+      var ini = n.split(' ').map(function(w){ return w[0]; }).join('').slice(0, 2).toUpperCase();
+      return '<div class="bk-row' + (on ? ' on' : '') + '" data-id="' + u.id + '">' +
+        '<span class="ck' + (on ? ' on' : '') + '"><span class="mi">' + (on ? 'check_box' : 'check_box_outline_blank') + '</span></span>' +
+        '<div class="bav" style="background:' + avColor(n) + '">' + ini + '</div>' +
+        '<div class="who"><div class="n">' + esc(n) + '</div><span class="c">' + (u.cls ? esc(u.cls) : '—') + '</span></div>' +
+        '<div class="vals">Target Language <b class="' + (u.tl ? '' : 'none') + '">' + (u.tl || '—') + '</b><br>Game Level <b class="' + (u.gl != null ? '' : 'none') + '">' + (u.gl != null ? 'Level ' + u.gl : '—') + '</b></div></div>';
+    }).join('') + (list.length ? '' : '<div class="body2 t2" style="text-align:center;padding:32px 0">No students found</div>');
+    var chosen = all.filter(function(u){ return bk.sel.indexOf(u.id) >= 0; });
+    var tl = bkTl.value, gl = bkGl.value;
+    document.getElementById('bkTlHint').textContent = bk.sel.length === 0 ? 'Pick students to see current values' : 'Now: ' + summary(chosen, function(u){ return u.tl || '—'; });
+    var glh = document.getElementById('bkGlHint');
+    glh.style.display = bk.sel.length ? 'block' : 'none';
+    glh.textContent = bk.sel.length ? 'Now: ' + summary(chosen, function(u){ return u.gl != null ? 'Level ' + u.gl : '—'; }) : '';
+    var will = chosen.filter(function(u){ return (tl !== KEEP && (u.tl || '') !== tl) || (gl !== KEEP && u.gl !== Number(gl)); }).length;
+    document.getElementById('bkSum').innerHTML = bk.sel.length ? '<b>' + bk.sel.length + '</b> selected · <b>' + will + '</b> will change' : 'No students selected';
+    document.getElementById('bkApply').disabled = bk.sel.length === 0 || (tl === KEEP && gl === KEEP);
+  }
+  function openBulk(){ open('bkOv'); renderBulk(); }
+  document.getElementById('bkList').addEventListener('click', function(e){
+    var r = e.target.closest('.bk-row'); if (!r) return;
+    var id = r.dataset.id, i = bk.sel.indexOf(id);
+    if (i >= 0) bk.sel.splice(i, 1); else bk.sel.push(id);
+    renderBulk();
+  });
+  document.getElementById('bkAll').addEventListener('click', function(){
+    var ids = Array.prototype.map.call(document.querySelectorAll('#bkList .bk-row'), function(r){ return r.dataset.id; });
+    var allOn = ids.length && ids.every(function(id){ return bk.sel.indexOf(id) >= 0; });
+    if (allOn) bk.sel = bk.sel.filter(function(id){ return ids.indexOf(id) < 0; });
+    else ids.forEach(function(id){ if (bk.sel.indexOf(id) < 0) bk.sel.push(id); });
+    renderBulk();
+  });
+  document.getElementById('bkQ').addEventListener('input', function(e){ bk.q = e.target.value; renderBulk(); });
+  bkCls.addEventListener('change', function(){ bk.cls = bkCls.value; renderBulk(); });
+  bkTl.addEventListener('change', renderBulk); bkGl.addEventListener('change', renderBulk);
+  // 關閉時重設（handleClose）；Apply 後只清選取與欄位，不清搜尋
+  var resetBulk = function(full){ bk.sel = []; bkTl.value = KEEP; bkGl.value = KEEP; if (full) { bk.q = ''; bk.cls = 'all'; document.getElementById('bkQ').value = ''; bkCls.value = 'all'; } };
+  document.getElementById('bkOv').addEventListener('click', function(e){ if (e.target.id === 'bkOv' || e.target.closest('[data-close]')) resetBulk(true); });
+  document.getElementById('bkApply').addEventListener('click', function(){
+    var tl = bkTl.value, gl = bkGl.value;
+    USERS.forEach(function(u){ if (bk.sel.indexOf(u.id) < 0) return; if (tl !== KEEP) u.tl = tl; if (gl !== KEEP) u.gl = Number(gl); });
+    resetBulk(false); closeAll(); render();   // 沒有 snackbar（結果數字沒被用）
+  });
+
+  /* ---------- Deactivate／Remove ---------- */
+  var daUser = null, rmUser = null;
+  function openDeact(u){ daUser = u; document.getElementById('daText').textContent = 'Deactivate undefined? They will lose access to this program until reactivated.'; open('daOv'); }
+  document.getElementById('daOk').addEventListener('click', function(){ if (daUser) daUser.inactive = true; closeAll(); render(); });
+  var rmIn = document.getElementById('rmIn'), rmOk = document.getElementById('rmOk');
+  function openRemove(u){
+    rmUser = u; rmIn.value = ''; rmOk.disabled = true;
+    document.getElementById('rmName').textContent = name(u);
+    document.getElementById('rmMeta').textContent = u.e + ' · ' + ROLE_LABEL[u.r];
+    open('rmOv');
+  }
+  rmIn.addEventListener('input', function(){ rmOk.disabled = rmIn.value.trim().toLowerCase() !== name(rmUser).toLowerCase(); });
+  rmOk.addEventListener('click', function(){ USERS.splice(USERS.indexOf(rmUser), 1); closeAll(); render(); });
+
+  document.getElementById('body').addEventListener('click', function(e){
+    var b;
+    if ((b = e.target.closest('[data-edit]'))) return openEdit(byEmail(b.dataset.edit));
+    if ((b = e.target.closest('[data-remove]'))) return openRemove(byEmail(b.dataset.remove));
+    if (e.target.closest('#openBulk')) return openBulk();
+    if ((b = e.target.closest('[data-toggle]'))) {
+      if (!canManage) return;                       // 班導：開關畫得出來，但按了沒反應
+      var u = byEmail(b.dataset.toggle);
+      if (u.inactive) { u.inactive = false; render(); } else openDeact(u);
+    }
+  });
+
+  render();
+
+  /* ---------- 網址直接開狀態 ---------- */
+  var want;
+  if ((want = P.get('edit')) && byEmail(want) && canEditRow(byEmail(want))) openEdit(byEmail(want));
+  else if (P.get('bulk') === '1' && canManage) openBulk();
+  else if ((want = P.get('deact')) && canManage && byEmail(want)) openDeact(byEmail(want));
+  else if ((want = P.get('remove')) && canDelete && byEmail(want)) openRemove(byEmail(want));
+
+  /* ---------- 底條：狀態連結 ---------- */
+  var LINKS = [
+    ['', '班導（預設）'],
+    ['?edit=ethan.w@riverside.edu', '班導 Edit 學生'],
+    ['?tab=students', 'Students 分頁'],
+    ['?role=coordinator', 'Coordinator'],
+    ['?role=coordinator&bulk=1&sel=s1,s2,s3&tl=zh-CN&gl=1', 'Edit students'],
+    ['?role=coordinator&edit=lucas.n@riverside.edu', 'Coordinator Edit 學生'],
+    ['?role=coordinator&deact=ava.c@riverside.edu', 'Deactivate'],
+    ['?role=admin', 'School Admin'],
+    ['?role=admin&remove=carlos.rivera@riverside.edu', 'Remove'],
+    ['?role=admin&grace=5', '超席位'],
+    ['?type=spanish', 'Spanish 班導'],
+    ['?type=spanish&role=coordinator', 'Spanish Coordinator']
+  ];
+  var cur = location.search;
+  document.getElementById('links').innerHTML = LINKS.map(function(l){
+    var href = l[0] || location.pathname.split('/').pop();
+    return '<a href="' + esc(href) + '"' + (cur === l[0] ? ' class="cur"' : '') + '>' + l[1] + '</a>';
+  }).join(' · ');
+})();
+</script>
+<script src="program-switcher.js"></script>
+</body>
+</html>

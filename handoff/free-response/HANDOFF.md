@@ -1,4 +1,4 @@
-# Free response：拿掉題庫、在練習裡出題 — Engineer Handoff
+# Free response：拿掉題庫、在練習裡出題（老師端＋學生端）— Engineer Handoff
 
 建立 Free response（程式裡的 `QA`，現在叫 Open-ended Questions）不用再先做題庫。老師在建立流程裡就能出題：
 
@@ -10,6 +10,8 @@
 
 題目直接存在練習上。
 
+學生端作答方式照現在（聽題 → 錄音 → 送出 → 評分 → AI 回饋或追問 → 下一題），畫面換成學生端新樣式（跟 Comprehension Quiz Timer、Content Mirroring 新版同一套），並加上依狀態換顏色的一句提示。第 11–17 節。
+
 程式碼基準：`dahua-dash` `origin/develop` @ `7398740c`（2026-11-29）。
 
 ---
@@ -18,7 +20,8 @@
 
 | 檔案 | 是什麼 |
 |---|---|
-| `free-response.html` | 原型，四步都能點；資料是假的、寫在檔案裡 |
+| `free-response.html` | 老師端原型，四步都能點；資料是假的、寫在檔案裡 |
+| `free-response-student.html` | 學生端原型，從開始到答完都能點；最後一題答完會跳到線上的統一結果頁 |
 | `starter-bank.js` | 原型讀的內建題（2139 題，已照 `question-bank/README.md` 的規則處理過） |
 | `question-bank/` | 內建題的原始資料：`speaking-question-bank.json`（給程式）、`speaking-question-bank.csv`（給人看）、`README.md`（欄位說明、怎麼處理成 2139 題） |
 
@@ -34,6 +37,11 @@
 | Suggested answer | `suggestedAnswer` | 好答案的樣子 |
 | Answer conditions | `answerConditions.requiredConditions`／`notRequiredConditions` | AI 批改時對照的條件：**Must cover**（要做到）、**Not required**（不用要求） |
 | No project | `projectConfigSk` 空 | 不掛專案的練習 |
+| 大面板 | 新的 | 學生端：頂列、課文、題目合成的一張半透明白卡 |
+| 題號方塊 | 取代 `PracticeProgressBar` | 學生端頂列右邊 1–N 的小方塊，點了看那一題 |
+| 題目舞台 | 取代 `QAContentWindow` 沒有課文時的做法 | 學生端沒有課文時，左邊改放大字題目 |
+| 提示 | 新的 | 學生端右欄依狀態換顏色的一句話 |
+| 統一結果頁 | 取代 `CompletionMessage` | 九種練習共用的整頁結果 |
 
 ## 原型怎麼看
 
@@ -54,6 +62,22 @@
 | 第四步 | [`?step=4&proj=0&assigned=1`](free-response.html?step=4&proj=0&assigned=1) |
 
 底下深綠條有每個狀態的捷徑。
+
+學生端：
+
+| 要看什麼 | 網址 |
+|---|---|
+| 開始頁 | [`free-response-student.html?screen=start`](free-response-student.html?screen=start) |
+| 有專案，待錄 | [`?screen=practice&state=idle`](free-response-student.html?screen=practice&state=idle) |
+| 播題、錄音中、錄好了 | `?screen=practice&state=playing`，`state` 換成 `recording`／`recorded` |
+| 評分後、AI 追問 | `?screen=practice&state=scored`，`state` 換成 `followup`／`next`／`hint` |
+| 點題號 3 看那一題 | [`?screen=practice&state=idle&peek=3`](free-response-student.html?screen=practice&state=idle&peek=3) |
+| 沒有專案（題目舞台） | [`?screen=practice&state=idle&proj=0`](free-response-student.html?screen=practice&state=idle&proj=0) |
+| 聽力模式 | [`?screen=practice&state=idle&audio=1`](free-response-student.html?screen=practice&state=idle&audio=1) |
+| 繁體學生 | [`?screen=practice&state=followup&proj=0&lang=zh-TW`](free-response-student.html?screen=practice&state=followup&proj=0&lang=zh-TW) |
+| 答完（結果頁） | [`?screen=done`](free-response-student.html?screen=done) |
+
+學生端底下深綠條可以切「有專案／沒有專案」兩組狀態。
 
 ---
 
@@ -238,11 +262,82 @@
 
 **改哪裡**：`steps/qa-step-two-section.js`、`steps/qa-student-preview.js`
 
-## 11 · 學生端
+## 11 · 學生端：版面
 
-- **現在**：練習沒有專案內容時，`content-window.js` 會把題目文字當成課文，印在左欄。
-- **改成**：沒有專案時，左欄整個不顯示。
-- **改哪裡**：`src/sections/assignments/content/qa/content-window.js`
+- **現在**：白色頁首；課文欄 38%＋題目欄；白卡。
+- **改成**：
+  - 練習區底圖用 `vocab-practice-bg.svg`（repo 已有），拿掉白色頁首。
+  - 頂列、課文、題目合成一張大面板：白色 95%、背景模糊 6px、圓角 20、陰影 `0 24px 52px -26px rgba(11,60,35,.6)`；頂列底下 1.5px 線 `#E4EDE7`。
+  - 課文 6：題目 4。課文欄直接從內文開始，不放 Content 小標和課文標題（練習名已經在頂列）。
+  - 題卡不掛 Content Base／Extension 標籤（只剩一種題）。
+  - 字型：標題、數字用 Fredoka 600；內文用 Nunito 700–900。
+  - 顏色：品牌綠 `#12A150`、深綠字 `#243B2E`、次要字 `#5B7266`、錄音用珊瑚紅 `#FF5A6E`。
+  - 主按鈕：綠色漸層，底部 3px 深色（按下去的立體感）；次按鈕：白底＋1.5px 線。
+  - Target Language 是 Each student’s setting 時，繁體學生看到繁體的題目和 AI 回饋。
+- **什麼時候放課文**：有專案、而且至少一題是 AI from article 才放課文；其他（沒有專案，或題目全是 Written by you／Ready-made）走第 15 節的題目舞台。
+- **改哪裡**：`src/sections/assignments/content/index.js`、`qa/content-window.js`、`qa/practice-content-list.js`
+
+## 12 · 學生端：開始頁
+
+- **現在**：白卡，Open-ended Questions、題數、Show Pinyin、Start Practice。
+- **改成**：統一起始卡（九種練習同一張）：寬 460、圓角 24；揮手熊貓（`moscot/1.webp`，124px）從卡片上緣探出；由上而下 FREE RESPONSE 小標（紫底）→ 練習名（Fredoka 34）→ *Listen and answer each question* → 題數、分鐘兩顆膠囊 → Show Pinyin 開關 → Start → Back to Assignment List。聽力模式照現在多一條 Audio Mode is ON。開始頁沒有頂列。
+- **改哪裡**：`qa/components/QAPracticeStartCard.js`
+
+## 13 · 學生端：頂列與看題
+
+- **現在**：6px 進度條＋1 / 5；看全部題目要按 Preview all 開抽屜。
+- **改成**：
+  - 頂列左邊：綠色 FREE RESPONSE 標籤＋練習名（Fredoka 18）；右邊：題號方塊＋思考熊貓（`moscot/5.webp`，64px，往上探出頂列）。
+  - 題號方塊 34×34、圓角 11：答過＝淡綠底 `#DCF7E6`；現在那題＝白底 2px 綠框；還沒到＝白底灰線。照順序作答，不能跳題。
+  - 點題號 → 底下彈出那一題的題目（寬 340、圓角 16），現在那題標 Current；點開的題號變實心綠；再點一次或點別的地方收起。
+  - Preview all 鈕和抽屜拿掉。
+  - 聽力模式題號不能點（聽力模式本來就不給看題目）。
+- **改哪裡**：`shared/practice-progress-bar.js`、`qa/practice-content-list.js`
+
+## 14 · 學生端：提示
+
+- **現在**：沒有。
+- **改成**：每一題還沒開始對話時（第一次錄音前），右欄空白區正中間放一句提示，跟著狀態換句、換顏色；開始有對話就不出現。
+
+  | 狀態 | 顏色 | 圖示＋文字 |
+  |---|---|---|
+  | 播題 | 藍 `#2F80ED` | headphones・*Listen to the question.* |
+  | 待錄、倒數 3-2-1 | 珊瑚紅 `#FF5A6E` | mic・*Tap the mic and answer in a full sentence.* |
+  | 錄音中 | — | 不放（畫面上已有 Recording 狀態條和 Stop） |
+  | 錄好了 | 綠 `#12A150` | play_arrow・*Play it back. Retry, or Submit to get your score.* |
+
+  樣式：最寬 460、圓角 18、各色淡底＋1.5px 同色系框；左邊 44px 實心圓圖示（底部 3px 深色）；文字 Nunito 800 17px。
+- **卡住的**：文字是新加的，等 PM 看過。
+- **改哪裡**：`qa/practice-content-list.js`（新元件）
+
+## 15 · 學生端：錄音與評分
+
+- **現在**：大圓麥克風，錄音中再按一次停；評分後 Redo／Continue 跟著對話一起捲。
+- **改成**：
+  - 待錄：綠色麥克風（綠色漸層＋底部 4px 深色），按下照現在倒數 3、2、1；Ask for help 在錄音區右上。
+  - 錄音中：不再是大圓麥克風。一條不能按的狀態條（淡紅底 `#FFF1F3`、紅點閃、Recording、秒數、跳動音條）＋唯一的珊瑚紅 **Stop** 鈕（高 52、圓角 16）。**按 Stop 停錄音**。
+  - 錄好了、評分等待視窗、V2 評分、AI 回饋與追問、Ask for help：照現在，顏色換成綠色系。
+  - **Redo／Continue 固定在底部**（錄音鈕的位置），不跟著對話捲；V2 結果是 Try again! 時只有 Redo。
+- **改哪裡**：`audio-recorder.js`、`src/components/record-button/record-button.js`、`qa/components/MessageList.js`
+
+## 16 · 學生端：沒有課文（題目舞台）
+
+- **現在**：沒有課文時，左欄把全部題目當課文列出來。
+- **改成**：左 36% 題目舞台＋右 64% 作答。
+  - 題目舞台：淡綠底；置中放大喇叭鈕（72px）、拼音、題目大字；齒輪在右上。
+  - 作答：對話＋錄音區；上方不放 N Questions 和題卡（題號在頂列、題目在左邊）。
+  - 聽力模式：左邊只有喇叭＋*Listen carefully and answer the question*。
+- **什麼時候**：沒有專案，或有專案但題目全是 Written by you／Ready-made。
+- **改哪裡**：`qa/content-window.js`、`src/sections/assignments/content/index.js`
+
+## 17 · 學生端：結果頁
+
+- **現在**：最後一題答完 3 秒後跳 Practice Complete! 對話框。
+- **改成**：整頁的統一結果頁（九種練習共用）。
+  - 左：星星眼熊貓（`moscot/4.webp`）、FREE RESPONSE 小標、練習名、平均分數（80 以上綠、60–79 黃、60 以下紅）、Done well／Need practice 兩顆計數、Submit to Teacher（按了變 Sent to your teacher）、Practice again、Back to Assignment List。
+  - 右：每題一列，Need practice 排前面；每列題目＋分數，點開看 You said 和音高圖。
+  - 線上看：<https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/result-proposal.html?type=oe&v18=1>
+- **改哪裡**：`qa/components/CompletionMessage.js`
 
 ---
 
@@ -269,6 +364,21 @@
 | 17 | No project 一路走到第三步 | 學生視窗沒有左欄 Content；Voice 只列繁體的聲音 |
 | 18 | 選一個沒有課文的專案 | Article 那塊是黃色提醒；AI 那列停用 |
 
+| # | 學生做什麼 | 畫面應該怎樣 |
+|---|---|---|
+| 19 | 打開一份有專案、有 AI from article 題的練習 | 開始卡：熊貓、FREE RESPONSE、練習名、題數、Show Pinyin、Start；沒有頂列 |
+| 20 | 按 Start | 頂列標籤＋練習名＋題號 1 綠框；左課文右題目 6：4；題卡沒有 Content Base／Extension；右欄中間藍色 *Listen to the question.* |
+| 21 | 題目播完 | 提示換珊瑚紅 *Tap the mic and answer in a full sentence.*；出現麥克風；Ask for help 在錄音區右上 |
+| 22 | 按麥克風 | 倒數 3、2、1 → 狀態條 Recording＋秒數＋Stop；沒有提示 |
+| 23 | 按 Stop | 回聽、Retry、Submit；提示換綠色 *Play it back…* |
+| 24 | 按 Submit | 綠色評分等待視窗 → V2 評分；Redo／Continue 在底部、不跟著捲 |
+| 25 | 按 Continue | AI 回饋卡；過了就換下一題，題號 1 變淡綠、2 綠框 |
+| 26 | 點題號 3 | 底下彈出第 3 題；題號 3 實心綠；點別的地方收起 |
+| 27 | 聽力模式的練習點題號 | 不能點 |
+| 28 | 打開沒有專案的練習 | 左邊題目舞台（喇叭、拼音、題目大字、齒輪），右邊作答；右欄上方沒有題卡 |
+| 29 | Each student’s setting 的練習，用繁體學生帳號 | 題目、AI 回饋是繁體 |
+| 30 | 答完最後一題 | 整頁結果頁：平均分數、Done well／Need practice、每題一列；不是對話框 |
+
 ## 要問後端
 
 1. **題目存在練習上**：每題要存題目、Suggested answer、Answer conditions、來源（手寫／AI／內建題）。現在條件存在題庫題目的 `question.answerConditions` 上，練習的 `updatedArticleArray` 沒有這個欄位，要加。卡住的：第 6、8 節。
@@ -285,7 +395,7 @@
    - ②沒有課文時，評分能不能跑？
    - ③音檔的 voice 照練習的語言選，可以嗎？
 
-   卡住的：第 5、10、11 節。
+   卡住的：第 5、10、16 節。
 6. **Each student’s setting**：
    - 練習要存什麼值？
    - 學生端怎麼拿到自己的語言？
@@ -297,4 +407,7 @@
 ## 要問前端
 
 1. 已經存在、掛著題庫的 Open-ended 練習，打開編輯時，題目要不要搬到練習上？
+2. 學生端要知道每題的來源（AI from article／Written by you／Ready-made），才能決定放課文還是題目舞台。題目存到練習上之後，學生端讀得到來源嗎？卡住的：第 11、16 節。
+3. 錄音改成按 Stop 停：`record-button.js` 其他練習也在用，要只改這個練習，還是跟 Comprehension Quiz Timer、Content Mirroring 一起改？卡住的：第 15 節。
+4. 統一結果頁九種練習共用，跟其他練習一起做，還是這個練習先上？卡住的：第 17 節。
 

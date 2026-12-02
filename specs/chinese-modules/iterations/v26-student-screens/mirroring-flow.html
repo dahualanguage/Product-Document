@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v26 · Content Mirroring Whole passage 學生端流程</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<!-- ===========================================================================
+   v26 —— Content Mirroring Whole passage（v22 規則＋學生端設計系統）學生端，從開始到完成一格一格排
+   2026-12-01 使用者「v22 學生端也套上新的學生端 UI 然後放在 v26 裡」。每格是 mirroring-proposal.html 的狀態（&tts=0 不出聲）。
+   =========================================================================== -->
+<style>
+*,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
+:root{ --text:#212B36; --text2:#637381; --divider:rgba(145,158,171,.2); --primary:#00CB61; }
+body{ font-family:'Public Sans',system-ui,sans-serif; color:var(--text); background:#F4F6F8; padding:40px 16px 80px; }
+.mi{ font-family:'Material Icons Round'; font-style:normal; line-height:1; font-size:20px; }
+.wrap{ max-width:1240px; margin:0 auto; }
+h1{ font-size:26px; font-weight:800; } .sub{ color:var(--text2); margin:6px 0 24px; font-size:14px; }
+.part-h{ font-size:12px; letter-spacing:.8px; text-transform:uppercase; color:var(--text2); font-weight:800; margin:28px 0 10px; display:flex; align-items:center; gap:8px; }
+.part-h span{ text-transform:none; letter-spacing:0; font-weight:600; }
+.grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:16px; }
+.step{ background:#fff; border:1px solid var(--divider); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+.shot{ position:relative; width:100%; aspect-ratio:1400 / 860; overflow:hidden; background:#EEF2F6; border-bottom:1px solid var(--divider); }
+.shot iframe{ position:absolute; top:0; left:0; width:1400px; height:860px; border:0; transform-origin:0 0; pointer-events:none; }
+.cap{ padding:12px 14px 14px; display:flex; gap:10px; }
+.cap .n{ width:24px; height:24px; border-radius:50%; background:#212B36; color:#fff; font-size:12px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.cap b{ display:block; font-size:15px; } .cap p{ font-size:13px; color:var(--text2); margin-top:2px; line-height:1.5; }
+.cap a{ margin-left:auto; align-self:flex-start; font-size:12px; color:var(--text2); text-decoration:none; white-space:nowrap; } .cap a:hover{ color:var(--text); }
+.baseline{ position:fixed; left:0; right:0; bottom:0; background:#1B3A2A; color:#fff; font-size:12px; padding:8px 16px; display:flex; gap:14px; align-items:center; justify-content:center; z-index:5; }
+.baseline a{ color:#fff; text-decoration:none; border:1px solid rgba(255,255,255,.35); border-radius:6px; padding:1px 8px 1px 4px; display:inline-flex; align-items:center; gap:2px; font-weight:700; } .baseline .mi{ font-size:14px; }
+.baseline b{ color:#BBF1D0; } .baseline .lk{ border:0; padding:0; font-weight:400; text-decoration:underline; }
+.demo{ display:inline-flex; background:#fff; border:1px solid var(--divider); border-radius:999px; padding:3px; margin-bottom:8px; }
+.demo a{ font-size:13px; font-weight:700; color:var(--text2); text-decoration:none; padding:5px 14px; border-radius:999px; }
+.demo a.on{ background:#212B36; color:#fff; }
+.demo a:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Content Mirroring · Whole passage 學生端流程</h1>
+  <p class="sub">整篇一起唸：先聽整篇、再整篇錄一次、一次評分；每句一個分數，每一句都可以單練。規則照 v22，樣式換成學生端設計系統。每格點右下「開啟」可以進去點。</p>
+  <div id="flow"></div>
+</div>
+<div class="baseline"><a href="index.html"><span class="mi">arrow_back</span>v26 總覽</a><b>提案</b> v26 · Content Mirroring Whole passage · <a class="lk" href="../v22-mirroring-whole-passage/proposal-teacher.html?unit=whole">老師端 ↗</a></div>
+<script>
+const q = (h) => `mirroring-proposal.html?${h}&tts=0`;
+const FLOW = [
+  ['開始前', '', [
+    [q('screen=start'), '起始頁', '多兩個開關：Listen first（先聽整篇）、Translation First（先聽英文）。'],
+  ]],
+  ['聽整篇', 'Listen first 開著才有', [
+    [q('screen=listen&tfirst=1&phase=meaning&t=14'), '先聽英文', 'Translation First 開著：整篇英文先播一次，藍色提示換成 Listen to the English meaning first.'],
+    [q('screen=listen&t=20'), '聽中文', '一次亮一整句；頂端 1–6 句方塊跟著走。可以 Skip to reading。'],
+  ]],
+  ['整篇錄一次', '', [
+    [q('screen=ready'), '輪到你', '珊瑚色提示 Tap the mic and read the whole passage.；可以再聽一次。'],
+    [q('screen=record&t=40'), '錄音中', '提詞機照速度一句一句亮；平的狀態條＋Stop。'],
+    [q('screen=recorded'), '錄好了', '綠色提示；回聽、Retry 或 Submit。'],
+    [q('screen=scoring'), '評分中', '整篇比一句久，等的時候可以玩配對小遊戲。'],
+  ]],
+  ['結果', '', [
+    [q('screen=result'), '結果頁', '照統一結果頁：左邊平均分數＋Done well／Need practice＋Submit to Teacher；右邊每句一列、需要練習的排前面；Need practice 的列上直接有 Practice，Done well 的展開後才有。'],
+    [q('screen=result&open=4'), '展開一句', '點一列＝產品每句的 V2 回饋：Try again!／字數／分數、音高圖（你的錄音 vs 標準音），點一個詞看 Tone 卡、Compare。'],
+  ]],
+  ['單練一句', '從結果頁 Practice 進來', [
+    [q('screen=drill&s=4'), '單練', '只練這一句：聽 → 錄 → 送出。'],
+    [q('screen=drill&s=4&d=scored'), '新分數', '大字 60 → 80 ＋ 漲幾分，底下是這句的音高圖和詞卡；回結果頁這句換成新分數、平均重算。每句最多 3 次（含整篇唸的那次）。'],
+  ]],
+  ['交卷', '', [
+    [q('screen=done'), '已交', '按 Submit to Teacher 之後，按鈕變成 Sent to your teacher；沒有另外的完成卡。'],
+  ]],
+];
+let n = 0;
+document.getElementById('flow').innerHTML = FLOW.map(([h, note, steps]) => `<div class="part-h">${h}${note ? `<span>· ${note}</span>` : ''}</div><div class="grid">${steps.map(([src, t, d]) => { n++;
+  return `<div class="step"><div class="shot"><iframe src="${src}" title="${t}" loading="lazy" tabindex="-1"></iframe></div><div class="cap"><span class="n">${n}</span><div><b>${t}</b><p>${d}</p></div><a href="${src}">開啟<span class="mi" style="font-size:14px; vertical-align:-2px">north_east</span></a></div></div>`; }).join('')}</div>`).join('');
+const fit = () => document.querySelectorAll('.shot').forEach(el => { el.querySelector('iframe').style.transform = `scale(${el.clientWidth / 1400})`; });
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

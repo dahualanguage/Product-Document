@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentence Scramble — v26 學生端基準（現行複刻）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="student-shell.css">
+<link rel="stylesheet" href="scramble.css">
+<!-- ===========================================================================
+   基準檔 —— 現行學生端 Sentence Scramble（/dashboard/assignments/content?type=SENTENCE_SCRAMBLE）
+   出處：dahua-dash origin/develop @ 81f9ceff（2026-11-23 fetch）
+     src/sections/assignments/content/index.js                     dispatcher：SENTENCE_SCRAMBLE／SENTENCE_CLOZE 都進 SentenceScramblePractice；包 ChineseWordLookupProvider
+     src/sections/assignments/content/sentence-scramble/index.js   開始頁、題卡、答案區、詞塊池、Check／Try Again／Next／Finish
+     src/sections/assignments/content/sentence-scramble/helpers.js shuffle、答案區與格子顏色、gradeAnswer、partitionTryAgain
+     src/sections/assignments/content/sentence-scramble/completion-dialog.js  完成頁（每句星數＝答對 5 − (次數−1)，至少 1；錯 0）
+     src/sections/assignments/content/shared/completion-card.js、performance-list.js、completion-actions.js、confetti.js
+     src/sections/assignments/content/vocabulary/practice-header.js、settings-panel.js；shared/practice-progress-bar.js
+     src/components/practice/practice-type-chip.js ＋ src/utils/practice-type-labels.js（Sentence 欄 tag #FCE7F3／#EC4899）
+     src/components/star-rating/star-rating.js；src/components/chinese-word-lookup/（chinese-word.js、provider、popover）
+     src/utils/scramble-tokens.js、scramble-resume.js、scramble-preview.js（resolveScrambleTranslation）
+     src/sections/student/practice/components/PracticeOutdatedDialog.js
+     src/enum/practices.js（PINYIN／TRANSLATION／SPEED_PREFERENCES）、src/config/practices.js（maxAttempts 預設 3、1–5；SPEED_OPTIONS Fast／Normal／Slow）
+     src/app/dashboard/layout.js（FULL_SCREEN_PRACTICE_TYPES → 頁首隱藏、側欄留著）
+     src/theme/palette.js、typography.js、overrides/components/button.js、card.js、switch.js
+   樣式與畫法共用 scramble.css、scramble-common.js（跟 sentence-cloze.html 同一套，只差 SCR_CFG.type）；假資料 scramble-mock.js（v17 課文「我的一天」）。
+   現行行為：
+     · 開始頁：練習名、Sentence Scramble、「Listen, then rearrange the words」、SENTENCES 句數／~MIN（句數×0.5 無條件進位，至少 2）；
+       老師設 Pinyin 學生自選時多一張 Show Pinyin 開關卡；按 Start Practice 才建 attempt（失敗顯示錯誤、按鈕變 Try Again）
+     · 進題即自動播放該句音檔；Listen to sentence 可重播（沒音檔就停用）；翻譯預設顯示在 Listen 下面（老師設 HIDE 才不顯示）
+     · 每個詞一格、標點黏在前一格後面；詞塊打散放下面池子，點詞塊＝放進第一個空格，點格子裡的詞＝退回池子尾端
+     · 全部填滿才能 Check；答對：答案區轉綠框、Correct! 框裡列整句（每詞上面拼音、可點查詞），格子本身維持粉紅
+     · 答錯且還有次數：錯的格紅、對的格綠，黃框「Not quite right. N tries left.」＋ Try Again；按下去對的格鎖住（綠）、錯的退回池子重洗
+     · 次數用完（預設 3 次，老師 1–5）：紅框「Not quite right. The correct order is shown below.」＋ 正確整句；翻譯若沒開，正確句下面補翻譯
+     · 次數上限 > 1 才顯示右上「Attempt 已用 / 上限」；用過的次數按句子各自算
+     · 答對或用完才出 Next；最後一句是 Finish，送出失敗變 Retry Submit ＋ 左邊錯誤字
+     · 沒有上一題、不能跳題、沒有提示
+     · 老師設任一項學生自選（拼音／翻譯／速度）時右上多齒輪，點開 Settings 卡（Pinyin、Translation、Speed）
+     · 完成頁：平均星數、Score／Correct、鼓勵語、每句一列（全句＋拼音＋星數）、Back to Assignments；一般流程自動交出，
+       只有從網址重開已完成的結果才多 Submit to Teacher（交過顯示 Already Submitted）
+   網址參數：?screen=start 開始頁（&choice=1 學生自選拼音／翻譯／速度，&err=1 開始失敗）
+     ?i=N 第幾句（1 起）· &state=partial|filled|correct|wrong|retry|last · &max=N 次數上限 · &py=0 老師關拼音 · &tr=hide 老師關翻譯
+     &choice=1&settings=1 學生設定面板 · &noaudio=1 沒音檔 · &submiterr=1 交卷失敗 · &outdated=1 練習已更新對話框
+     ?screen=done 完成頁 · &points=N 加星 · &fin=retry|err 交出失敗 · &reopen=1 重開結果（&submitted=1 已交）
+   沒畫／無法確認：
+     · 查詞 popover（點 Correct! 框裡的詞會開 ChineseWordPopover，要後端字典）只畫可點的 hover 底色
+     · 開始頁背景 vocab-practice-bg.svg 從 dahua-dash public/assets/background 複製到本資料夾
+     · 頭像（AccountPopover）用字母圓代替；Score 由後端算，這裡假設＝答對句數比例
+     · 打散順序產品是隨機，這裡固定種子；播放沒有畫面變化（沒有播放中狀態）
+   =========================================================================== -->
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="../../assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="area" id="area"></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="index.html" class="bl-home"><span class="mi">arrow_back</span>Index</a><b>基準</b>　v26 · 學生端 · Sentence Scramble · 同元件 <a href="sentence-cloze.html">Sentence Cloze ↗</a></span><span id="devbar"></span></div>
+
+<script>window.SCR_CFG = { type: 'SENTENCE_SCRAMBLE' };</script>
+<script src="scramble-mock.js"></script>
+<script src="scramble-common.js"></script>
+</body>
+</html>

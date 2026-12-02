@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocabulary Mirroring — v26 學生端基準（現行複刻）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="student-shell.css">
+<script src="mock-vocabulary.js"></script>
+<!-- ===========================================================================
+   基準檔 —— 現行學生端 Vocabulary Mirroring（/dashboard/assignments/content?type=VOCABULARY，subType MIRRORING）
+   照 dahua-dash origin/develop @ 81f9ceff（2026-11-23 fetch）逐項照抄 sx。用到的檔：
+     src/app/dashboard/layout.js（VOCABULARY 在 FULL_SCREEN_PRACTICE_TYPES → hideHeader，所以這頁沒有 80px 頁首，.hdr 藏起來）
+     src/layouts/dashboard/index.js、student-game-shell.js（學生側欄照留；練習頁沒有 stage frame）
+     src/sections/assignments/content/index.js（VOCABULARY → VocabularyPractice ＋ useVocabularyPractice）
+     src/sections/assignments/content/vocabulary/index.js、start-page.js、practice-header.js、card-stack.js、recording-controls.js、
+       settings-panel.js、vocabulary-sidebar.js、completion-dialog.js、v2-result-dot.js、card-result.js、helpers.js、use-vocabulary-practice.js
+     src/sections/assignments/content/shared/practice-progress-bar.js、completion-card.js、completion-actions.js、performance-list.js、confetti.js
+     src/components/record-button/record-button.js、record-button-overlays.js、scoring-match-game.js、match-game-words.js
+     src/components/pronunciation-v2-feedback/v2-feedback-panel.js、sentence-result-header.js、student-pitch-chart.js、word-feedback.js、tone-arrow.js、pinyin-utils.js
+     src/components/practice/practice-type-chip.js、src/utils/practice-type-labels.js、src/utils/pronunciation-scoring.js
+     src/config/practices.js（DEFAULT_MAX_ATTEMPTS 3、SPEED_OPTIONS Fast/Normal/Slow、DEFAULT_CHANGE_SPEED 0.8）、src/config/program-skin.js
+     src/theme/palette.js、typography.js、overrides/components/switch.js、backdrop.js、alert.js
+   現行行為：
+     · 一個詞＝ 1 張詞卡＋ 2 張例句卡（parsePracticeCards，中文 groupSize 3）；進度列算「卡」不是算詞（8 詞 → 1 / 24）
+     · 開始頁：WORDS（詞數）／SENTENCES（例句卡數）／MIN（getEstimatedTime：≤5 詞 ~3、≤10 ~5…）＋ Show Pinyin／Show Translation 兩個開關＋ Start Practice
+     · 進卡自動播一次音檔；播放中卡上播放鈕變灰（disabled）、錄音鈕整個不出現
+     · 詞卡左半是圖（VOCABULARY_IMAGES 第 selectedImageIndex 張），圖載入失敗就整塊拿掉、字置中；例句卡沒有圖；標點不顯示
+     · 卡片疊三張但後兩張 opacity 0（看不到）；點卡片左半＝同一詞上一張、右半＝同一詞下一張（要已過或次數用完才能往後），跨詞要按 Next
+     · 錄音：按下 3-2-1 倒數（每格 0.5 秒，Get ready...）→ 錄音中（深綠＋轉圈、兩側聲波動、顯示 00:03）→ 再按停 → Uploading... → 評分中跳出「Match the pairs!」翻牌小遊戲（Modal）
+     · 評分（DAHUA_V2，中文現行都是 V2）：卡片整張換成白底回饋面板（Perfect!／Good job!／Try again!、幾個字要改、N / 100、逐字音高圖、自動點開第一個要改的字的 Tone／Sounds 卡）
+       ＋ 底部固定條 My recording／Redo／Next（最後一張叫 End Practice）
+     · Try again 且次數沒用完：只有 Redo，沒有 Next；用完（預設 3 次，老師可設 1–5）就出 Next 放行；右上「Attempt n / 3」小卡（上限 > 1 才出現）
+     · 評分失敗（逾時、沒聲音）：回到錄音鈕，下面黃色警告「…This attempt was not counted.」
+     · 左上 Vocabulary List 可展開：每個詞的拼音、詞、Current／Up Next／Pass、結果圓點（V2）或空星星（還沒練）；沒練到的詞不能點
+     · 右上齒輪：Pinyin、Translation，老師開放學生選速度時多 Speed（Fast／Normal／Slow）
+     · 完成頁：Practice Complete!、Average: N / 100、鼓勵語（依 /20 換算的星數）、Your Performance 每詞一列＋圓點、Submit to Teacher（藍、會閃）、Practice Again、Back to Assignments
+   假資料：mock-vocabulary.js（「我的一天」8 個詞 × 3 張卡＝24 張；分數、結果是假的）
+   網址參數：
+     ?screen=start 開始頁（預設） · ?screen=card 練習中 · ?screen=done 完成頁（&submitted=1 已交）
+     練習中：&c=N 第幾張卡（1 起，24 張） · &st=playing|idle|countdown|recording|uploading|scoring|result|fail（預設 idle）
+             &res=perfect|ok|retry 評分結果 · &att=N 這張卡用了幾次 · &p=N 進度停在第幾張（預設＝c，用來畫「回看」）
+             &list=1 展開 Vocabulary List · &set=1 打開 Settings · &speed=1 老師開放選速度 · &py=0 關拼音 · &tr=0 關翻譯 · &img=0 單字圖載入失敗
+   缺的素材／畫不出來的：
+     · 單字圖走 S3 VOCABULARY_IMAGES（本機沒有）→ 灰底＋image 圖示代替；&img=0 是產品圖片失敗時的真實版面
+     · 背景 vocab-practice-bg.svg、翻牌牌背 loading-game-btn.png 從 repo 複製到 assets/
+     · 音高圖現行是 recharts（StudentPitchChart），這裡用 SVG 依聲調畫示意曲線，不是真資料
+     · 聲音不播；Compare／My recording 只是按鈕；查詞 popover（ChineseWord）、麥克風檢查（useMicCheck）、瀏覽器不支援錄音／練習過期的對話框、Snackbar 沒畫
+     · V1（SpeechSuper 星星）評分畫面沒畫：中文現行交卷都是 DAHUA_V2；V1 才有的 40px 星星＋灰色播放鈕＋逐字著色沒做
+     · 分數與 sentenceResult 門檻由後端算，這裡是假數字
+   =========================================================================== -->
+<style>
+  .hdr{ display:none; }   /* layout.js hideHeader：VOCABULARY 全螢幕練習沒有頁首 */
+  .vp{ position:relative; height:100%; display:flex; flex-direction:column; background:#E8EEF4; overflow:hidden; }
+
+  /* ---------- 開始頁 start-page.js ---------- */
+  .sp{ height:100%; display:flex; align-items:center; justify-content:center; background:#E8EEF4 url(assets/vocab-practice-bg.svg) no-repeat; background-size:cover; background-position:center top 60px; overflow:auto; }
+  .sp-card{ width:100%; max-width:440px; margin:0 16px; padding:32px; border-radius:32px; box-shadow:0 24px 60px rgba(148,163,184,.22); background:rgba(255,255,255,.96); display:flex; flex-direction:column; align-items:center; gap:20px; }
+  .sp-name{ font-weight:700; color:#22C55E; font-size:28px; line-height:1.05; text-align:center; }
+  .sp-title{ font-weight:800; color:#0F172A; font-size:22px; line-height:1.1; letter-spacing:-.02em; text-align:center; }
+  .sp-sub{ color:#64748B; font-weight:500; font-size:14px; line-height:1.2; text-align:center; }
+  .sp-box{ width:100%; border-radius:24px; border:1px solid #E2E8F0; background:#fff; }
+  .sp-stats{ padding:18px; box-shadow:0 14px 34px rgba(226,232,240,.38); display:flex; }
+  .sp-stat{ flex:1; padding:4px 8px; display:flex; flex-direction:column; gap:6px; }
+  .sp-stat .top{ width:100%; max-width:108px; margin:0 auto; display:grid; grid-template-columns:40px 1fr; align-items:start; column-gap:6px; }
+  .sp-stat .bub{ width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(34,197,94,.12); color:#22C55E; margin-top:2px; }
+  .sp-stat .bub .mi{ font-size:16px; }
+  .sp-stat .n{ color:#22C55E; font-weight:800; font-size:24px; line-height:1; }
+  .sp-stat .l{ color:#64748B; letter-spacing:.08em; font-weight:700; font-size:11px; line-height:1.5; width:100%; max-width:108px; margin:0 auto; padding-left:40px; }
+  .sp-set{ padding:20px; box-shadow:0 14px 34px rgba(226,232,240,.28); }
+  .sp-row{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 0; }
+  .sp-row b{ display:block; font-size:14px; line-height:22px; font-weight:600; color:#1E293B; }
+  .sp-row small{ display:block; font-size:12px; line-height:1.5; color:#94A3B8; margin-top:4px; }
+  .sp-hr{ height:1px; background:#EAF0F6; margin:16px 0; }
+  .sp-go{ width:100%; position:relative; display:flex; justify-content:center; }
+  .sp-go .ring{ position:absolute; inset:-6px; border-radius:999px; border:2px solid rgba(34,197,94,.24); pointer-events:none; animation:pulse 1.8s ease-out infinite; }
+  .sp-go button{ position:relative; z-index:1; width:100%; display:flex; align-items:center; justify-content:center; padding:12px 22px; border-radius:20px; color:#fff; font-size:16px; font-weight:700; letter-spacing:-.01em; line-height:26px;
+    background:linear-gradient(135deg,#65E482 0%,#18B95D 100%); box-shadow:0 8px 18px rgba(34,197,94,.2); }
+  .sp-go button .mi{ font-size:24px; }
+  .sp-go button .mi:first-child{ margin-right:8px; } .sp-go button .mi:last-child{ margin-left:8px; }
+  @keyframes pulse{ 0%{ opacity:.48; transform:scale(.95); } 100%{ opacity:0; transform:scale(1.16); } }
+
+  /* MUI Switch（theme overrides/switch.js） */
+  .msw{ position:relative; flex:none; width:58px; height:38px; cursor:pointer; margin-right:-4px; }
+  .msw i{ position:absolute; left:12px; top:9px; width:33px; height:20px; border-radius:14px; background:rgba(145,158,171,.48); }
+  .msw b{ position:absolute; left:15px; top:12px; width:14px; height:14px; border-radius:50%; background:#fff; transition:transform .15s; }
+  .msw.on i{ background:var(--on,#00CB61); } .msw.on b{ transform:translateX(13px); }
+  .msw.sm{ width:40px; height:24px; margin-right:0; }
+  .msw.sm i{ left:7px; top:4px; width:25px; height:16px; } .msw.sm b{ left:10px; top:7px; width:10px; height:10px; } .msw.sm.on b{ transform:translateX(9px); }
+
+  /* ---------- 頁首 practice-header.js ＋ practice-progress-bar.js ---------- */
+  .ph{ background:#fff; flex:none; }
+  .ph-top{ display:flex; align-items:center; padding:12px 24px; }
+  .ph-mid{ position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; }
+  .chip{ height:24px; padding:0 8px; border-radius:8px; display:inline-flex; align-items:center; font-size:13px; font-weight:600; letter-spacing:.2px; background:#FEF3C7; color:#D97706; white-space:nowrap; }
+  .ph-name{ font-size:16px; font-weight:700; line-height:1.5; color:#1E293B; }
+  .ph-top .sp1{ flex:1; }
+  .ph-av{ width:40px; height:40px; border-radius:50%; background:rgba(145,158,171,.08); display:flex; align-items:center; justify-content:center; }
+  .ph-av span{ width:36px; height:36px; border-radius:50%; border:2px solid #fff; background:#BBF1D0; color:#00A749; font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:center; }
+  .pb{ display:flex; align-items:center; gap:8px; padding:0 24px 8px; border-bottom:1px solid rgba(145,158,171,.2); }
+  .pb .bar{ flex:1; height:6px; border-radius:999px; background:#E2E8F0; overflow:hidden; }
+  .pb .bar i{ display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#77ED8B 0%,#22C55E 100%); }
+  .pb .cnt{ color:#64748B; font-size:14px; line-height:22px; flex:none; } .pb .cnt b{ font-weight:800; font-size:18px; color:#22C55E; } .pb .cnt em{ font-style:normal; font-weight:700; color:#0F172A; }
+
+  .main{ flex:1; display:flex; overflow:auto; position:relative; }
+  .ctr{ flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:safe center; overflow-y:auto; width:100%; padding-bottom:80px; }
+
+  /* ---------- 左 Vocabulary List（vocabulary-sidebar.js） ---------- */
+  .vs{ position:absolute; top:12px; left:16px; z-index:10; max-height:calc(100% - 24px); display:flex; flex-direction:column; transition:width .24s ease; }
+  .wcard{ border-radius:24px; box-shadow:0 12px 32px rgba(148,163,184,.18); background:#fff; overflow:hidden; }
+  .vs .wcard{ display:flex; flex-direction:column; min-height:0; }
+  .vs-hd{ display:flex; align-items:center; justify-content:space-between; padding:12px 16px; cursor:pointer; }
+  .vs.open .vs-hd{ border-bottom:1px solid #EEF2F7; }
+  .vs-hd .l{ display:flex; align-items:center; gap:6px; }
+  .vs-hd .l > .mi{ font-size:18px; color:#64748B; }
+  .vs-hd b{ font-size:14px; font-weight:700; line-height:22px; color:#334155; white-space:nowrap; }
+  .vs-hd .inf{ padding:2px; display:inline-flex; } .vs-hd .inf .mi{ font-size:16px; color:#94A3B8; }
+  .vs-hd .chev{ padding:2px; display:inline-flex; } .vs-hd .chev .mi{ font-size:20px; color:#94A3B8; }
+  .vs-list{ flex:1 1 auto; min-height:0; overflow:auto; }
+  .vs-it{ display:flex; align-items:stretch; padding:12.8px 0; border-bottom:1px solid #EEF2F7; cursor:pointer; }
+  .vs-it.sel{ background:#ECFDF5; } .vs-it.dis{ cursor:default; }
+  .vs-it .bar{ width:6px; border-radius:0 999px 999px 0; margin-right:12px; flex:none; } .vs-it.sel .bar{ background:#86EFAC; }
+  .vs-it .body{ display:flex; align-items:flex-start; justify-content:space-between; width:100%; padding-right:16px; }
+  .vs-it .lf{ display:flex; gap:10px; min-width:0; }
+  .vs-it .no{ color:#94A3B8; min-width:18px; font-size:14px; font-weight:700; padding-top:2px; line-height:1.5; }
+  .vs-it .py{ font-size:14px; line-height:1.2; color:#64748B; } .vs-it .w{ font-weight:700; font-size:18px; line-height:1.2; color:#1E293B; margin-top:2.8px; }
+  .vs-it.dis .w{ color:#94A3B8; }
+  .vs-it .rt{ display:flex; flex-direction:column; align-items:flex-end; gap:5.2px; padding-left:8px; }
+  .stchip{ height:24px; border-radius:999px; font-size:12px; font-weight:700; padding:0 8px; display:inline-flex; align-items:center; gap:2px; white-space:nowrap; }
+  .stchip .mi{ font-size:14px; margin-left:-3px; }
+  .dot{ width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  .stars{ display:flex; gap:4px; } .stars svg{ display:block; }
+
+  /* ---------- 右 Settings（settings-panel.js） ---------- */
+  .sets{ position:absolute; top:12px; right:16px; z-index:10; display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+  .sets-row{ display:flex; align-items:center; gap:8px; }
+  .attc{ padding:6px 12px; font-size:14px; line-height:22px; color:#64748B; font-weight:600; white-space:nowrap; }
+  .attc b{ color:#16A34A; font-weight:800; } .attc em{ font-style:normal; font-weight:800; }
+  .gear{ width:48px; height:48px; display:flex; align-items:center; justify-content:center; color:#64748B; } .gear .mi{ font-size:20px; }
+  .setp{ position:absolute; top:56px; right:0; width:220px; z-index:20; }
+  .setp-hd{ display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid #EEF2F7; }
+  .setp-hd b{ font-size:14px; font-weight:700; line-height:22px; color:#334155; } .setp-hd .mi{ font-size:18px; color:#94A3B8; cursor:pointer; padding:2px; }
+  .setp-row{ display:flex; align-items:center; justify-content:space-between; padding:10px 16px; }
+  .setp-row + .setp-row{ border-top:1px solid #EEF2F7; }
+  .setp-row span{ font-size:14px; line-height:22px; color:#475569; font-weight:600; }
+  .msel{ min-width:90px; height:40px; border:1px solid rgba(145,158,171,.32); border-radius:12px; display:flex; align-items:center; justify-content:space-between; padding:0 6px 0 14px; font-size:13px; font-weight:600; color:#212B36; }
+  .msel .mi{ font-size:20px; color:#637381; }
+
+  /* ---------- 卡片 card-stack.js ---------- */
+  .stack{ position:relative; width:100%; max-width:560px; height:300px; margin-bottom:8px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .vcard{ position:absolute; width:100%; max-width:560px; border-radius:24px; box-shadow:0 8px 32px rgba(0,0,0,.15); overflow:hidden; background:#fff; user-select:none; display:flex; height:280px; transition:all .4s ease-in-out; }
+  .vcard.click{ cursor:pointer; } .vcard.click:hover{ filter:brightness(.98); }
+  .vcard.exit{ transform:translateX(60px) translateY(60px) rotate(8deg) scale(.95); opacity:.5; }
+  .vimg{ width:50%; height:100%; background:#F9FAFB; display:flex; align-items:center; justify-content:center; flex:none; color:#C4CDD5; }
+  .vimg .mi{ font-size:56px; }
+  .vbody{ flex:1; height:100%; padding:32px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .vrow{ display:flex; align-items:center; justify-content:center; gap:16px; width:100%; }
+  .playb{ width:48px; height:48px; flex-shrink:0; border-radius:50%; background:#10b981; color:#fff; box-shadow:0 4px 12px rgba(5,150,105,.3); display:flex; align-items:center; justify-content:center; }
+  .playb .mi{ font-size:24px; } .playb.auto{ background:#059669; } .playb:disabled{ background:#d1d5db; cursor:default; }
+  .segs{ display:flex; flex-wrap:wrap; justify-content:center; column-gap:16px; margin-bottom:4px; }
+  .seg{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .seg .p{ font-size:18px; line-height:1.25; font-weight:400; color:#637381; }
+  .seg .t{ font-weight:600; color:#212B36; line-height:1.3; font-size:24px; }
+  .segs.word .t{ font-size:44px; }
+  .vtr{ font-size:14px; color:#637381; text-align:center; margin-top:8px; line-height:1.35; }
+  .vtr.hid{ visibility:hidden; height:24px; }
+
+  /* ---------- 錄音區 recording-controls.js ＋ record-button ---------- */
+  .stars-slot{ min-height:40px; margin-bottom:40px; }
+  .rc{ display:flex; flex-direction:column; align-items:center; gap:8px; min-height:112px; }
+  .rc-in{ display:flex; align-items:center; justify-content:center; min-height:88px; }
+  .waves{ display:flex; align-items:center; justify-content:center; gap:3.2px; }
+  .waves i{ display:block; width:3px; border-radius:8px; background:#BBF7D0; transition:background-color .3s; }
+  .waves.anim i{ background:#22C55E; animation:waveAnim .6s ease-in-out infinite; transform-origin:center; }
+  @keyframes waveAnim{ 0%,100%{ transform:scaleY(.4); } 50%{ transform:scaleY(1.5); } }
+  .recwrap{ margin:0 12px; } .recwrap.bounce{ animation:recBounce 1.8s ease-in-out infinite; }
+  @keyframes recBounce{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.12); } }
+  .rb{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+  .rb-c{ position:relative; width:88px; height:88px; display:flex; align-items:center; justify-content:center; }
+  .rb-btn{ width:64px; height:64px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#4ADE80 0%,#22C55E 100%); box-shadow:0 4px 12px rgba(34,197,94,.3); position:relative; z-index:1; }
+  .rb-btn .mi{ font-size:32px; }
+  .rb-btn.rec{ background:linear-gradient(180deg,#22C55E 0%,#118D57 100%); }
+  .rb-btn.proc{ background:linear-gradient(180deg,#FDE68A 0%,#F59E0B 100%); box-shadow:0 4px 12px rgba(245,158,11,.32); cursor:default; }
+  .ring1{ position:absolute; width:88px; height:88px; border-radius:50%; border:4px solid transparent; border-top-color:#22C55E; border-right-color:rgba(34,197,94,.5); animation:spin 1.5s linear infinite; }
+  .ring2{ position:absolute; width:72px; height:72px; border-radius:50%; border:3px solid #fff; animation:ringPulse 1.5s ease-in-out infinite; z-index:2; pointer-events:none; }
+  .pring1{ position:absolute; width:88px; height:88px; border-radius:50%; border:3px solid #E5E7EB; }
+  .pring2{ position:absolute; width:88px; height:88px; border-radius:50%; border:3px solid transparent; border-top-color:#FBBF24; animation:spin 2s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @keyframes ringPulse{ 0%,100%{ opacity:.6; transform:scale(1); } 50%{ opacity:1; transform:scale(1.05); } }
+  .cd{ position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; font-size:36px; font-weight:900; color:#fff; opacity:.9; }
+  .bars4{ display:flex; align-items:center; gap:4px; height:32px; } .bars4 i{ width:4px; background:#fff; border-radius:16px; animation:b4 .8s ease-in-out infinite; }
+  @keyframes b4{ 0%,100%{ transform:scaleY(1); } 50%{ transform:scaleY(.6); } }
+  .cap{ font-size:12px; line-height:1.5; color:#637381; } .cap.go{ color:#22C55E; font-weight:600; }
+  .alert{ margin-top:8px; display:flex; gap:12px; padding:6px 16px; border-radius:8px; background:#FFF5CC; color:#7A4100; max-width:560px; }
+  .alert > .mi{ font-size:22px; color:#FFAB00; padding:7px 0; }
+  .alert .m{ padding:8px 0; } .alert b{ display:block; font-size:14px; line-height:22px; font-weight:600; } .alert small{ font-size:12px; line-height:1.5; color:#637381; }
+
+  /* ---------- V2 回饋面板（vocabulary/index.js VocabFlipCard backContent ＋ V2FeedbackPanel） ---------- */
+  .flip{ width:100%; max-width:720px; margin-bottom:8px; align-self:center; background:#fff; border-radius:24px; padding:16px; box-shadow:0 2px 12px rgba(0,0,0,.08); flex:none; }
+  .v2{ border:1px solid rgba(145,158,171,.2); border-radius:24px; overflow:hidden; }
+  .v2-hd{ display:flex; align-items:center; justify-content:space-between; padding:20px 24px 8px; }
+  .v2-hd .l{ flex:1; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .v2-ttl{ font-weight:800; font-size:24px; line-height:1.5; }
+  .v2-part{ display:flex; align-items:center; gap:6px; font-size:14px; color:#637381; }
+  .v2-part .c{ width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; } .v2-part .c .mi{ font-size:12px; color:#fff; }
+  .v2-part b{ font-weight:800; font-size:16px; }
+  .v2-score{ display:flex; align-items:baseline; flex-shrink:0; } .v2-score b{ font-size:32px; font-weight:800; line-height:1; } .v2-score small{ font-size:14px; color:#637381; margin-left:4px; }
+  .v2-bd{ padding:0 24px 16px; display:flex; flex-direction:column; gap:12px; }
+  .pc{ padding:16px; border:1px solid rgba(145,158,171,.2); border-radius:16px; overflow-x:auto; }
+  .pc-cols{ display:flex; padding:0 20px 0 40px; margin-bottom:4px; }
+  .pc-col{ flex:1; min-width:48px; text-align:center; cursor:pointer; padding:4px 0; border-radius:12px; transition:all .2s ease; }
+  .pc-col + .pc-col{ border-left:1px dashed rgba(145,158,171,.2); }
+  .pc-col .py{ display:block; color:#637381; font-size:14px; line-height:1.2; white-space:nowrap; }
+  .pc-col .w{ font-weight:700; font-size:22px; line-height:1.2; }
+  .pc-col .si{ display:flex; justify-content:center; margin-top:2px; }
+  .sicon{ width:14px; height:14px; border-radius:50%; display:flex; align-items:center; justify-content:center; } .sicon .mi{ font-size:10px; color:#fff; }
+  .pc-plot{ position:relative; height:122px; }
+  .pc-plot svg{ position:absolute; left:40px; right:20px; top:5px; width:calc(100% - 60px); height:104px; overflow:visible; }
+  .pc-yt{ position:absolute; left:0; width:34px; text-align:right; font-size:11px; color:#666; transform:translateY(-50%); }
+  .pc-yl{ position:absolute; left:-14px; top:50%; transform:translateY(-50%) rotate(-90deg); font-size:11px; color:#808080; }
+  .pc-lg{ display:flex; gap:24px; justify-content:center; align-items:center; margin-top:8px; font-size:12px; color:#637381; }
+  .pc-lg span{ display:flex; align-items:center; gap:8px; } .pc-lg .tap{ gap:4px; font-weight:600; } .pc-lg .tap .mi{ font-size:14px; }
+  .pc-lg i{ display:block; width:24px; }
+  .wf{ display:flex; border-radius:24px; border:1px solid #e5e7eb; padding:20px; background:#fff; }
+  .wf-l{ display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:100px; padding-right:24px; border-right:1px solid #e5e7eb; }
+  .wf-l .w{ font-weight:800; line-height:1; } .wf-l .p{ color:#9ca3af; font-weight:600; margin-top:4px; }
+  .wf-cmp{ margin-top:12px; border-radius:16px; font-weight:700; font-size:12px; padding:6px 16px; display:flex; align-items:center; gap:4px; } .wf-cmp .mi{ font-size:18px; }
+  .wf-r{ display:flex; gap:16px; flex:1; padding-left:20px; }
+  .tcard{ background:#f8fafc; border-radius:16px; padding:16px; flex:1; border:1px solid #e5e7eb; }
+  .tcard h6{ font-weight:700; font-size:13px; margin-bottom:8px; }
+  .tcard .cols{ display:flex; gap:12px; } .tcard .col{ flex:1; display:flex; flex-direction:column; align-items:center; }
+  .tcard .vd{ width:1px; background:rgba(145,158,171,.2); }
+  .tcard .k{ font-size:11px; color:#637381; } .tcard .big{ font-weight:800; font-size:28px; margin-bottom:4px; line-height:1.5; } .tcard .lb{ font-weight:600; font-size:11px; margin-top:4px; }
+  .snd{ display:flex; align-items:center; justify-content:center; gap:4px; } .snd b{ font-weight:800; font-size:36px; color:#374151; line-height:1.5; } .snd b.bad{ padding:2px 6px; border-radius:12px; }
+  .tcard .hint{ display:block; text-align:center; font-size:12px; color:#637381; margin-top:8px; }
+  .wf-ok{ display:flex; align-items:center; gap:16px; flex:1; padding:8px; } .wf-ok .c{ width:40px; height:40px; border-radius:50%; background:#f0fdf4; display:flex; align-items:center; justify-content:center; } .wf-ok .c .mi{ font-size:24px; color:#22C55E; }
+  .wf-ok span{ color:#059669; font-size:14px; font-weight:600; }
+  .wf-ok b{ display:block; font-size:16px; font-weight:700; } .wf-ok small{ font-size:13px; color:#637381; }
+
+  /* 底部固定條（V2 時 Redo／Next 移到這裡） */
+  .actbar{ position:absolute; bottom:0; left:0; right:0; padding:12px 24px; background:rgba(255,255,255,.96); border-top:1px solid rgba(145,158,171,.2); box-shadow:0 -10px 24px rgba(15,23,42,.06); backdrop-filter:blur(8px); z-index:10; }
+  .acts{ display:flex; gap:16px; align-items:center; justify-content:center; }
+  .pill{ border-radius:200px; padding:10.8px 32px; font-size:14px; font-weight:600; line-height:24px; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+  .pill .mi{ font-size:18px; margin-left:-4px; }
+  .pill.myrec{ border:1px solid #10b981; color:#059669; padding:10.8px 24px; }
+  .pill.redo{ border:1px solid #E5E7EB; background:#fff; color:#6B7280; min-width:100px; }
+  .nextw{ position:relative; display:inline-flex; }
+  .nextw .ring{ position:absolute; inset:-6px; border-radius:999px; border:2px solid rgba(34,197,94,.35); pointer-events:none; animation:pulse2 1.8s ease-out infinite; }
+  @keyframes pulse2{ 0%{ opacity:.55; transform:scale(.95); } 100%{ opacity:0; transform:scale(1.22); } }
+  .pill.next{ position:relative; z-index:1; background:linear-gradient(180deg,#77ED8B 0%,#22C55E 100%); color:#fff; box-shadow:0 4px 12px rgba(34,197,94,.3); min-width:100px; }
+  .pill.next.end{ min-width:148px; }
+
+  /* ---------- 評分小遊戲 scoring-match-game.js（Modal） ---------- */
+  .mg-bk{ position:absolute; inset:0; z-index:50; background:rgba(22,28,36,.8); display:flex; align-items:center; justify-content:center; }
+  .mg{ width:440px; border-radius:40px; background:#EFF6FF; box-shadow:0 24px 80px rgba(0,0,0,.22); padding:32px; border:3px solid #BFDBFE; position:relative; overflow:hidden; }
+  .mg h6{ text-align:center; font-weight:800; font-size:18px; line-height:28px; color:#1E40AF; margin-bottom:2px; }
+  .mg p{ text-align:center; color:#64748B; font-size:14px; line-height:22px; margin-bottom:16px; }
+  .mg-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .mg-c{ aspect-ratio:1; border-radius:24px; cursor:pointer; perspective:800px; }
+  .mg-in{ width:100%; height:100%; position:relative; transform-style:preserve-3d; transition:transform .35s ease; }
+  .mg-c.face .mg-in{ transform:rotateY(180deg); }
+  .mg-bkf, .mg-fr{ position:absolute; inset:0; backface-visibility:hidden; border-radius:24px; display:flex; align-items:center; justify-content:center; }
+  .mg-bkf{ background:#93C5FD url(assets/loading-game-btn.png) center/cover; border:3px solid #93C5FD; box-shadow:0 3px 10px rgba(59,130,246,.2); }
+  .mg-bkf b{ font-size:28px; color:#fff; font-weight:800; text-shadow:0 2px 4px rgba(0,0,0,.15); animation:qBounce 1.8s ease-in-out infinite; }
+  @keyframes qBounce{ 0%,100%{ transform:translateY(0) scale(1); } 30%{ transform:translateY(-5px) scale(1.1); } 50%{ transform:translateY(0) scale(1); } }
+  .mg-fr{ transform:rotateY(180deg); background:#fff; border:3px solid #BFDBFE; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  .mg-fr .e{ font-size:40px; line-height:1; } .mg-fr .tp{ text-align:center; padding:0 4px; } .mg-fr .tp small{ display:block; font-size:14px; color:#94A3B8; font-weight:500; line-height:1; margin-bottom:4px; } .mg-fr .tp b{ font-size:22px; font-weight:800; color:#1E293B; line-height:1.2; }
+  .mg-prog{ margin-top:20px; } .mg-lp{ height:7px; border-radius:4px; background:#DBEAFE; overflow:hidden; position:relative; }
+  .mg-lp i{ position:absolute; top:0; bottom:0; width:40%; border-radius:4px; background:linear-gradient(90deg,#60A5FA,#3B82F6); animation:lp 1.6s ease-in-out infinite; }
+  @keyframes lp{ 0%{ left:-40%; } 100%{ left:100%; } }
+  .mg-prog small{ display:block; text-align:center; margin-top:8px; color:#64748B; font-weight:500; font-size:12px; line-height:1.5; }
+
+  /* ---------- 完成頁 completion-dialog.js ＋ shared/completion-card.js ---------- */
+  .done{ height:100%; display:flex; align-items:center; justify-content:center; background:#E8EEF4; }
+  .dcard{ width:100%; max-width:440px; margin:0 16px; border-radius:24px; box-shadow:0 20px 48px rgba(148,163,184,.24); overflow:hidden; background:#fff; position:relative; }
+  .conf{ position:absolute; opacity:.9; z-index:1; }
+  .d-top{ display:flex; flex-direction:column; align-items:center; padding:28px 28px 20px; }
+  .d-name{ font-size:32px; line-height:1.5; font-weight:700; color:#22C55E; margin-bottom:4px; position:relative; z-index:2; text-align:center; }
+  .d-done{ font-size:24px; line-height:1.5; font-weight:800; margin-bottom:20px; color:#1E293B; position:relative; z-index:2; }
+  .avg{ width:100%; background:#FFFEFB; border-radius:24px; padding:20px 24px; margin-bottom:20px; border:1px solid #FDE7B0; box-shadow:inset 0 0 0 1px rgba(255,193,7,.06); display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .avg h6{ font-size:18px; line-height:28px; font-weight:800; color:#1E293B; } .avg h6 span{ color:#16A34A; }
+  .enc{ display:inline-flex; align-items:center; gap:6px; padding:6.8px 12px; border-radius:999px; background:#DCFCE7; color:#15803D; font-size:14px; font-weight:700; line-height:22px; } .enc .mi{ font-size:16px; }
+  .perf-h{ align-self:flex-start; font-size:14px; line-height:22px; font-weight:800; color:#334155; margin-bottom:10px; }
+  .plist{ max-height:315px; overflow:auto; margin:0 24px 20px; border:1px solid #E5E7EB; border-radius:24px; }
+  .prow{ display:flex; align-items:center; justify-content:space-between; padding:11.6px 14px; gap:12px; }
+  .prow + .prow{ border-top:1px solid rgba(145,158,171,.2); }
+  .pno{ min-width:20px; } .pno span{ display:inline-flex; width:24px; height:24px; border-radius:999px; align-items:center; justify-content:center; background:#DCFCE7; color:#16A34A; font-size:14px; font-weight:700; }
+  .pw{ flex:1; min-width:0; padding-right:4px; } .pw b{ display:block; font-size:16px; line-height:1.5; font-weight:700; color:#1E293B; } .pw small{ display:block; font-size:14px; color:#94A3B8; line-height:1.2; }
+  .d-act{ display:flex; flex-direction:column; gap:12px; padding:0 24px 28px; }
+  .sub{ position:relative; overflow:hidden; width:100%; border-radius:24px; padding:14px 16px; color:#fff; font-weight:900; font-size:16px; letter-spacing:.1px; line-height:24px; display:flex; align-items:center; justify-content:center; gap:8px;
+    background:linear-gradient(135deg,#60A5FA 0%,#2563EB 100%); animation:subPulse 1.6s ease-in-out infinite; }
+  .sub .mi{ font-size:20px; }
+  .sub::after{ content:""; position:absolute; top:0; left:0; width:42%; height:100%; background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.42) 50%,transparent 100%); transform:translateX(-120%); animation:shine 2.2s ease-in-out infinite; }
+  @keyframes subPulse{ 0%{ box-shadow:0 0 0 0 rgba(59,130,246,.45),0 8px 18px rgba(59,130,246,.32); transform:translateY(0); } 50%{ box-shadow:0 0 0 8px rgba(59,130,246,0),0 12px 24px rgba(59,130,246,.42); transform:translateY(-1px); } 100%{ box-shadow:0 0 0 0 rgba(59,130,246,0),0 8px 18px rgba(59,130,246,.32); transform:translateY(0); } }
+  @keyframes shine{ 0%{ transform:translateX(-120%); } 45%,100%{ transform:translateX(130%); } }
+  .already{ padding:11.2px 16px; border-radius:20px; background:#DCFCE7; border:1px solid rgba(34,197,94,.28); display:flex; align-items:center; justify-content:center; gap:6px; color:#15803D; font-weight:800; font-size:14px; line-height:22px; } .already .mi{ font-size:20px; color:#22C55E; }
+  .again{ width:100%; border-radius:20px; padding:10.8px 16px; border:1px solid #22C55E; background:#22C55E; color:#fff; font-weight:800; font-size:14px; line-height:24px; display:flex; align-items:center; justify-content:center; gap:8px; } .again .mi{ font-size:18px; }
+  .backb{ align-self:center; color:#6B7280; font-weight:700; font-size:14px; line-height:24px; padding:4px 8px; display:flex; align-items:center; gap:8px; } .backb .mi{ font-size:16px; } .backb:hover{ color:#374151; text-decoration:underline; }
+  .toast{ position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:60; background:#fff; border-radius:8px; box-shadow:0 8px 16px rgba(145,158,171,.24); padding:6px 14px 6px 6px; display:flex; align-items:center; gap:10px; font-size:14px; font-weight:600; color:#212B36; }
+  .toast .mi{ width:32px; height:32px; border-radius:8px; background:rgba(34,197,94,.16); color:#22C55E; font-size:20px; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="../../assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="area" id="area"></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="index.html" class="bl-home" title="v26 index"><span class="mi">arrow_back</span>Index</a><b>基準</b>　v26 · 學生端 · Vocabulary Mirroring</span><span id="devbar"></span></div>
+
+<script>
+const V = window.V26VOCAB;
+const qs = new URLSearchParams(location.search);
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const I = (n, st = '') => `<span class="mi"${st ? ` style="${st}"` : ''}>${n}</span>`;
+const PUNCT = /^[。，、；：？！""''（）【】《》…—·\s.,;:?!'"()[\]{}<>]+$/;
+const ATTEMPT_LIMIT = 3;   // DEFAULT_MAX_ATTEMPTS
+
+/* ---------- 卡片（parsePracticeCards：詞卡 → 例句1 → 例句2） ---------- */
+const CARDS = [];
+V.words.forEach((w, vi) => {
+  CARDS.push({ vocabId: vi, type: 'vocabulary', seg: [[w.w, w.py]], tr: w.tr, res: w.res[0], target: w.w });
+  w.ex.forEach((e, k) => CARDS.push({ vocabId: vi, type: `example${k + 1}`, seg: e.seg, tr: e.tr, res: w.res[k + 1], target: w.w }));
+});
+CARDS.forEach((c, i) => { c.id = i; });
+const N = CARDS.length;
+const estimated = (n) => n <= 5 ? '~3' : n <= 10 ? '~5' : n <= 15 ? '~10' : n <= 20 ? '~12' : n <= 30 ? '~18' : n <= 40 ? '~25' : '~30';
+
+/* ---------- 狀態 ---------- */
+const S = {
+  screen: qs.get('screen') || 'start',
+  c: Math.min(N, Math.max(1, +qs.get('c') || 1)) - 1,
+  st: qs.get('st') || 'idle',
+  res: qs.get('res'),
+  att: qs.get('att') != null ? +qs.get('att') : null,
+  list: qs.get('list') === '1', set: qs.get('set') === '1', speed: qs.get('speed') === '1',
+  py: qs.get('py') !== '0', tr: qs.get('tr') !== '0', img: qs.get('img') !== '0',
+  submitted: qs.get('submitted') === '1', cd: 3, sec: 3, exit: false, toast: false,
+};
+S.p = qs.get('p') ? Math.min(N, Math.max(1, +qs.get('p'))) - 1 : S.c;
+S.ratings = {};   // cardId → { res, att }
+for (let k = 0; k < S.p; k += 1) S.ratings[k] = { res: CARDS[k].res, att: CARDS[k].res === 'retry' ? ATTEMPT_LIMIT : 1 };
+if (S.st === 'result') S.ratings[S.c] = { res: S.res || CARDS[S.c].res, att: S.att ?? 1 };
+if (S.screen === 'done') CARDS.forEach((c) => { S.ratings[c.id] = { res: c.res, att: c.res === 'retry' ? ATTEMPT_LIMIT : 1 }; });
+if (S.st === 'fail' || (S.att != null && S.st !== 'result')) S.ratings[S.c] = S.ratings[S.c] || null;
+const attOf = (id) => (S.att != null && id === S.c) ? S.att : (S.ratings[id]?.att || 0);
+
+/* ---------- 假分數：DAHUA_V2 逐字列（color／tone 判定） ---------- */
+const TONEMARK = { 'āēīōūǖ': 1, 'áéíóúǘ': 2, 'ǎěǐǒǔǚ': 3, 'àèìòùǜ': 4 };
+const toneOf = (py) => { for (const [m, t] of Object.entries(TONEMARK)) if ([...py].some((ch) => m.includes(ch))) return t; return 5; };
+const TONE_MARKS = { a: 'āáǎàa', e: 'ēéěèe', i: 'īíǐìi', o: 'ōóǒòo', u: 'ūúǔùu', ü: 'ǖǘǚǜü' };
+const applyTone = (py, tone) => {   // pinyin-utils.js applyTone
+  const idx = tone === 5 ? 4 : tone - 1; const ents = Object.entries(TONE_MARKS);
+  const base = py.replace(/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/g, (c) => (ents.find(([, m]) => m.includes(c)) || [c])[0]);
+  for (const v of ['a', 'e', 'ou', 'o', 'i', 'u', 'ü']) { const p = base.indexOf(v); if (p >= 0) { const m = TONE_MARKS[base[p]]; return base.slice(0, p) + m[idx] + base.slice(p + 1); } }
+  return base;
+};
+const INITIALS = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'y', 'w'];
+const splitIR = (py) => { const f = INITIALS.find((x) => py.startsWith(x)); return f ? { initial: f, rime: py.slice(f.length) } : { initial: '', rime: py }; };
+const syllables = (card) => {
+  const out = [];
+  card.seg.forEach(([w, p]) => { if (PUNCT.test(w)) return; const ps = p.split(' '); [...w].forEach((ch, i) => out.push({ ch, py: ps[i] || '', tone: toneOf(ps[i] || ''), inTarget: w === card.target })); });
+  return out;
+};
+const scoreOf = (card, res) => {
+  const rows = syllables(card).map((r) => ({ ...r, color: 'green' }));
+  let t = rows.findIndex((r) => r.inTarget); if (card.type === 'vocabulary') t = rows.length > 1 ? 1 : 0;
+  const base = { perfect: 92, ok: 76, retry: 50 }[res] + (card.id % 5);
+  if (res === 'ok') { rows[t].color = 'yellow'; rows[t].iniBad = true; }
+  if (res === 'retry') {
+    rows[t].color = 'red'; rows[t].heard = rows[t].tone === 3 ? 2 : rows[t].tone === 2 ? 4 : 3;
+    if (card.type !== 'vocabulary') { const y = rows.findIndex((r, i) => i !== t && !r.inTarget); if (y >= 0) { rows[y].color = 'yellow'; rows[y].iniBad = true; } }
+  }
+  return { overall: base, result: res, rows };
+};
+const ROWC = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', grey: '#9ca3af' };
+const SICON = { green: 'check', yellow: 'priority_high', red: 'close', grey: 'mic_off' };
+const NEEDS = ['red', 'grey', 'yellow'];
+
+/* ---------- 共用小元件 ---------- */
+const sw = (on, act, sm = false, onColor = '') => `<span class="msw ${sm ? 'sm' : ''} ${on ? 'on' : ''}" data-act="${act}" role="switch" aria-checked="${on}" tabindex="0"${onColor ? ` style="--on:${onColor}"` : ''}><i></i><b></b></span>`;
+const STAR = 'M12 2.5c.4 0 .8.2 1 .6l2.4 5.1 5.4.8c.5.1.9.4 1 .9.2.5 0 1-.3 1.3l-4 4 1 5.5c.1.5-.1 1-.5 1.2-.4.3-.9.3-1.3.1L12 19.5l-4.7 2.5c-.4.2-.9.2-1.3-.1-.4-.3-.6-.7-.5-1.2l1-5.5-4-4c-.3-.3-.5-.8-.3-1.3.1-.5.5-.8 1-.9l5.4-.8 2.4-5.1c.2-.4.6-.6 1-.6z';
+const emptyStars = (size) => `<span class="stars">${Array.from({ length: 5 }, () => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8E8E8"/><stop offset="1" stop-color="#D0D0D0"/></linearGradient></defs><path d="${STAR}" fill="url(#eg)"/></svg>`).join('')}</span>`;
+const DOT = { perfect: ['#22C55E', 'Perfect'], ok: ['#F59E0B', 'Good job'], retry: ['#EF4444', 'Try again'] };
+const RANK = { retry: 0, ok: 1, perfect: 2 };
+const vocabResult = (vi) => { const rs = CARDS.filter((c) => c.vocabId === vi).map((c) => S.ratings[c.id]?.res).filter(Boolean); return rs.length ? rs.reduce((a, b) => RANK[b] < RANK[a] ? b : a) : null; };
+const dot = (r) => `<span class="dot" style="background:${DOT[r][0]}" title="${DOT[r][1]}" aria-label="${DOT[r][1]}"></span>`;
+
+/* ---------- 開始頁 ---------- */
+const renderStart = () => {
+  const words = V.words.length, sentences = CARDS.filter((c) => c.type !== 'vocabulary').length;
+  const stat = (icon, n, l) => `<div class="sp-stat"><div class="top"><span class="bub">${I(icon)}</span><span class="n">${n}</span></div><span class="l">${l}</span></div>`;
+  const row = (t, d, on, act) => `<div class="sp-row"><div style="min-width:0"><b>${t}</b><small>${d}</small></div>${sw(on, act, false, '#22C55E')}</div>`;
+  return `<div class="sp"><div class="sp-card">
+    <div class="sp-name">${esc(V.name)}</div>
+    <div class="sp-title">Vocabulary Mirroring</div>
+    <div class="sp-sub">Learn words by speaking</div>
+    <div class="sp-box sp-stats">${stat('menu_book', words, 'WORDS')}${stat('chat_bubble_outline', sentences, 'SENTENCES')}${stat('schedule', estimated(words), 'MIN')}</div>
+    <div class="sp-box sp-set">${row('Show Pinyin', 'Show Chinese pronunciation (Pinyin)', S.py, 'py')}<div class="sp-hr"></div>${row('Show Translation', 'Show English meaning', S.tr, 'tr')}</div>
+    <div class="sp-go"><span class="ring"></span><button data-act="start">${I('mic')}Start Practice${I('arrow_forward')}</button></div>
+  </div></div>`;
+};
+
+/* ---------- 練習中 ---------- */
+const header = () => `<div class="ph"><div class="ph-top"><div class="ph-mid"><span class="chip">Vocabulary Mirroring</span><span class="ph-name">${esc(V.name)}</span></div><span class="sp1"></span><span class="ph-av"><span>L</span></span></div>
+  <div class="pb"><div class="bar"><i style="width:${(S.c + 1) / N * 100}%"></i></div><span class="cnt"><b>${S.c + 1}</b> / <em>${N}</em></span></div></div>`;
+
+const sidebar = () => {
+  const cur = CARDS[S.c].vocabId, prog = CARDS[S.p].vocabId;
+  const items = !S.list ? '' : `<div class="vs-list">${V.words.map((w, vi) => {
+    const r = vocabResult(vi), practiced = r !== null, isCur = vi === cur, isProg = vi === prog, can = practiced || isCur || isProg;
+    let chip = '';
+    if (isCur) chip = `<span class="stchip" style="background:#D1FAE5;color:#059669">Current</span>`;
+    else if (isProg) chip = `<span class="stchip" style="background:#DBEAFE;color:#2563EB">Up Next</span>`;
+    else if (practiced) chip = `<span class="stchip" style="background:#F8FAFC;color:#64748B">${I('check')}Pass</span>`;
+    return `<div class="vs-it ${isCur ? 'sel' : ''} ${can ? '' : 'dis'}" ${can ? `data-act="vocab" data-v="${vi}"` : ''} role="button"><span class="bar"></span><div class="body">
+      <div class="lf"><span class="no">${vi + 1}.</span><div style="min-width:0">${S.py ? `<div class="py">${esc(w.py)}</div>` : ''}<div class="w">${esc(w.w)}</div></div></div>
+      <div class="rt">${chip}${r ? dot(r) : emptyStars(16)}</div></div></div>`;
+  }).join('')}</div>`;
+  return `<div class="vs ${S.list ? 'open' : ''}" style="width:${S.list ? 320 : 180}px"><div class="wcard">
+    <div class="vs-hd" data-act="list"><div class="l">${I('format_list_bulleted')}<b>Vocabulary List</b><span class="inf" title="You can revisit practiced words and track your current position.">${I('info')}</span></div><span class="chev">${I(S.list ? 'chevron_left' : 'chevron_right')}</span></div>
+    ${items}</div></div>`;
+};
+
+const settings = () => `<div class="sets"><div class="sets-row">
+    <div class="wcard attc">Attempt <b>${attOf(S.c)}</b> / <em>${ATTEMPT_LIMIT}</em></div>
+    <div class="wcard"><button class="gear" data-act="set" aria-label="Settings">${I('settings')}</button></div></div>
+  ${!S.set ? '' : `<div class="wcard setp"><div class="setp-hd"><b>Settings</b>${I('close').replace('class="mi"', 'class="mi" data-act="set"')}</div>
+    <div class="setp-row"><span>Pinyin</span>${sw(S.py, 'py', true)}</div>
+    <div class="setp-row"><span>Translation</span>${sw(S.tr, 'tr', true)}</div>
+    ${S.speed ? `<div class="setp-row"><span>Speed</span><span class="msel">Normal${I('expand_more')}</span></div>` : ''}</div>`}
+</div>`;
+
+const cardFace = (card) => {
+  const playing = S.st === 'playing', disabled = !['idle', 'result', 'fail'].includes(S.st);
+  const isWord = card.type === 'vocabulary';
+  const segs = card.seg.filter(([w]) => !PUNCT.test(w)).map(([w, p]) => `<div class="seg">${S.py ? `<span class="p">${esc(p)}</span>` : ''}<span class="t">${esc(w)}</span></div>`).join('');
+  const vi = CARDS.filter((c) => c.vocabId === card.vocabId), gi = vi.indexOf(card);
+  const can = canAdvance() || gi > 0;
+  return `<div class="stack"><div class="vcard ${can ? 'click' : ''} ${S.exit ? 'exit' : ''}" data-act="card">
+    ${isWord && S.img ? `<div class="vimg" title="單字圖：VOCABULARY_IMAGES/zh-CN/${esc(card.target)}_001.png（本機沒有）">${I('image')}</div>` : ''}
+    <div class="vbody"><div class="vrow">
+      <button class="playb ${playing ? 'auto' : ''}" data-act="play" ${disabled ? 'disabled' : ''} aria-label="Play audio">${I(playing ? 'volume_up' : 'play_arrow')}</button>
+      <div><div class="segs ${isWord ? 'word' : ''}">${segs}</div><div class="vtr ${S.tr && card.tr ? '' : 'hid'}">${S.tr ? esc(card.tr) : '&nbsp;'}</div></div>
+    </div></div></div></div>`;
+};
+
+const canAdvance = () => { const r = S.ratings[S.c]; return !!r && (r.res !== 'retry' || attOf(S.c) >= ATTEMPT_LIMIT); };
+
+const waves = (h, anim) => `<div class="waves ${anim ? 'anim' : ''}">${h.map((x, i) => `<i style="height:${x * 3}px;${anim ? `animation-duration:${0.5 + (i % 5) * 0.12}s` : ''}"></i>`).join('')}</div>`;
+const WL = [2, 3, 2, 4, 3, 4, 2, 5, 3, 2, 4, 3, 2, 4, 3], WR = [3, 4, 2, 4, 3, 2, 5, 3, 4, 2, 3, 4, 2, 3, 2];
+const SCORING_STEPS = ['Analyzing your pronunciation...', 'Checking tone accuracy...', 'Calculating your score...', 'Almost done!'];
+
+const recorder = () => {
+  const st = S.st, rec = st === 'recording' || st === 'countdown', proc = st === 'uploading' || st === 'scoring';
+  let inner = '', cap = '';
+  if (rec) inner = `<span class="ring1"></span><span class="ring2"></span>`;
+  if (proc) inner = `<span class="pring1"></span><span class="pring2"></span>`;
+  if (st === 'countdown') inner += `<span class="cd">${S.cd}</span>`;
+  const icon = proc ? `<span class="bars4">${[8, 12, 16, 10].map((h, i) => `<i style="height:${h * 2}px;animation-delay:${i * 0.1}s"></i>`).join('')}</span>` : st === 'countdown' ? '' : I('mic');
+  if (!rec && !proc) cap = `<span class="cap">Tap to start recording</span>`;
+  if (st === 'countdown') cap = `<span class="cap go">Get ready...</span>`;
+  if (st === 'recording') cap = `<span class="cap">${String(Math.floor(S.sec / 60)).padStart(2, '0')}:${String(S.sec % 60).padStart(2, '0')}</span>`;
+  if (st === 'uploading') cap = `<span class="cap">Uploading...</span>`;
+  if (st === 'scoring') cap = `<span class="cap">${SCORING_STEPS[0]}</span>`;
+  const showW = !proc;
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+    <div style="display:flex;align-items:center;justify-content:center;gap:3.2px">
+      ${showW ? waves(WL, rec) : ''}
+      <div class="recwrap ${!rec && !proc ? 'bounce' : ''}" style="${showW ? '' : 'margin:0'}"><div class="rb"><div class="rb-c">${inner}
+        <button class="rb-btn ${rec ? 'rec' : ''} ${proc ? 'proc' : ''}" data-act="rec" aria-label="${rec ? 'Stop recording' : 'Record'}">${icon}</button></div>
+        <div>${cap}</div></div></div>
+      ${showW ? waves(WR, rec) : ''}
+    </div>
+    ${st === 'fail' ? `<div class="alert">${I('mic_off')}<div class="m"><b>Taking too long! Let's try recording again. This attempt was not counted.</b><small>Try moving closer to the microphone and recording in a quieter place.</small></div></div>` : ''}
+  </div>`;
+};
+
+/* 逐字音高圖（StudentPitchChart；recharts 換成示意 SVG） */
+const CURVE = { 1: () => 5, 2: (u) => -1 + 6 * u, 3: (u) => u < 0.5 ? -8 * u : -4 + 6 * (u - 0.5), 4: (u) => 6 - 9 * u, 5: (u) => 1 - 2 * u };
+const yOf = (v) => (8 - v) / 16 * 100;
+const pts = (i, tone, d = 0) => Array.from({ length: 11 }, (_, k) => { const u = k / 10; return `${(i * 100 + 8 + u * 84).toFixed(1)},${yOf(CURVE[tone](u) + d * Math.sin(u * 3)).toFixed(1)}`; });
+const pitchChart = (score, sel) => {
+  const n = score.rows.length, W = n * 100;
+  const shade = sel == null ? '' : `${sel > 0 ? `<rect x="0" y="0" width="${sel * 100}" height="100" fill="#000" fill-opacity=".04"/>` : ''}<rect x="${sel * 100}" y="0" width="100" height="100" fill="${ROWC[score.rows[sel].color]}" fill-opacity=".08"/>${sel < n - 1 ? `<rect x="${(sel + 1) * 100}" y="0" width="${(n - sel - 1) * 100}" height="100" fill="#000" fill-opacity=".04"/>` : ''}`;
+  const grid = [-8, -4, 0, 4, 8].map((v) => `<line x1="0" x2="${W}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="#ccc" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`).join('')
+    + Array.from({ length: n - 1 }, (_, i) => `<line x1="${(i + 1) * 100}" x2="${(i + 1) * 100}" y1="0" y2="100" stroke="#9ca3af" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`).join('');
+  const model = `<polyline points="${score.rows.flatMap((r, i) => pts(i, r.tone)).join(' ')}" fill="none" stroke="#9ca3af" stroke-width="2.5" stroke-dasharray="6 3" vector-effect="non-scaling-stroke"/>`;
+  const stu = score.rows.map((r, i) => r.color === 'grey' ? '' : `<polyline points="${pts(i, r.color === 'red' ? r.heard : r.tone, r.color === 'yellow' ? 1.6 : 0.7).join(' ')}" fill="none" stroke="${ROWC[r.color]}" stroke-width="2.5" vector-effect="non-scaling-stroke" transform="translate(0,${r.color === 'green' ? 2 : 4})"/>`).join('');
+  const cols = score.rows.map((r, i) => {
+    const c = ROWC[r.color], on = sel === i;
+    return `<div class="pc-col" data-act="col" data-i="${i}" style="${on ? `background:${c}18;outline:2px solid ${c};` : ''}${sel != null && !on ? 'opacity:.4;' : ''}"><span class="py">${esc(r.py)}</span><span class="w" style="color:${c}">${esc(r.ch)}</span><span class="si"><span class="sicon" style="background:${c}">${I(SICON[r.color])}</span></span></div>`;
+  }).join('');
+  const needs = score.rows.some((r) => NEEDS.includes(r.color));
+  return `<div class="pc"><div style="${n > 6 ? `min-width:${n * 56}px` : ''}">
+    <div class="pc-cols">${cols}</div>
+    <div class="pc-plot"><span class="pc-yl">semitone</span>${[-8, -4, 0, 4, 8].map((v) => `<span class="pc-yt" style="top:${5 + yOf(v) * 1.04}px">${v}</span>`).join('')}
+      <svg viewBox="0 0 ${W} 100" preserveAspectRatio="none">${shade}${grid}${model}${stu}</svg></div>
+    <div class="pc-lg">${needs ? `<span class="tap">${I('north_west')}Tap a word for details.</span>` : ''}<span><i style="height:3px;background:#6b7280;border-radius:8px"></i>Your recording</span><span><i style="border-top:3px dashed #9ca3af"></i>Model pronunciation</span></div>
+  </div></div>`;
+};
+
+const TONE_LABELS = { 1: 'Flat', 2: 'Rising', 3: 'Low', 4: 'Falling', 5: 'Neutral' };
+const toneArrow = (tone, color) => { const P = { 1: 'M6 10 L34 10', 2: 'M6 16 L34 4', 3: 'M6 4 C14 18, 26 18, 34 8', 4: 'M6 4 L34 16', 5: 'M6 11 L34 11' }; const id = `ta${color.slice(1)}${tone}`;
+  return `<svg width="40" height="20" viewBox="0 0 40 20" fill="none"><defs><marker id="${id}" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5" fill="${color}"/></marker></defs><path d="${P[tone]}" stroke="${color}" stroke-width="2" stroke-linecap="round" fill="none" marker-end="url(#${id})"/></svg>`; };
+const wordFeedback = (r) => {
+  const c = ROWC[r.color], skipped = r.color === 'grey', good = r.color === 'green';
+  const left = `<div class="wf-l"><span class="w" style="font-size:${good ? 36 : 48}px;color:${skipped ? '#9ca3af' : c}">${esc(r.ch)}</span><span class="p" style="font-size:${good ? 13 : 15}px">${esc(r.py)}</span>
+    <button class="wf-cmp" style="background:${skipped ? '#f0fdf4' : c + '12'};color:${skipped ? '#22C55E' : c}">${I(skipped ? 'volume_up' : 'play_arrow')}${skipped ? 'Listen again' : 'Compare'}</button></div>`;
+  let right = '';
+  if (r.color === 'red') right = `<div class="tcard"><h6>Tone</h6><div class="cols">
+      <div class="col"><span class="k">Your tone</span><span class="big" style="color:#9ca3af">${applyTone(r.py, r.heard)}</span>${toneArrow(r.heard, '#9ca3af')}<span class="lb" style="color:#9ca3af">Tone ${r.heard} · ${TONE_LABELS[r.heard]}</span></div>
+      <span class="vd"></span>
+      <div class="col"><span class="k">Target tone</span><span class="big" style="color:#EF4444">${esc(r.py)}</span>${toneArrow(r.tone, '#EF4444')}<span class="lb" style="color:#EF4444">Tone ${r.tone} · ${TONE_LABELS[r.tone]}</span></div></div></div>`;
+  if (r.color === 'yellow') { const { initial, rime } = splitIR(r.py);
+    right = `<div class="tcard"><h6>Sounds</h6><div class="snd">${initial ? `<b class="bad" style="color:${c};background:${c}15">${initial}</b>` : ''}<b>${esc(rime)}</b></div><span class="hint">Focus on "${initial}".</span></div>`; }
+  if (skipped) right = `<div class="wf-ok"><span class="c" style="width:48px;height:48px;background:#f1f5f9">${I('mic_off', 'color:#9ca3af')}</span><div><b>Word not detected</b><small>Try saying it clearly.</small></div></div>`;
+  if (good) right = `<div class="wf-ok"><span class="c">${I('check_circle')}</span><span>Great pronunciation!</span></div>`;
+  return `<div class="wf">${left}<div class="wf-r">${right}</div></div>`;
+};
+const v2Panel = (card, res) => {
+  const sc = scoreOf(card, res);
+  if (S.selCard !== card.id) { S.selCard = card.id; S.sel = NEEDS.map((c) => sc.rows.findIndex((r) => r.color === c)).find((i) => i >= 0) ?? null; }
+  const cnt = (col) => sc.rows.filter((r) => r.color === col).length;
+  const parts = [['red', 'close', 'to correct'], ['yellow', 'priority_high', 'to review'], ['grey', 'mic_off', 'not detected']]
+    .filter(([c]) => cnt(c)).map(([c, ic, t]) => `<span class="v2-part"><span class="c" style="background:${ROWC[c]}">${I(ic)}</span><span><b style="color:${ROWC[c]}">${cnt(c)}</b> word${cnt(c) > 1 ? 's' : ''} ${t}</span></span>`).join('');
+  const title = { retry: ['Try again!', '#EF4444'], perfect: ['Perfect!', '#22C55E'], ok: ['Good job!', '#212B36'] }[res];
+  return `<div class="flip"><div class="v2">
+    <div class="v2-hd"><div class="l"><span class="v2-ttl" style="color:${title[1]}">${title[0]}</span>${parts}</div>
+      <div class="v2-score"><b style="color:${res === 'retry' ? '#EF4444' : '#212B36'}">${sc.overall}</b><small>/ 100</small></div></div>
+    <div class="v2-bd">${pitchChart(sc, S.sel)}${S.sel != null ? wordFeedback(sc.rows[S.sel]) : ''}</div>
+  </div></div>`;
+};
+
+const actBar = () => {
+  const last = S.c === N - 1;
+  return `<div class="actbar"><div class="acts">
+    <button class="pill myrec">${I('play_arrow')}My recording</button>
+    <button class="pill redo" data-act="redo">${I('refresh')}Redo</button>
+    ${canAdvance() ? `<span class="nextw"><span class="ring"></span><button class="pill next ${last ? 'end' : ''}" data-act="next">${last ? 'End Practice' : 'Next'}</button></span>` : ''}
+  </div></div>`;
+};
+
+const matchGame = () => {
+  if (!S.mg) { const pick = [...V.pairs].sort(() => Math.random() - 0.5).slice(0, 3); S.mg = { flipped: [], matched: [], cards: pick.flatMap((p, i) => [{ id: `e${i}`, pair: i, e: p[0] }, { id: `t${i}`, pair: i, t: p[1], py: p[2] }]).sort(() => Math.random() - 0.5) }; }
+  const COL = ['#F472B6', '#A78BFA', '#34D399'];
+  const all = S.mg.matched.length === 6;
+  return `<div class="mg-bk"><div class="mg">
+    <h6>${all ? '🎉 Great job!' : '🎮 Match the pairs!'}</h6><p>${all ? 'Your score is almost ready...' : 'Tap to find matching pairs'}</p>
+    <div class="mg-grid">${S.mg.cards.map((c) => { const m = S.mg.matched.includes(c.id), face = m || S.mg.flipped.includes(c.id);
+      return `<div class="mg-c ${face ? 'face' : ''}" data-act="mg" data-id="${c.id}"><div class="mg-in"><div class="mg-bkf"><b>?</b></div>
+        <div class="mg-fr" style="${m ? `border-color:${COL[c.pair]};box-shadow:0 4px 16px ${COL[c.pair]}40, 0 0 0 2px ${COL[c.pair]}20` : ''}">${c.e ? `<span class="e">${c.e}</span>` : `<div class="tp"><small style="${m ? `color:${COL[c.pair]}` : ''}">${c.py}</small><b style="${m ? `color:${COL[c.pair]}` : ''}">${c.t}</b></div>`}</div></div></div>`; }).join('')}</div>
+    <div class="mg-prog"><div class="mg-lp"><i></i></div><small>Scoring your pronunciation...</small></div>
+  </div></div>`;
+};
+
+const renderPractice = () => {
+  const card = CARDS[S.c], r = S.ratings[S.c];
+  const showResult = !!r && !['countdown', 'recording', 'uploading', 'scoring'].includes(S.st);
+  const left = S.list ? 320 : 180, right = S.set ? 236 : 72, px = Math.max(left + 72, right + 16);
+  const center = showResult
+    ? `${v2Panel(card, r.res)}<div style="min-height:56px;display:flex;align-items:center;justify-content:center"><div style="min-height:48px"></div></div>`
+    : `${cardFace(card)}<div class="stars-slot"></div><div class="rc"><div class="rc-in">${S.st === 'playing' ? '' : recorder()}</div></div>`;
+  return `<div class="vp">${header()}
+    <div class="main">${sidebar()}${settings()}
+      <div class="ctr" style="padding-left:${px}px;padding-right:${px}px">${center}</div>
+    </div>
+    ${showResult ? actBar() : ''}
+    ${S.st === 'scoring' ? matchGame() : ''}
+  </div>`;
+};
+
+/* ---------- 完成頁 ---------- */
+const CONF = [{ top: 22, left: 36, c: '#60A5FA', r: -32, s: 10 }, { top: 32, right: 54, c: '#4ADE80', r: 24, s: 9 }, { top: 62, left: 54, c: '#34D399', r: 10, s: 11 }, { top: 78, right: 26, c: '#FACC15', r: 36, s: 8 }, { top: 96, right: 66, c: '#7DD3FC', r: -38, s: 10 }, { top: 18, left: 92, c: '#FCD34D', r: -40, s: 8 }];
+const renderDone = () => {
+  const scores = CARDS.map((c) => scoreOf(c, S.ratings[c.id].res).overall);
+  const avg = scores.reduce((a, b) => a + b, 0) / scores.length, rating = Math.round(avg / 20 * 2) / 2;
+  const enc = rating >= 4.5 ? 'Excellent work! Keep it up!' : rating >= 3 ? 'Great progress! Keep practicing!' : 'Nice effort! One more round will help!';
+  return `<div class="done"><div class="dcard">
+    ${CONF.map((p) => `<span class="conf" style="top:${p.top}px;${p.left != null ? `left:${p.left}px;` : `right:${p.right}px;`}width:${p.s}px;height:${p.s < 9 ? 12 : 10}px;border-radius:${p.s < 9 ? 999 : 2}px;background:${p.c};transform:rotate(${p.r}deg)"></span>`).join('')}
+    <div class="d-top"><div class="d-name">${esc(V.name)}</div><div class="d-done">Practice Complete!</div>
+      <div class="avg"><h6>Average: <span>${Math.round(avg)}</span> / 100</h6><span class="enc">${I('trending_up')}${enc}</span></div>
+      <div class="perf-h">Your Performance</div></div>
+    <div class="plist">${V.words.map((w, i) => `<div class="prow"><span class="pno"><span>${i + 1}</span></span><div class="pw"><b>${esc(w.w)}</b><small>${esc(w.py)}</small></div>${dot(vocabResult(i))}</div>`).join('')}</div>
+    <div class="d-act">
+      ${S.submitted ? `<div class="already">${I('check_circle')}Already Submitted</div>` : `<button class="sub" data-act="submit">${I('send')}Submit to Teacher</button>`}
+      <button class="again" data-act="again">${I('refresh')}Practice Again</button>
+      <button class="backb">${I('arrow_back')}Back to Assignments</button>
+    </div>
+  </div>${S.toast ? `<div class="toast">${I('check_circle')}Assignment submitted!</div>` : ''}</div>`;
+};
+
+const render = () => {
+  const area = document.getElementById('area');
+  area.innerHTML = S.screen === 'start' ? renderStart() : S.screen === 'done' ? renderDone() : renderPractice();
+};
+
+/* ---------- 互動（網址參數之外，點得動的部分） ---------- */
+let timers = [];
+const later = (ms, fn) => timers.push(setTimeout(() => { fn(); render(); }, ms));
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+const autoPlay = () => { S.st = 'playing'; later(1500, () => { if (S.st === 'playing') S.st = 'idle'; }); };
+const goCard = (i) => { clearTimers(); S.exit = true; render(); later(400, () => { S.exit = false; S.c = i; S.p = Math.max(S.p, i); S.att = null; S.selCard = null; S.st = S.ratings[i] ? 'idle' : 'idle'; if (!S.ratings[i]) autoPlay(); }); };
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t || t.disabled) return;
+  const a = t.dataset.act;
+  if (a === 'py') S.py = !S.py;
+  if (a === 'tr') S.tr = !S.tr;
+  if (a === 'start') { S.screen = 'card'; autoPlay(); }
+  if (a === 'list') { e.stopPropagation(); S.list = !S.list; }
+  if (a === 'set') S.set = !S.set;
+  if (a === 'play') { e.stopPropagation(); autoPlay(); }
+  if (a === 'vocab') { const vi = +t.dataset.v; const i = vi === CARDS[S.p].vocabId ? S.p : CARDS.findIndex((c) => c.vocabId === vi); clearTimers(); S.c = i; S.att = null; S.selCard = null; S.st = 'idle'; }
+  if (a === 'card') {
+    const rect = t.getBoundingClientRect(), dir = e.clientX - rect.left < rect.width / 2 ? -1 : 1;
+    const grp = CARDS.filter((c) => c.vocabId === CARDS[S.c].vocabId), gi = grp.indexOf(CARDS[S.c]);
+    if (dir < 0 && gi > 0) goCard(grp[gi - 1].id);
+    if (dir > 0 && canAdvance() && gi < grp.length - 1) goCard(grp[gi + 1].id);
+    return;
+  }
+  if (a === 'rec') {
+    if (S.st === 'idle' || S.st === 'fail') { S.st = 'countdown'; S.cd = 3; later(500, () => { S.cd = 2; }); later(1000, () => { S.cd = 1; }); later(1500, () => { S.st = 'recording'; S.sec = 0; });
+      for (let k = 1; k <= 30; k += 1) later(1500 + k * 1000, () => { if (S.st === 'recording') S.sec = k; }); }
+    else if (S.st === 'recording') { clearTimers(); S.st = 'uploading'; later(900, () => { S.st = 'scoring'; S.mg = null; }); later(5900, () => {
+      const prev = attOf(S.c); S.att = prev + 1; S.ratings[S.c] = { res: S.res || CARDS[S.c].res, att: S.att }; S.selCard = null; S.st = 'result'; }); }
+  }
+  if (a === 'redo') { delete S.ratings[S.c]; S.selCard = null; autoPlay(); if (S.att == null) S.att = 1; }
+  if (a === 'next') { if (S.c === N - 1) { S.screen = 'done'; CARDS.forEach((c) => { if (!S.ratings[c.id]) S.ratings[c.id] = { res: c.res, att: 1 }; }); } else { goCard(S.c + 1); return; } }
+  if (a === 'col') { const i = +t.dataset.i; S.sel = S.sel === i ? null : i; }
+  if (a === 'mg') { const id = t.dataset.id, m = S.mg; if (m.matched.includes(id) || m.flipped.includes(id) || m.flipped.length === 2) return;
+    m.flipped.push(id); if (m.flipped.length === 2) { const [x, y] = m.flipped.map((k) => m.cards.find((c) => c.id === k));
+      later(x.pair === y.pair ? 300 : 700, () => { if (x.pair === y.pair) m.matched.push(x.id, y.id); m.flipped = []; }); } }
+  if (a === 'submit') { S.submitted = true; S.toast = true; later(2500, () => { S.toast = false; }); }
+  if (a === 'again') { location.search = '?screen=start'; return; }
+  render();
+});
+
+const links = [
+  ['?screen=start', '開始頁'],
+  ['?screen=card&c=1&st=playing', '播放中'], ['?screen=card&c=1', '詞卡'], ['?screen=card&c=1&st=countdown', '倒數'],
+  ['?screen=card&c=1&st=recording', '錄音中'], ['?screen=card&c=1&st=uploading', '上傳'], ['?screen=card&c=1&st=scoring', '評分小遊戲'],
+  ['?screen=card&c=1&st=result&res=perfect&att=1', 'Perfect'], ['?screen=card&c=2', '例句卡'], ['?screen=card&c=2&st=result&res=ok&att=1', 'Good job'],
+  ['?screen=card&c=3&st=result&res=retry&att=1', 'Try again'], ['?screen=card&c=3&st=result&res=retry&att=3', '次數用完'],
+  ['?screen=card&c=3&st=fail&att=1', '評分失敗'], ['?screen=card&c=4&img=0', '沒圖'], ['?screen=card&c=4&py=0&tr=0', '關拼音翻譯'],
+  ['?screen=card&c=8&list=1', '詞表'], ['?screen=card&c=2&p=8&list=1&st=result', '回看'],
+  ['?screen=card&c=8&set=1', 'Settings'], ['?screen=card&c=8&set=1&speed=1', '＋Speed'],
+  ['?screen=card&c=24&st=result&res=perfect&att=1', 'End Practice'], ['?screen=done', '完成頁'], ['?screen=done&submitted=1', '已交'],
+];
+const cur = location.search || '?screen=start';
+document.getElementById('devbar').innerHTML = links.map(([h, l]) => `<a href="${h}" class="${cur === h ? 'cur' : ''}">${l}</a>`).join(' · ');
+/* 說明條換行時把殼讓出來，免得蓋住底部固定條 */
+const fitShell = () => { document.querySelector('.shell').style.height = `calc(100vh - ${document.querySelector('.baseline').offsetHeight}px)`; };
+window.addEventListener('resize', fitShell); fitShell();
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v26 · Free response 學生端流程</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<!-- ===========================================================================
+   v26 —— Free response（v18 新設計）學生端，從開始到結果一格一格排
+   2026-12-01 使用者「把 v18 Free response 的新設計放進來並作成 flow」。
+   每格是 iframe：v18-open-ended-generate/student-proposal.html 的狀態；最後一格是 v26 統一結果頁。
+   ?proj=0 → 沒有專案的 demo（左邊不放課文，題目放大）。
+   =========================================================================== -->
+<style>
+*,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
+:root{ --text:#212B36; --text2:#637381; --divider:rgba(145,158,171,.2); --primary:#00CB61; }
+body{ font-family:'Public Sans',system-ui,sans-serif; color:var(--text); background:#F4F6F8; padding:40px 16px 80px; }
+.mi{ font-family:'Material Icons Round'; font-style:normal; line-height:1; font-size:20px; }
+.wrap{ max-width:1240px; margin:0 auto; }
+h1{ font-size:26px; font-weight:800; } .sub{ color:var(--text2); margin:6px 0 24px; font-size:14px; }
+.part-h{ font-size:12px; letter-spacing:.8px; text-transform:uppercase; color:var(--text2); font-weight:800; margin:28px 0 10px; display:flex; align-items:center; gap:8px; }
+.part-h span{ text-transform:none; letter-spacing:0; font-weight:600; }
+.grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:16px; }
+.step{ background:#fff; border:1px solid var(--divider); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+.shot{ position:relative; width:100%; aspect-ratio:1400 / 860; overflow:hidden; background:#EEF2F6; border-bottom:1px solid var(--divider); }
+.shot iframe{ position:absolute; top:0; left:0; width:1400px; height:860px; border:0; transform-origin:0 0; pointer-events:none; }
+.cap{ padding:12px 14px 14px; display:flex; gap:10px; }
+.cap .n{ width:24px; height:24px; border-radius:50%; background:#212B36; color:#fff; font-size:12px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.cap b{ display:block; font-size:15px; } .cap p{ font-size:13px; color:var(--text2); margin-top:2px; line-height:1.5; }
+.cap a{ margin-left:auto; align-self:flex-start; font-size:12px; color:var(--text2); text-decoration:none; white-space:nowrap; } .cap a:hover{ color:var(--text); }
+.baseline{ position:fixed; left:0; right:0; bottom:0; background:#1B3A2A; color:#fff; font-size:12px; padding:8px 16px; display:flex; gap:14px; align-items:center; justify-content:center; z-index:5; }
+.baseline a{ color:#fff; text-decoration:none; border:1px solid rgba(255,255,255,.35); border-radius:6px; padding:1px 8px 1px 4px; display:inline-flex; align-items:center; gap:2px; font-weight:700; } .baseline .mi{ font-size:14px; }
+.baseline b{ color:#BBF1D0; } .baseline .lk{ border:0; padding:0; font-weight:400; text-decoration:underline; }
+.demo{ display:inline-flex; background:#fff; border:1px solid var(--divider); border-radius:999px; padding:3px; margin-bottom:8px; }
+.demo a{ font-size:13px; font-weight:700; color:var(--text2); text-decoration:none; padding:5px 14px; border-radius:999px; }
+.demo a.on{ background:#212B36; color:#fff; }
+.demo a:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Free response · 學生端流程</h1>
+  <p class="sub" id="sub"></p>
+  <nav class="demo" id="demo" aria-label="Demo"></nav>
+  <div id="flow"></div>
+</div>
+<div class="baseline"><a href="index.html"><span class="mi">arrow_back</span>v26 總覽</a><b>提案</b> v18 · Free response 學生端 · <a class="lk" id="teacher" href="../v18-open-ended-generate/proposal.html?step=1&amp;proj=0">老師端 ↗</a></div>
+<script>
+const NOPROJ = new URLSearchParams(location.search).get('proj') === '0';
+const P = '../v18-open-ended-generate/student-proposal.html';
+const q = (h) => `${P}?${h}${NOPROJ ? '&proj=0' : ''}`;
+document.getElementById('sub').textContent = NOPROJ
+  ? '老師沒選專案、只用手寫或 Ready-made questions。左邊不放課文，題目放大；其他流程跟有專案一樣。每格點右下「開啟」可以進去點。'
+  : '老師選了專案。左邊是課文，右邊一題一題答。每格點右下「開啟」可以進去點。';
+document.getElementById('demo').innerHTML = [['有專案', '', !NOPROJ], ['沒有專案', '?proj=0', NOPROJ]]
+  .map(([t, h, on]) => `<a href="free-response-flow.html${h}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${t}</a>`).join('');
+if (NOPROJ) document.getElementById('teacher').href = '../v18-open-ended-generate/proposal.html?step=1&proj=none';
+const FLOW = [
+  ['開始前', '', [
+    [q('screen=start'), '起始頁', '練習名、題數，按開始。'],
+  ]],
+  ['答一題', '', [
+    [q('screen=practice&state=playing'), '聽題', '自動播題目；藍色提示 Listen to the question.'],
+    [q('screen=practice&state=idle'), '待錄', '麥克風等學生按；提示換成珊瑚色 Tap the mic and answer in a full sentence.'],
+    [q('screen=practice&state=recording'), '錄音中', '平的狀態條（紅點、Recording、秒數、音條），按 Stop 停。'],
+    [q('screen=practice&state=recorded'), '錄好了', '回聽；提示換成綠色，可以 Retry 或 Submit 拿分數。'],
+    [q('screen=practice&state=scoring'), '評分中', '送出後等 AI 評分。'],
+  ]],
+  ['AI 評分與追問', '', [
+    [q('screen=practice&state=scored'), '評分', 'V2 分數＋音調圖＋AI 回饋；Redo／Continue 固定在底部。'],
+    [q('screen=practice&state=retry'), '分數低', '建議再答一次。'],
+    [q('screen=practice&state=followup'), 'AI 追問', 'AI 接著問一句，學生再錄。'],
+    [q('screen=practice&state=scored2'), '追問評分', '第二次回答的分數。'],
+  ]],
+  ['下一題', '', [
+    [q('screen=practice&state=next'), '下一題', '上一題完成的小慶祝，題號往下走。'],
+    [q('screen=practice&state=hint'), '求助', '按 Ask for help，AI 給提示後再錄。'],
+    [q('screen=practice&state=idle&peek=3'), '看其他題', '點上方題號看那一題的題目。'],
+  ]],
+  ['交卷', '', [
+    ['result-proposal.html?type=oe&v18=1', '結果', '最後一題答完接 v26 統一結果頁。'],
+  ]],
+];
+let n = 0;
+document.getElementById('flow').innerHTML = FLOW.map(([h, note, steps]) => `<div class="part-h">${h}${note ? `<span>· ${note}</span>` : ''}</div><div class="grid">${steps.map(([src, t, d]) => { n++;
+  return `<div class="step"><div class="shot"><iframe src="${src}" title="${t}" loading="lazy" tabindex="-1"></iframe></div><div class="cap"><span class="n">${n}</span><div><b>${t}</b><p>${d}</p></div><a href="${src}">開啟<span class="mi" style="font-size:14px; vertical-align:-2px">north_east</span></a></div></div>`; }).join('')}</div>`).join('');
+const fit = () => document.querySelectorAll('.shot').forEach(el => { el.querySelector('iframe').style.transform = `scale(${el.clientWidth / 1400})`; });
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>

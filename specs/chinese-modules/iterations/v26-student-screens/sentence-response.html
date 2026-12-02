@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentence Response — v26 學生端基準（現行複刻）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="student-shell.css">
+<link rel="stylesheet" href="follow-pattern-common.css">
+<script src="follow-pattern-common.js"></script>
+<!-- ===========================================================================
+   基準檔 —— 現行學生端 Sentence Response（/student/assignments/content?type=FOLLOW_PATTERN，practiceSubType GUIDED_RESPONSE）
+   Sentence Building 與 Sentence Response 都跑 FollowPatternPractice，只有幾處看 subType；共用 follow-pattern-common.js／.css。
+   出處（dahua-dash origin/develop @ 81f9ceff，2026-11-23 fetch）：
+     src/sections/assignments/content/index.js                 practiceType FOLLOW_PATTERN → FollowPatternPractice（包 withWordLookup）
+     src/app/student/layout.js                                 FOLLOW_PATTERN 不在 FULL_SCREEN_PRACTICE_TYPES → 學生殼的頁首照樣在
+     src/sections/assignments/content/follow-pattern/index.js  流程：載入 → 開始頁 → 一題一卡 → CompletionDialog
+     src/sections/assignments/content/follow-pattern/intro-screen.js       SUBTITLES 依 subType
+     src/sections/assignments/content/follow-pattern/question-card.js      guided = subType !== SENTENCE_BUILDING
+     src/sections/assignments/content/follow-pattern/completion-dialog.js
+     src/sections/assignments/content/follow-pattern/constants.js          COLOR #14B8A6、REPEAT_SOURCES、withPinyin
+     src/sections/assignments/content/follow-pattern/use-follow-pattern-session.js   isQuestionResolved、applyGrade
+     src/sections/assignments/content/follow-pattern/use-answer-recorder.js          錄音＋瀏覽器轉文字、錯誤字串、1.5 秒倒數
+     src/sections/assignments/content/follow-pattern/use-repeat-step.js              跟讀上傳＋輪詢分數
+     src/utils/follow-pattern-repeat.js                        repeatUnscoredNotice 字串、awaitsRepeat
+     src/sections/assignments/content/vocabulary/practice-header.js ＋ settings-panel.js
+     src/sections/assignments/content/shared/practice-progress-bar.js、completion-card.js、completion-actions.js、performance-list.js、confetti.js
+     src/sections/assignments/content/audio-player.js、wave-bars.js
+     src/sections/assignments/content/qa/components/QAScoringModal.js
+     src/sections/practice/view/unified/components/follow-pattern-chunks.js
+     src/components/record-button/record-button.js、record-button-overlays.js、learning-tips.js
+     src/components/star-rating/star-rating.js
+     src/components/pronunciation-v2-feedback/v2-feedback-panel.js、sentence-result-header.js、student-pitch-chart.js
+     src/components/practice/practice-type-chip.js ＋ src/utils/practice-type-labels.js（tag wash #CCFBF1／label #14B8A6）
+     src/utils/requested-scoring-engine.js（跟讀預設要 DAHUA_V2 → V2 面板）
+     src/enum/practices.js FOLLOW_PATTERN_SUB_TYPES · src/config/practices.js SPEED_OPTIONS · src/theme/palette.js、typography.js
+     public/assets/background/vocab-practice-bg.svg（照抄成 v26/vocab-practice-bg.svg）
+   現行行為：
+     · 開始頁：練習名（teal）＋「Sentence Patterns」＋副標 ＋ QUESTIONS／~MIN（題數×0.8，至少 3）＋ Start Practice
+     · 頁首：PracticeTypeChip ＋ 練習名置中、右邊頭像；進度列 N / M；老師設 Student choice 時右上一顆齒輪（Pinyin／Translation／Speed）
+     · 進題自動播題目音檔；Audio Mode＝題目文字不送不顯示，只寫 Listen to the question
+     · 錄音：點麥克風 → 1.5 秒倒數（Preparing...）→ 錄音中（兩側波形動、計時）→ 再點停 → 試聽＋Retry／Submit；不到 1 秒停會跳 That was very short…
+     · Submit：上傳錄音＋送瀏覽器轉的文字評分，評分中跳 QAScoringModal（熊貓＋小知識＋三步）
+     · 結果：Well done!／Not quite yet. ＋ 星星 ＋ You said ＋ 各評分項逐條淡入 ＋（有就顯示）AI 改句 Try saying it like this ＋ 回饋文字（有沒過的項才出）
+     · 沒過且還有次數：Try Again (N left)，Next 鎖住；伺服器有給建議答案時才出建議答案卡（前端不自己判斷）
+     · 過了或次數用完＝resolved，Next／Finish 可按；次數用完且伺服器定了跟讀句 → 「Listen, then read this sentence aloud.」要錄一次跟讀並拿到分數才解鎖 Next；拿到分數可 Redo
+     · 結果出現時先播一句英文引導「try saying it like this」再播句子（音檔，畫不出來）
+     · 最後一題 Finish → CompletionDialog：Average N / 5（星）＋ Passed x / y ＋ 鼓勵語 ＋ +N Stars earned ＋ Your Performance ＋ Back to Assignments（沒有 Submit to Teacher）
+   Response 專屬：題卡頭「Listen and answer using the pattern.」、開始頁副標「Listen, then answer using the pattern」、
+     題目下多一個 pattern 參考框「Use this pattern to answer:」（patternChunks ＋ 翻譯）；評分項假設 PATTERN／CONTENT／GRAMMAR（實際由後端回）。
+   對照：sentence-building.html
+   網址參數：?s=intro 開始頁 · ?s=q&i=N 第 N 題 · &rec=connecting|on|done|scoring 答題錄音 · &r=fail|fail2|pass|out 評分結果（fail2＝伺服器給了建議答案）
+     · &retry=1 Try Again 重錄 · &rep=on|done|scoring|scored|unscored 跟讀（配 r=out）· &settings=1 · &audio=1 Audio Mode · &err=short|mic · &stale=1 · &py=0 · &tr=0 · ?s=done 完成頁
+   沒畫／畫不出：音檔播放、Azure 轉文字、麥克風檢查對話框（useMicCheck）、詞點開查字典（ChineseWordLookup）、V2 音高曲線是示意、
+     載入中／載入失敗／沒有題目三種畫面、PracticeOutdatedDialog。
+   =========================================================================== -->
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="../../assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="area" id="area"></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="index.html" class="bl-home"><span class="mi">arrow_back</span>Index</a><b>基準</b>　v26 · 學生端 · Sentence Response</span><span id="devbar"></span></div>
+
+<script>
+window.FP.mount('GUIDED_RESPONSE');
+</script>
+</body>
+</html>

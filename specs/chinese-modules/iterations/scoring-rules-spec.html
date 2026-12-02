@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>練習計分規則 · Chinese Modules</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; background: #f8fafc; line-height: 1.7; font-size: 14px; }
+    .topbar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 40px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+    .topbar a { color: #64748b; text-decoration: none; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .topbar a:hover { color: #1e293b; }
+    .topbar .sep { color: #cbd5e1; }
+    .topbar .current { color: #059669; font-weight: 700; font-size: 13px; }
+    .topbar .num { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 7px; border-radius: 5px; }
+    .page-layout { display: flex; min-height: calc(100vh - 49px); }
+    .sidebar { width: 240px; flex-shrink: 0; background: #fff; border-right: 1px solid #e2e8f0; position: sticky; top: 49px; height: calc(100vh - 49px); overflow-y: auto; padding: 24px 0; }
+    .sidebar-title { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: .5px; text-transform: uppercase; padding: 0 20px; margin-bottom: 12px; }
+    .sidebar ol { list-style: none; }
+    .sidebar a { display: block; padding: 6px 20px; color: #64748b; text-decoration: none; font-size: 13px; font-weight: 500; border-left: 3px solid transparent; }
+    .sidebar a.sub { padding-left: 34px; font-size: 12.5px; font-weight: 400; }
+    .sidebar a:hover { color: #0f172a; background: #f8fafc; }
+    .main-content { flex: 1; min-width: 0; max-width: 1080px; padding: 40px 48px 80px; }
+    .doc-header { margin-bottom: 36px; padding-bottom: 24px; border-bottom: 2px solid #e2e8f0; }
+    .doc-header h1 { font-size: 28px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .doc-header .subtitle { color: #64748b; font-size: 14px; }
+    .doc-header .meta { margin-top: 12px; display: flex; gap: 10px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+    .doc-header .meta span { background: #f1f5f9; padding: 3px 10px; border-radius: 4px; }
+    h2 { font-size: 18px; font-weight: 800; color: #0f172a; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; }
+    h2 .num { font-size: 11px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 8px; border-radius: 4px; }
+    h3 { font-size: 15px; font-weight: 700; color: #334155; margin: 24px 0 10px; }
+    p { margin-bottom: 10px; }
+    ul, ol { margin: 0 0 12px 20px; }
+    li { margin-bottom: 4px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 3px; font-size: 12px; font-family: "SF Mono", "Fira Code", monospace; }
+    strong { color: #0f172a; }
+    a.inline { color: #00A749; font-weight: 600; text-decoration: none; }
+    a.inline:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border: 1px solid #e2e8f0; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; font-size: 12px; }
+    td { color: #475569; background: #fff; }
+    .callout { border-radius: 8px; padding: 14px 18px; margin: 12px 0 16px; font-size: 13px; line-height: 1.6; }
+    .callout-info { background: #eff6ff; border-left: 4px solid #3b82f6; color: #1e40af; }
+    .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+    .callout-tip  { background: #ecfdf5; border-left: 4px solid #10b981; color: #065f46; }
+    .callout-q    { background: #fefce8; border-left: 4px solid #eab308; color: #854d0e; }
+    .tag { display:inline-block; font-size:11px; font-weight:800; padding:1px 8px; border-radius:999px; white-space:nowrap; }
+    .t-done { background:#dcfce7; color:#166534; } .t-open { background:#fef3c7; color:#92400e; } .t-new { background:#e0e7ff; color:#3730a3; }
+    .preview { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin: 14px 0 6px; background: #eef0f3; height: 560px; position: relative; }
+    .preview iframe { width: 1440px; height: 820px; border: 0; transform: scale(.685); transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+    .preview-cap { font-size: 12px; color: #94a3b8; margin: 0 0 20px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .preview-cap a { color: #00A749; font-weight: 600; text-decoration: none; }
+    .story { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px; margin-bottom:10px; }
+    .story b { color:#0f172a; }
+    .story .who { display:inline-block; font-size:11px; font-weight:800; padding:1px 8px; border-radius:6px; margin-right:8px; }
+    .who.t { background:#dcfce7; color:#166534; } .who.s { background:#ffedd5; color:#9a3412; }
+    footer { text-align: center; padding: 24px 0; color: #94a3b8; font-size: 12px; border-top: 1px solid #e2e8f0; margin-top: 40px; }
+    @media (max-width: 860px) { .page-layout { flex-direction: column; } .sidebar { width: 100%; position: static; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; } .main-content { padding: 24px; } }
+    /* 預覽只看頁面的一段：--y 從原型頁第幾 px 開始、--h 看多高（都是 1440 寬時量的） */
+    .preview.at { height: calc(var(--h) * .685px); }
+    .preview.at iframe { height: 1900px; top: calc(var(--y) * -.685px); }
+    .now { color:#64748b; } .to { color:#0f172a; }
+    table.fix { table-layout: fixed; } table.fix code { word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="../../../index.html">Home</a><span class="sep">/</span>
+    <a href="index.html"><span class="num">2.4</span> Versions &amp; Iteration</a><span class="sep">/</span>
+    <span class="current">練習計分規則（現況）</span>
+  </div>
+
+  <div class="page-layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">目錄</div>
+      <ol>
+        <li><a href="#files">1 程式碼出處</a></li>
+        <li><a href="#scope">2 範圍</a></li>
+        <li><a href="#spec">3 各練習怎麼算</a></li>
+        <li><a class="sub" href="#all">3.1 總表</a></li>
+        <li><a class="sub" href="#mirroring">3.2 Content／Vocabulary Mirroring</a></li>
+        <li><a class="sub" href="#mc">3.3 Vocabulary Quiz、Comprehension Quiz</a></li>
+        <li><a class="sub" href="#scramble">3.4 Sentence Scramble、Fill-in</a></li>
+        <li><a class="sub" href="#fp">3.5 Sentence Response、Building</a></li>
+        <li><a class="sub" href="#qa">3.6 Open-ended（QA）</a></li>
+        <li><a class="sub" href="#engine">3.7 新舊發音引擎不混算</a></li>
+        <li><a href="#common">4 共用規則</a></li>
+        <li><a class="sub" href="#pass">4.1 發音題過關與重錄</a></li>
+        <li><a class="sub" href="#override">4.2 老師改分</a></li>
+        <li><a class="sub" href="#late">4.3 遲交扣分</a></li>
+        <li><a class="sub" href="#best">4.4 交好幾次算哪次</a></li>
+        <li><a class="sub" href="#color">4.5 分數顏色</a></li>
+        <li><a href="#open">5 待確認的問題</a></li>
+        <li><a href="#examples">6 驗算例子</a></li>
+        <li><a href="#terms">7 名詞對照</a></li>
+      </ol>
+    </aside>
+
+    <main class="main-content">
+      <div class="doc-header">
+        <h1>練習計分規則（現況）</h1>
+        <p class="subtitle">每種練習的分數現在是怎麼算的。照線上產品的程式碼整理，不含還沒上線的提案。分數一律換成 0–100 分。</p>
+        <div class="meta"><span>現況整理</span><span>2026-11-30</span><span>前端：dahua-dash origin/develop @ 7398740c（11/29）</span><span>後端：commerce-api main @ f9736ce（11/29）</span><span>不含 Word Game、ESL</span></div>
+      </div>
+
+      <h2 id="files"><span class="num">1</span> 程式碼出處</h2>
+      <p>算分以後端為準，前端是照抄同一套規則來顯示。</p>
+      <table class="fix">
+        <tr><th style="width:240px">規則</th><th>後端（commerce-api）</th><th>前端（dahua-dash）</th></tr>
+        <tr><td>整份分數（各類型分流）</td><td><code>src/utils/rubric.js</code> <code>calculateScore</code></td><td><code>src/utils/assignment.js</code> <code>getScorePercent</code>、<code>src/utils/assignment/history-score.js</code></td></tr>
+        <tr><td>交好幾次取哪次</td><td><code>src/utils/rubric.js</code> <code>calculateBestScore</code>、<code>src/db/storage/attemptSummaries.js</code></td><td>—</td></tr>
+        <tr><td>Mirroring 每句評分、過關、自動放行</td><td><code>src/stream/s3/processStudentPracticeAssignmentAudio/scoringCore.js</code>、<code>calculateRating.js</code>、<code>resolveMaxAttempts.js</code>、<code>getAverageScore.js</code></td><td><code>src/utils/assignment.js</code> <code>overallToBackendRating</code></td></tr>
+        <tr><td>V2 顏色與 retry／ok／perfect</td><td><code>src/lib/pronunciationScoring/sentenceResult.js</code></td><td><code>src/utils/pronunciation-scoring.js</code>（只讀後端存的結果）</td></tr>
+        <tr><td>新舊引擎不混算</td><td><code>src/lib/pronunciationScoring/scoreScale.js</code></td><td><code>src/utils/assignment.js</code> <code>comparableScores</code></td></tr>
+        <tr><td>選擇題</td><td><code>src/api/graphql/resolvers/assignments/submitMCPracticeAnswers.js</code></td><td>—</td></tr>
+        <tr><td>Scramble、Fill-in</td><td><code>src/api/graphql/resolvers/assignments/submitSentenceScrambleAnswers.js</code></td><td>—</td></tr>
+        <tr><td>Response、Building</td><td><code>src/services/FollowPatternGradingService/scoring.js</code>、<code>src/api/graphql/resolvers/assignments/followPattern/results.js</code></td><td>—</td></tr>
+        <tr><td>Open-ended 完整度</td><td><code>src/utils/scoreCalculator.js</code>、<code>src/sqs/consumers/processAiFeedback.js</code></td><td><code>src/sections/assignments/content/qa/qa-score.js</code></td></tr>
+        <tr><td>遲交</td><td><code>src/shared/lateTiers.js</code>、<code>src/api/graphql/resolvers/assignments/shared/lateCredits.js</code></td><td><code>src/utils/assignment/late-tiers.js</code>、<code>src/utils/assignment.js</code> <code>applyLateCredit</code></td></tr>
+        <tr><td>分數顏色</td><td>—</td><td><code>src/utils/score.js</code></td></tr>
+      </table>
+
+      <h2 id="scope"><span class="num">2</span> 範圍</h2>
+      <p>老師指派給學生的九種練習。產品畫面上的名字跟程式裡的類型對照如下：</p>
+      <table>
+        <tr><th>畫面上的名字</th><th>程式裡的類型</th><th>怎麼判分</th></tr>
+        <tr><td><strong>Content Mirroring</strong></td><td><code>MIRRORING</code></td><td>錄音、發音引擎評分</td></tr>
+        <tr><td><strong>Vocabulary Mirroring</strong></td><td><code>VOCABULARY</code></td><td>錄音、發音引擎評分</td></tr>
+        <tr><td><strong>Vocabulary Quiz</strong></td><td><code>VOCABULARY</code>（帶 <code>mcResult</code>）</td><td>選擇題對錯</td></tr>
+        <tr><td><strong>Comprehension Quiz</strong></td><td><code>MULTIPLE_CHOICE</code></td><td>選擇題對錯</td></tr>
+        <tr><td><strong>Sentence Scramble</strong></td><td><code>SENTENCE_SCRAMBLE</code></td><td>整句對錯</td></tr>
+        <tr><td><strong>Sentence Fill-in</strong></td><td><code>SENTENCE_CLOZE</code></td><td>整句對錯</td></tr>
+        <tr><td><strong>Sentence Response</strong>、<strong>Sentence Building</strong></td><td><code>FOLLOW_PATTERN</code></td><td>AI 照三條標準判</td></tr>
+        <tr><td><strong>Open-ended Questions</strong></td><td><code>QA</code></td><td>回答完整度</td></tr>
+      </table>
+      <p>Word Game、ESL 的練習（<code>ESL_MIRRORING</code>、<code>ESL_SPELLING</code>、<code>READING_CHALLENGE_MIRRORING</code>）用的是另一套算法，這份不談。</p>
+
+      <h2 id="spec"><span class="num">3</span> 各練習怎麼算</h2>
+      <h3 id="all">3.1 總表</h3>
+      <table>
+        <tr><th style="width:190px">練習</th><th>一題怎麼算</th><th>整份怎麼算</th></tr>
+        <tr><td><strong>Content／Vocabulary Mirroring</strong></td><td>每句看<strong>最後一次錄音</strong>，重錄會蓋掉前一次</td><td>所有句子平均。舊引擎 0–5 分 ÷5×100；V2 本來就是 0–100</td></tr>
+        <tr><td><strong>Vocabulary Quiz、Comprehension Quiz</strong></td><td>答對或答錯</td><td>答對題數 ÷ 總題數 × 100，四捨五入</td></tr>
+        <tr><td><strong>Sentence Scramble、Fill-in</strong></td><td>整句完全對才算對，<strong>沒有部分分</strong></td><td>對的句數 ÷ 總句數 × 100，四捨五入</td></tr>
+        <tr><td><strong>Sentence Response、Building</strong></td><td>三條標準全過 5 顆星，錯一條就 2 顆星。每題取最好的一次</td><td>星星平均 ÷5×100。所以每題只有 100 或 40 兩種</td></tr>
+        <tr><td><strong>Open-ended</strong></td><td>不看發音，看每題是不是要靠模板才答得出來</td><td>(總題數 − 用了模板的題數) ÷ 總題數 × 5，四捨五入成整數星（最少 1 顆）再 ×20</td></tr>
+      </table>
+
+      <h3 id="mirroring">3.2 Content Mirroring、Vocabulary Mirroring</h3>
+      <table>
+        <tr><th style="width:150px">項目</th><th>規則</th></tr>
+        <tr><td>一句的分數</td><td>發音引擎給的 <code>overall</code>。舊引擎（SpeechSuper、DAHUA_V1）是 0–5 分；DAHUA_V2 是 0–100 分</td></tr>
+        <tr><td>重錄</td><td>新錄音的分數<strong>蓋掉</strong>舊的，不是取最高。舊的錄音會留在重錄紀錄裡</td></tr>
+        <tr><td>整份的分數</td><td>每句都錄完才會存整份的平均（<code>averageScore</code>）；還沒錄完，就先用已經錄的那幾句平均</td></tr>
+        <tr><td>換成 100 分</td><td>0–5 分 ÷5×100；0–100 分直接用</td></tr>
+        <tr><td>過關</td><td>見 4.1。沒過關不會扣分，只影響能不能往下一句</td></tr>
+        <tr><td>Score breakdown</td><td>Fluency、Accuracy、Pronunciation 三格，是各句的平均。全部都是 V2 的話，Fluency、Accuracy 沒有值，不顯示</td></tr>
+      </table>
+
+      <h3 id="mc">3.3 Vocabulary Quiz、Comprehension Quiz</h3>
+      <table>
+        <tr><th style="width:150px">項目</th><th>規則</th></tr>
+        <tr><td>一題</td><td>選的答案跟正解一樣才算對；沒選算錯</td></tr>
+        <tr><td>整份</td><td><code>round(答對 ÷ 總題數 × 100)</code>，存在 <code>mcResult.score</code></td></tr>
+        <tr><td>老師改分</td><td><strong>不能改</strong>（見 4.2）</td></tr>
+      </table>
+
+      <h3 id="scramble">3.4 Sentence Scramble、Sentence Fill-in</h3>
+      <table>
+        <tr><th style="width:150px">項目</th><th>規則</th></tr>
+        <tr><td>Scramble 一句</td><td>學生排的字塊順序要跟答案<strong>一個不差</strong>才算對。單獨的標點（例如「。」）不算字塊，不用排</td></tr>
+        <tr><td>Fill-in 一句</td><td>每個空格填的字都要對，整句才算對</td></tr>
+        <tr><td>整份</td><td><code>round(對的句數 ÷ 總句數 × 100)</code>，存在 <code>scrambleResult.score</code></td></tr>
+        <tr><td>老師改分</td><td>結果頁現在沒有改分的地方</td></tr>
+      </table>
+
+      <h3 id="fp">3.5 Sentence Response、Sentence Building</h3>
+      <table>
+        <tr><th style="width:150px">項目</th><th>規則</th></tr>
+        <tr><td>一次作答</td><td>AI 判三條：主要要求（primary）、內容（content）、文法（grammar）。<strong>三條全過 5 顆星，錯任一條 2 顆星</strong>，沒有 3、4 顆星</td></tr>
+        <tr><td>一題</td><td>同一題答好幾次，取<strong>最好的一次</strong></td></tr>
+        <tr><td>整份</td><td>各題星星平均（四捨五入到小數兩位）÷5×100</td></tr>
+        <tr><td>參考答案</td><td>答對、或用完作答次數，才會顯示 Suggested answer。這個不影響分數</td></tr>
+      </table>
+
+      <h3 id="qa">3.6 Open-ended Questions（QA）</h3>
+      <table>
+        <tr><th style="width:150px">項目</th><th>規則</th></tr>
+        <tr><td>用了模板的題</td><td>學生<strong>第一次回答不完整</strong>的時候，AI 會給一個留空的模板（例如「我喜歡…因為…」）。這一題就算「用了模板」</td></tr>
+        <tr><td>完整度</td><td><code>round((總題數 − 用了模板的題數) ÷ 總題數 × 5)</code>，最少 1 顆星、最多 5 顆星。存在 <code>completenessScore</code></td></tr>
+        <tr><td>整份</td><td>完整度 ×20。所以只會是 20、40、60、80、100 這幾種</td></tr>
+        <tr><td>AI 回饋還沒好</td><td>完整度是交卷後才算的；在這之前先用各回合發音 <code>overall</code> 的平均暫代。算出完整度以後就換成完整度，分數可能往上也可能往下</td></tr>
+        <tr><td>「我不會」</td><td>後端有另外記哪幾題按了「我不會」，但<strong>不算進分數</strong></td></tr>
+        <tr><td>發音</td><td>不算進分數，只出現在 Score breakdown</td></tr>
+      </table>
+
+      <h3 id="engine">3.7 新舊發音引擎不混算</h3>
+      <p>有錄音的練習（Mirroring 兩種、Open-ended 暫代的分數）可能同時有 0–5 分和 0–100 分的句子。規則：</p>
+      <ul>
+        <li>全部都是 0–100 分：用 100 分制平均。</li>
+        <li>只要有一句是 0–5 分：<strong>只拿 0–5 分的句子</strong>平均，0–100 分的句子不算進去。</li>
+      </ul>
+      <p>判斷一句是不是 0–100 分：分數上寫著 <code>scale: 100</code>，或是 DAHUA_V2 評的。西班牙文的分數也是 0–100 分。</p>
+
+      <h2 id="common"><span class="num">4</span> 共用規則</h2>
+      <h3 id="pass">4.1 發音題過關與重錄（Mirroring 兩種）</h3>
+      <table>
+        <tr><th style="width:150px">引擎</th><th>過關條件</th></tr>
+        <tr><td>舊引擎（0–5 分）</td><td><code>overall</code> 換成星級，<strong>3 顆星以上過</strong>：4.5 以上 5 星、3.75 以上 4 星、3 以上 3 星、2.25 以上 2 星、其他 1 星</td></tr>
+        <tr><td>DAHUA_V2（0–100 分）</td><td>每個音節先上色，再判整句是 retry、ok 還是 perfect（規則版本 2026-10-15）：
+          <ul style="margin:6px 0 0">
+            <li>有灰（沒唸到）→ retry</li>
+            <li>紅的數量 ≥ 門檻 → retry。門檻：5 個音節以內 1 個，更長的 15%（無條件進位，最少 2 個）</li>
+            <li>黃的數量 ≥ 30%（無條件進位，最少 2 個）→ retry</li>
+            <li>有紅或黃、但沒到門檻 → ok</li>
+            <li>全綠 → perfect</li>
+          </ul>retry 以外都算過</td></tr>
+        <tr><td>音節顏色（V2）</td><td>聲調錯是紅（輕聲錯是黃）；聲母或韻母錯是黃；聲調過但分數偏低也是黃（一、二、三、四聲分別 ≤75、80、80、80）；全沒唸到是灰；其他綠</td></tr>
+        <tr><td>錄音次數上限</td><td>老師可以設 1–10 次，預設 3 次。只有 Mirroring 兩種有這個設定，其他類型固定 5 次</td></tr>
+        <tr><td>自動放行</td><td>錄到上限還沒過，就自動放行到下一句（<code>isAutoAdjusted</code>）。這一句的分數<strong>照原本的分數算</strong>，不會補成及格</td></tr>
+      </table>
+      <div class="callout-info callout">規則版本會跟著分數一起存。之後如果規則改了，已經評好的句子不會重判。</div>
+
+      <h3 id="override">4.2 老師改分</h3>
+      <ul>
+        <li>老師改過的分數（<code>overrideScore</code>，0–100）就是最終分數，取代算出來的分數。</li>
+        <li>改過分的那一次<strong>不扣遲交</strong>（見 4.3）。</li>
+        <li>選擇題類（Vocabulary Quiz、Comprehension Quiz）<strong>不能改分</strong>。</li>
+        <li>結果頁能改分的只有 Mirroring 兩種、Open-ended、Response／Building。Scramble、Fill-in、兩種 Quiz 沒有改分的地方。</li>
+      </ul>
+
+      <h3 id="late">4.3 遲交扣分</h3>
+      <table>
+        <tr><th style="width:150px">項目</th><th>規則</th></tr>
+        <tr><td>設定</td><td>老師在指派時設「截止後第幾天起扣幾 %」，最多 3 段，最晚到截止後 60 天。每一段比前一段晚至少 1 天、多扣至少 5%</td></tr>
+        <tr><td>預設</td><td>一段：截止後第 1 天起扣 10%</td></tr>
+        <tr><td>新加一段</td><td>天數是前一段 ×2+1（1 → 3 → 7），扣的多 10%</td></tr>
+        <tr><td>怎麼扣</td><td>交卷時間落在哪一段，分數就 × (100 − 那段扣的%)，乘完<strong>四捨五入一次</strong></td></tr>
+        <tr><td>不扣的情況</td><td>準時交；作業是 Optional；沒設截止日；老師改過分；交卷時間是舊資料推估的</td></tr>
+        <tr><td>時間</td><td>照學校的時區。每段起算時間預設跟截止時間一樣（只設日期的話是 23:59）</td></tr>
+        <tr><td>改截止日</td><td>規則存的是「截止後第幾天」，所以截止日一改，每一段跟著移，已交的分數重算</td></tr>
+      </table>
+
+      <h3 id="best">4.4 交好幾次算哪次</h3>
+      <p>一個學生同一份作業有好幾次紀錄時，照順序找：</p>
+      <ol>
+        <li>目前練習版本、已完成的紀錄裡，分數最高的一次。</li>
+        <li>沒有的話：所有已完成的紀錄裡最高的。</li>
+        <li>再沒有的話：所有紀錄（包括沒完成的）裡最高的。</li>
+      </ol>
+      <p>老師改分、或 Open-ended 的完整度算出來，都可能讓分數變低；這兩種情況會整個重算，不是只往上加。</p>
+
+      <h3 id="color">4.5 分數顏色</h3>
+      <table>
+        <tr><th style="width:150px">用在哪</th><th>綠</th><th>橘</th><th>紅</th></tr>
+        <tr><td>總分、每句／每題的分數</td><td>80 以上 <code>#047857</code></td><td>60–79 <code>#d97706</code></td><td>60 以下 <code>#e11d48</code></td></tr>
+        <tr><td>Score breakdown 三格</td><td>85 以上 <code>#047857</code></td><td>70–84 <code>#B45309</code></td><td>70 以下 <code>#B91C1C</code></td></tr>
+      </table>
+
+      <h2 id="open"><span class="num">5</span> 待確認的問題</h2>
+      <table>
+        <tr><th>#</th><th>問誰</th><th>問題</th><th>影響</th></tr>
+        <tr><td>1</td><td>PM</td><td>Mirroring 重錄是「蓋掉」不是「取最高」：學生重錄可能讓分數變低。這是想要的嗎？</td><td>3.2</td></tr>
+        <tr><td>2</td><td>PM</td><td>Response／Building 只有 100 和 40 兩種分數，錯一條跟三條全錯同分。要不要分得細一點？</td><td>3.5</td></tr>
+        <tr><td>3</td><td>PM</td><td>Open-ended 的分數只看「有沒有用模板」，不看發音也不看內容對不對。一份 6 題的練習，只要 3 題沒用模板就有 60 分（及格色）</td><td>3.6</td></tr>
+        <tr><td>4</td><td>工程</td><td>Mirroring 舊引擎和 V2 混在同一份時，V2 那幾句完全不算分。現在還有學生會碰到混著的情況嗎？</td><td>3.7</td></tr>
+        <tr><td>5</td><td>PM</td><td>4.4 取「最高的一次」，但 v23 提案的 Submission N of M 要讓老師切換看每一次。名單上的分數要不要跟著改？</td><td>4.4、v23</td></tr>
+      </table>
+
+      <h2 id="examples"><span class="num">6</span> 驗算例子</h2>
+      <p>拿這幾個例子對產品畫面，結果一樣就表示這份文件寫對了。</p>
+      <table>
+        <tr><th style="width:28px">#</th><th style="width:190px">練習</th><th>學生的情況</th><th style="width:240px">算法</th><th style="width:60px">分數</th></tr>
+        <tr><td>1</td><td>Content Mirroring（舊引擎）</td><td>4 句，最後一次分別是 4.2、3.8、3.0、4.5</td><td>平均 3.875 → ÷5×100 = 77.5 → 四捨五入</td><td><strong>78</strong></td></tr>
+        <tr><td>2</td><td>同上，遲交到第一段（扣 10%）</td><td>—</td><td>沒進位的 77.5 × 90% = 69.75 → 四捨五入（只在最後進位一次）</td><td><strong>70</strong></td></tr>
+        <tr><td>3</td><td>Comprehension Quiz</td><td>12 題答對 9 題</td><td>9 ÷ 12 × 100</td><td><strong>75</strong></td></tr>
+        <tr><td>4</td><td>Sentence Scramble</td><td>10 句排對 7 句，遲交到扣 20% 那段</td><td>70 × 80%</td><td><strong>56</strong></td></tr>
+        <tr><td>5</td><td>Sentence Response</td><td>5 題：3 題全過、2 題各錯一條</td><td>(5+5+5+2+2) ÷ 5 = 3.8 → ÷5×100</td><td><strong>76</strong></td></tr>
+        <tr><td>6</td><td>Open-ended</td><td>6 題，2 題用了模板</td><td>4 ÷ 6 × 5 = 3.33 → 3 顆星 → ×20</td><td><strong>60</strong></td></tr>
+        <tr><td>7</td><td>Open-ended</td><td>6 題全都用了模板</td><td>0 顆星 → 最少 1 顆 → ×20</td><td><strong>20</strong></td></tr>
+        <tr><td>8</td><td>Vocabulary Mirroring</td><td>老師改成 90，又遲交</td><td>改過分就不扣遲交</td><td><strong>90</strong></td></tr>
+      </table>
+
+      <h2 id="terms"><span class="num">7</span> 名詞對照</h2>
+      <table>
+        <tr><th style="width:150px">用詞</th><th style="width:280px">程式裡是什麼</th><th>意思</th></tr>
+        <tr><td><strong>一次紀錄</strong></td><td>attempt／assignment history（AH）</td><td>學生做這份作業的一輪；可以有好幾輪</td></tr>
+        <tr><td><strong>舊引擎</strong></td><td><code>SPEECH_SUPER</code>、<code>DAHUA_V1</code></td><td>給 0–5 分的發音引擎</td></tr>
+        <tr><td><strong>V2</strong></td><td><code>DAHUA_V2</code></td><td>給 0–100 分、逐音節上色的中文發音引擎</td></tr>
+        <tr><td><strong>retry／ok／perfect</strong></td><td><code>sentenceResult</code></td><td>V2 判一句的結果；retry 是要重唸</td></tr>
+        <tr><td><strong>自動放行</strong></td><td><code>isAutoAdjusted</code></td><td>錄到上限還沒過，系統讓學生往下一句</td></tr>
+        <tr><td><strong>完整度</strong></td><td><code>completenessScore</code></td><td>Open-ended 的 1–5 顆星分數</td></tr>
+        <tr><td><strong>用了模板的題</strong></td><td><code>templatedQuestions</code></td><td>Open-ended 第一次回答不完整、AI 給了留空句型的題</td></tr>
+        <tr><td><strong>老師改分</strong></td><td><code>overrideScore</code></td><td>老師在結果頁手動改的 0–100 分</td></tr>
+        <tr><td><strong>遲交</strong></td><td><code>lateTiers</code>（規則）、<code>lateCredit</code>（這次算幾 %）</td><td>截止後分段打折</td></tr>
+      </table>
+
+      <footer>DAHUA AI · Product Spec · Chinese Modules · Scoring rules · November 2026</footer>
+    </main>
+  </div>
+</body>
+</html>

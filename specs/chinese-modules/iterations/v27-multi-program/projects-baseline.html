@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects 基準 v27</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=Material+Icons+Round&family=Material+Icons+Outlined&display=swap" rel="stylesheet">
+<!-- ===========================================================================
+  基準檔 —— 現行產品 /dashboard/projects（Projects List）的複刻（不是提案）。外殼照 program-baseline.html。
+  程式碼基準：dahua-dash origin/develop @ 47392946（2026-11-24 唯讀快照）
+
+  每一塊的出處：
+    外殼   src/app/dashboard/layout.js（DashboardLayout）· src/layouts/dashboard/{main,header}.js
+           hasTintedBg 含 /dashboard/projects → 底色 #f4f7fb、header 無陰影
+           側欄  src/layouts/dashboard/menu-by-role.js（CLASS_TEACHER，同 program-baseline 的判讀）
+    頁面   src/app/dashboard/projects/page.js → src/sections/projects/view/index.js（ProjectListView）
+           Container maxWidth={false}（左右各 24px gutter）
+    頁頭   index.js：灰圓 folder icon ＋「Projects List」＋「Create and manage your content projects.」＋ 右邊 ViewModeToggle
+           src/sections/shared/view-mode-toggle.js（card｜table 兩顆）· src/hooks/use-persisted-view-mode.js（預設 card、存 localStorage）
+    篩選列 index.js：All Standards 下拉（選項＝現有專案的 levelType）→ 選了才出 All Levels 下拉 · 空白 ·
+           src/sections/shared/list-search-field.js（Search...，只比對 projectName）· New Project（router.push /dashboard/projects/create）
+    卡片   src/sections/projects/components/ProjectCardItem.js（預設檢視）
+    列表   src/sections/projects/components/ProjectListItem.js（table 檢視；其實不是表格，是一列一張橫條）
+    標籤   components/ProjectTags.js ＋ helper/formatProjectLevel.js ＋ helper/getLevelTypeColors.js（語言 chip 顯示原始 tag，如 zh-CN）
+    分頁   index.js Pagination（每頁 12、primary、rounded、small，靠右）
+    空狀態 src/components/empty-content/empty-content.js（title「No projects」）
+    Clone  src/sections/projects/clone-project-dialog.js（index.js 從 projectToQuestionBanksMap／projectToPracticeMap 餵資料）
+    進度   src/sections/projects/clone-bundle-progress-dialog.js（每 2 秒 poll getCloneProjectBundleJob）
+    刪除   index.js CommonConfirmDialog「Delete Project」（只有卡片檢視會跳；列表檢視的 Delete 直接刪，沒有確認）
+    theme  src/theme/palette.js（dahua green/gray/purple…）· overrides/components/{card,toggle-button,dialog}.js
+
+  兩種檢視的 ··· 選單不一樣（照程式）：
+    卡片  Edit · Export（有匯出過才有）· Clone · Create Exam（只有 isDahuaAdmin）· Delete
+    列表  Export（有匯出過才有）· Edit · Clone · Delete（列表沒有 Create Exam）
+
+  網址參數（預設＝CLASS_TEACHER、CHINESE program「Chinese 2027」、卡片檢視）：
+    ?view=card|table        &q=<關鍵字>         &empty=1 沒有任何專案
+    &std=HSK|TOCFL|ACTFL &lvl=<數字>   篩選列先選好
+    &menu=<projectId>       該張的 ··· 選單打開（p1…p8）
+    &clone=<projectId>      Clone Project 對話框；&pick=<practiceId,…|qbId,…> 先勾好（例 pick=pr12,pr13）
+    &progress=running|done|failed|fatal|lost   Cloning Project Bundle 進度框
+             （failed＝COMPLETED_WITH_ERRORS 有 Failed items；fatal＝status FAILED；lost＝poll 連 5 次失敗）
+    &del=<projectId>        Delete Project 確認框（卡片檢視）
+
+  給之後的提案腳本用的掛勾：
+    #headActs  頁頭右側容器（現在只放 ViewModeToggle）  #newProject  New Project 鈕（在篩選列，不在頁頭）
+    #list      清單本體（卡片 grid／列表 stack／空狀態／分頁都畫在裡面）
+    window.PROJECTS  [{id,name,targetLanguage,levelType,level,lastModified,exported,
+                       practices:[{id,name,type,questionsBankId?,projectIds?}], questionBanks:[{id,name}]}]
+                     清單照 lastModified 由新到舊排（程式在 useEffect 裡 sort）；要「插在最前面」就 unshift 並給最大的 lastModified
+    window.renderList()  依目前檢視／篩選／搜尋重畫 #list
+
+  無法確認 / 刻意的取捨：
+    1. Program 範圍：getProjectConfigs 前端沒有帶 programId，看不出清單是否只列目前 program 的專案（可能由後端依 session 決定）。
+       這頁畫面上也沒有出現 program 名稱；「Chinese 2027」只是假設情境。
+    2. 空狀態圖 /assets/icons/empty/ic_content.svg 在 public/，快照沒有，用 Material icon 近似。
+    3. Clone 對話框：來源專案不是中文（isChinese 只認 zh-CN／zh-TW／zh-HK）時，不出 Target Language 下拉，改出藍色 info Alert
+       「Simplified/Traditional conversion is only available for Chinese projects. This bundle will be copied without language conversion.」
+       中文 program 裡的專案都是中文，所以這裡沒有開這個狀態的連結。
+    4. Clone 的 practice chip 顯示原始 practiceType（MIRRORING、QA、VOCABULARY…），程式沒有轉成顯示名，照畫。
+    5. 進度框：clonedItems 是否包含專案本身、itemType 的實際字串、failedItems.reason 的文字都是後端給的，這裡的數字與 reason 是編的。
+    6. 複製完成按 Close：重新抓清單（新專案應該出現在最上面），但新專案的名稱由後端決定，這裡不加新列。
+    7. Snackbar（Clone project failed! 等）、Export 的下載對話框（DownloadDialongContent）不畫。
+    8. 第一次載入時的 InlineLoader、Clone 對話框的「Loading linked content…」不畫。
+    9. 假資料：專案名、題庫名、練習名、級別都是編的；練習型別用 src/enum/practices.js 的真實值。
+   10. 列表檢視的 Delete 沒有確認框（直接呼叫 deleteProjectConfig）——程式就是這樣；這裡按了直接從清單拿掉。
+   =========================================================================== -->
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+:root{
+  --primary:#00CB61; --primary-dark:#00A749; --primary-lighter:#BBF1D0;
+  --warning:#FFAB00; --warning-dark:#B76E00; --warning-darker:#7A4100; --warning-lighter:#FFF5CC;
+  --success:#22C55E; --success-dark:#118D57; --success-darker:#065E49; --success-lighter:#D3FCD2;
+  --error:#FF5630; --error-dark:#B71D18; --error-darker:#7A0916; --error-lighter:#FFE9D5;
+  --info:#00B8D9; --info-darker:#003768; --info-lighter:#CAFDF5;
+  --text:#212B36; --text2:#637381; --text3:#919EAB;
+  --divider:rgba(145,158,171,.2);
+  --grey200:#F4F6F8; --grey300:#DFE3E8; --grey600:#637381;
+  --g50:#F0FDF4; --g100:#DCFCE7; --g200:#D1FAE5; --g600:#059669;
+  --gray50:#F9FAFB; --gray200:#E5E7EB; --gray300:#D1D5DB; --gray900:#111827;
+  --purple-main:#9333ea; --purple600:#9333EA;
+  --shadow-card:0 0 2px 0 rgba(145,158,171,.2), 0 12px 24px -4px rgba(145,158,171,.12);
+  --shadow-dialog:-40px 40px 80px -8px rgba(0,0,0,.24);
+  --shadow-menu:0 0 2px 0 rgba(145,158,171,.24), -20px 20px 40px -4px rgba(145,158,171,.24);
+}
+body{
+  font-family:'Public Sans',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:#f4f7fb; color:var(--text); line-height:1.5; font-size:14px; -webkit-font-smoothing:antialiased;
+  padding-bottom:44px;
+}
+.mi,.mo{ font-weight:normal; font-style:normal; line-height:1; letter-spacing:normal; text-transform:none; white-space:nowrap;
+  direction:ltr; -webkit-font-feature-settings:'liga'; -webkit-font-smoothing:antialiased; user-select:none; }
+.mi{ font-family:'Material Icons Round'; } .mo{ font-family:'Material Icons Outlined'; }
+button, input, select{ font-family:inherit; }
+
+/* ---------- 外殼（同 program-baseline）---------- */
+.side{ position:fixed; top:0; left:0; bottom:44px; width:240px; background:#fff;
+  border-right:1px dashed var(--divider); display:flex; flex-direction:column; z-index:50; }
+.side .logo{ margin:24px 0 8px 32px; height:37px; display:flex; align-items:center; }
+.side .logo img{ height:37px; width:auto; display:block; }
+.nav{ flex:1; overflow-y:auto; scrollbar-width:none; } .nav::-webkit-scrollbar{ display:none; }
+.nav .grp{ padding:0 16px; margin-top:16px; }
+.nav .grp > .sh{ font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+  color:#454F5B; padding:16px 8px 8px 12px; margin-bottom:4px; line-height:1.5; }
+.nav .grp > .sh.blank{ color:transparent; }
+.nav a{ display:flex; align-items:center; min-height:44px; margin-bottom:4px; border-radius:8px;
+  padding:4px 8px 4px 12px; color:var(--text2); text-decoration:none; font-size:14px; font-weight:500; }
+.nav a .mi{ font-size:24px; width:24px; height:24px; margin-right:16px; flex:none; }
+.nav a:hover{ background:rgba(145,158,171,.08); }
+.nav a.on{ color:var(--primary); background:rgba(0,203,97,.08); font-weight:600; }
+.side .report{ padding:40px 16px; text-align:center; }
+.side .report a{ font-size:14px; font-weight:700; color:#7A0916; text-decoration:underline; }
+.navtoggle{ position:fixed; top:32px; left:228px; z-index:60; width:26px; height:26px; border-radius:50%;
+  border:1px dashed var(--divider); background:rgba(255,255,255,.48); backdrop-filter:blur(6px);
+  display:flex; align-items:center; justify-content:center; color:var(--text2); }
+.navtoggle .mi{ font-size:16px; }
+.mainwrap{ margin-left:240px; min-height:100vh; }
+.hdr{ position:fixed; top:0; left:241px; right:0; height:80px; z-index:40;
+  background:rgba(244,247,251,.8); backdrop-filter:blur(6px);
+  display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:0 40px; }
+.hdr .srch{ width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:var(--grey600);
+  display:flex; align-items:center; justify-content:center; }
+.hdr .srch .mi{ font-size:24px; }
+.hdr .hamb{ display:none; margin-right:auto; }
+.hdr .acct{ width:40px; height:40px; border-radius:50%; margin-right:16px;
+  background:rgba(145,158,171,.08); display:flex; align-items:center; justify-content:center; }
+.hdr .acct .av{ width:36px; height:36px; border-radius:50%; border:2px solid #fff;
+  font-weight:600; font-size:20px; display:flex; align-items:center; justify-content:center; background:#22C55E; color:#fff; }
+.main{ padding:88px 40px 88px; }
+.container{ padding:0 24px; }   /* Container maxWidth={false} */
+
+/* ---------- 字級 ---------- */
+.h4{ font-size:24px; font-weight:700; line-height:1.5; }
+.h6{ font-size:18px; font-weight:700; line-height:28px; }
+.body2{ font-size:14px; line-height:22px; }
+.cap{ font-size:12px; line-height:1.5; }
+.sub2{ font-size:14px; font-weight:600; line-height:22px; }
+.t2{ color:var(--text2); } .t3{ color:var(--text3); }
+
+/* ---------- Button ---------- */
+.btn{ height:36px; padding:6px 16px; border-radius:8px; font-size:14px; font-weight:700; line-height:24px; cursor:pointer;
+  border:0; display:inline-flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; }
+.btn .mi{ font-size:20px; margin-left:-4px; }
+.btn.prim{ background:var(--primary); color:#fff; box-shadow:0 8px 16px 0 rgba(0,203,97,.24); }
+.btn.prim:hover{ background:var(--primary-dark); box-shadow:none; }
+.btn.err{ background:var(--error); color:#fff; box-shadow:0 8px 16px 0 rgba(255,86,48,.24); }
+.btn.txt{ background:transparent; color:var(--text); padding:6px 8px; }
+.btn.txt:hover{ background:rgba(145,158,171,.08); }
+.btn.outp{ background:transparent; color:var(--primary); border:1px solid rgba(0,203,97,.48); width:100%; }
+.btn.outp:hover{ background:rgba(0,203,97,.08); border-color:var(--primary); }
+.btn.outp .mi{ margin:0 -4px 0 0; font-size:18px; transition:transform .2s; }
+.btn.outp:hover .mi{ transform:translateX(4px); }
+.btn[disabled]{ background:rgba(145,158,171,.24); color:rgba(145,158,171,.8); box-shadow:none; cursor:default; }
+.btn.txt[disabled]{ background:transparent; }
+
+/* ---------- 頁頭 ---------- */
+.pg-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:40px; gap:16px; }
+.pg-head .l{ display:flex; align-items:center; gap:16px; }
+.pg-head .ic{ width:48px; height:48px; border-radius:50%; background:var(--grey200); flex:none;
+  display:flex; align-items:center; justify-content:center; color:var(--text2); }
+.pg-head .ic .mi{ font-size:26px; }
+/* ToggleButtonGroup small primary */
+.tgl{ display:inline-flex; background:#fff; border:1px solid rgba(145,158,171,.08); border-radius:8px; }
+.tgl button{ margin:4px; width:36px; height:36px; border-radius:8px; border:1px solid transparent; background:transparent;
+  color:var(--text2); display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.tgl button .mi{ font-size:20px; }
+.tgl button:hover{ background:rgba(0,203,97,.08); }
+.tgl button.on{ color:var(--primary); background:rgba(0,203,97,.08); }
+
+/* ---------- Card ＋ 篩選列 ---------- */
+.card{ background:#fff; border-radius:16px; box-shadow:var(--shadow-card); position:relative; }
+.filters{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:16px; }
+.filters .sp{ flex:1; }
+.ctrl{ height:40px; border:1px solid var(--divider); border-radius:8px; background:#fff; padding:0 14px;
+  display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text); cursor:pointer; position:relative; }
+.ctrl:hover{ border-color:var(--text); }
+.ctrl.sel{ min-width:160px; font-weight:600; } .ctrl.sel.lv{ min-width:200px; } .ctrl[hidden]{ display:none; }
+.ctrl .caret{ margin-left:auto; font-size:24px; color:var(--text2); pointer-events:none; }
+.ctrl.search{ width:180px; cursor:text; }
+.ctrl.search .mi{ font-size:20px; color:var(--text3); }
+.ctrl input{ border:0; outline:0; font:inherit; color:inherit; background:transparent; width:100%; min-width:0; }
+.ctrl input::placeholder{ color:var(--text3); opacity:1; }
+.ctrl select{ border:0; outline:0; font:inherit; color:inherit; background:transparent; appearance:none; -webkit-appearance:none; flex:1; cursor:pointer; min-width:0; }
+#list{ padding:0 16px 16px; }
+
+/* ProjectCardItem */
+.grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.pcard{ background:#fff; border:1px solid var(--g200); border-radius:24px; overflow:hidden; display:flex; flex-direction:column;
+  box-shadow:var(--shadow-card); position:relative; }
+.pcard .hd{ background:var(--g50); padding:20px 24px 16px; min-height:110px; border-bottom:1px solid var(--g100); cursor:pointer; }
+.pcard .top{ display:flex; justify-content:space-between; align-items:flex-start; }
+.pcard .tl{ display:flex; align-items:center; gap:12px; min-width:0; }
+.pcard .fic{ width:40px; height:40px; border-radius:16px; background:var(--g100); color:var(--g600); flex:none;
+  display:flex; align-items:center; justify-content:center; }
+.pcard .fic .mi{ font-size:22px; }
+.pcard .nm{ font-size:18px; font-weight:700; line-height:28px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pcard .bd{ padding:24px; flex:1; }
+.pcard .stat{ display:flex; align-items:center; gap:6px; font-size:14px; font-weight:600; line-height:22px; }
+.pcard .stat + .stat{ margin-top:12px; }
+.pcard .stat .mi{ font-size:18px; }
+.pcard .ft{ padding:0 24px 24px; }
+.ibtn{ width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:var(--grey600);
+  display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex:none; }
+.ibtn:hover{ background:rgba(145,158,171,.08); }
+.ibtn .mi{ font-size:20px; }
+
+/* ProjectTags（card variant：28 高、999 圓角）*/
+.tags{ display:flex; gap:8px; flex-wrap:nowrap; overflow:hidden; }
+.tag{ height:28px; padding:0 12px; border-radius:9999px; font-size:12px; font-weight:600; display:inline-flex; align-items:center; white-space:nowrap; flex:none; }
+.tag.lang{ background:#E0E7FF; color:#3730A3; }
+
+/* ProjectListItem */
+.stack{ display:flex; flex-direction:column; gap:16px; }
+.prow{ display:flex; align-items:center; gap:16px; padding:16px; background:#fff; border:1px solid var(--gray200);
+  border-radius:16px; cursor:pointer; transition:all .2s ease-in-out; position:relative; }
+.prow:hover{ background:var(--gray50); border-color:var(--gray300); transform:translateX(4px); }
+.prow .mainc{ display:flex; align-items:center; gap:16px; flex:1; min-width:0; }
+.prow .avt{ width:48px; height:48px; border-radius:50%; background:var(--g100); color:var(--g600); flex:none;
+  display:flex; align-items:center; justify-content:center; }
+.prow .avt .mi{ font-size:24px; }
+.prow .txt{ flex:1; min-width:0; }
+.prow .nm{ font-size:16px; font-weight:600; line-height:1.5; color:var(--gray900); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.prow .cnts{ display:flex; flex:none; }
+.prow .cnt{ display:flex; align-items:center; gap:4px; padding:4px 8px; font-size:14px; font-weight:600; }
+.prow .cnt .mi{ font-size:18px; }
+
+/* Pagination small rounded primary */
+.pager{ display:flex; justify-content:flex-end; margin-top:16px; gap:4px; }
+.pager button{ min-width:26px; height:26px; padding:0 4px; border-radius:4px; border:0; background:transparent; font-size:13px; color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.pager button .mi{ font-size:18px; }
+.pager button.on{ background:var(--primary); color:#fff; font-weight:600; }
+.pager button[disabled]{ color:var(--text3); opacity:.48; cursor:default; }
+
+/* EmptyContent */
+.emptyc{ padding:48px 24px; display:flex; flex-direction:column; align-items:center; }
+.emptyc .img{ width:160px; height:120px; display:flex; align-items:center; justify-content:center; color:var(--grey300); }
+.emptyc .img .mi{ font-size:96px; }
+.emptyc .t{ margin-top:8px; font-size:18px; font-weight:700; color:var(--text3); }
+.emptyc .d{ margin-top:8px; font-size:16px; color:var(--text3); text-align:center; }
+
+/* Menu（anchor bottom-right）*/
+.menu{ position:absolute; right:8px; top:56px; z-index:30; background:#fff; border-radius:10px; box-shadow:var(--shadow-menu);
+  padding:4px; min-width:160px; }
+.prow .menu{ top:auto; bottom:-4px; transform:translateY(100%); }
+.menu .it{ display:flex; align-items:center; padding:6px 8px; border-radius:6px; font-size:14px; line-height:22px; cursor:pointer; white-space:nowrap; }
+.menu .it + .it{ margin-top:4px; }
+.menu .it:hover{ background:rgba(145,158,171,.08); }
+.menu .it .mi{ font-size:20px; margin-right:12px; }
+.menu .it.del{ color:var(--error); }
+
+/* ---------- Dialog ---------- */
+.ov{ position:fixed; inset:0 0 44px 0; z-index:1300; background:rgba(22,28,36,.8); display:none; align-items:center; justify-content:center; }
+.ov.open{ display:flex; }
+.dlg{ width:calc(100% - 32px); max-height:calc(100% - 32px); background:#fff; border-radius:16px; box-shadow:var(--shadow-dialog);
+  display:flex; flex-direction:column; overflow:hidden; }
+.dlg.sm{ max-width:600px; }
+.dlg-title{ padding:24px; font-size:18px; font-weight:700; line-height:28px; display:flex; align-items:center; gap:8px; flex:none; }
+.dlg-title .mi{ font-size:24px; color:var(--primary); }
+.dlg-content{ padding:0 24px; overflow:auto; }
+.dlg-text{ font-size:16px; line-height:1.5; color:var(--text2); }
+.dlg-actions{ padding:24px; display:flex; justify-content:flex-end; align-items:center; gap:12px; flex:none; }
+.vstack{ display:flex; flex-direction:column; gap:24px; margin-top:8px; }
+.vstack.s2{ gap:16px; }
+/* TextField select outlined with label */
+.fld{ position:relative; }
+.fld > label.fl{ position:absolute; top:-8px; left:9px; padding:0 5px; background:#fff; z-index:1; font-size:12px; font-weight:600; color:var(--text2); line-height:1.2; white-space:nowrap; }
+.fld .in{ width:100%; height:56px; border:1px solid var(--divider); border-radius:8px; background:#fff; padding:0 14px; display:flex; align-items:center; font-size:16px; color:var(--text); }
+.fld .in:hover{ border-color:var(--text); }
+.fld .in select{ border:0; outline:0; font:inherit; color:inherit; background:transparent; appearance:none; -webkit-appearance:none; flex:1; cursor:pointer; min-width:0; }
+.fld .in .caret{ margin-left:auto; font-size:24px; color:var(--text2); pointer-events:none; }
+/* Divider with caption */
+.dvd{ display:flex; align-items:center; margin-bottom:8px; }
+.dvd::before, .dvd::after{ content:''; flex:1; border-top:1px solid var(--divider); }
+.dvd span{ padding:0 9.6px; font-size:12px; line-height:1.5; color:var(--text2); }
+/* FormControlLabel + Checkbox */
+.fcl{ display:flex; align-items:center; margin-left:-11px; cursor:pointer; }
+.fcl.dis{ cursor:default; }
+.cb{ width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--text2); flex:none; }
+.cb .mi{ font-size:24px; }
+.cb.on{ color:var(--primary); }
+.fcl.dis .cb{ color:rgba(145,158,171,.8); }
+.fcl:not(.dis):hover .cb{ background:rgba(145,158,171,.08); }
+.fcl .lab{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; line-height:22px; }
+.fcl.dis .lab .body2{ color:var(--text3); }
+.chip{ height:24px; padding:0 8px; border-radius:8px; font-size:13px; font-weight:500; display:inline-flex; align-items:center; white-space:nowrap; }
+.chip.out{ border:1px solid rgba(145,158,171,.32); color:var(--text); }
+.chip.warnf{ background:var(--warning); color:var(--text); }
+.warnnote{ display:block; margin-left:32px; font-size:12px; line-height:1.5; color:var(--warning); }
+/* Alert standard */
+.alert{ display:flex; gap:12px; padding:6px 16px; border-radius:8px; font-size:14px; line-height:22px; }
+.alert .mi{ font-size:22px; padding:7px 0; flex:none; }
+.alert .msg{ padding:8px 0; }
+.alert.success{ background:var(--success-lighter); color:var(--success-darker); } .alert.success .mi{ color:var(--success); }
+.alert.warning{ background:var(--warning-lighter); color:var(--warning-darker); } .alert.warning .mi{ color:var(--warning); }
+.alert.error{ background:var(--error-lighter); color:var(--error-darker); } .alert.error .mi{ color:var(--error); }
+.alert.info{ background:var(--info-lighter); color:var(--info-darker); } .alert.info .mi{ color:var(--info); }
+/* LinearProgress determinate primary */
+.lp{ height:4px; border-radius:4px; background:rgba(0,203,97,.24); overflow:hidden; }
+.lp i{ display:block; height:100%; background:var(--primary); border-radius:4px; transition:width .4s linear; }
+.failed .cap{ display:block; color:var(--error); }
+
+/* ---------- 頁底說明條（照 program-baseline）---------- */
+.baseline{ position:fixed; left:0; right:0; bottom:0; background:#1B3A2A; color:#fff; font-size:12px;
+  padding:8px 16px; display:flex; gap:14px; align-items:center; justify-content:center; flex-wrap:wrap; z-index:1400; }
+.baseline b{ color:#BBF1D0; }
+.baseline .bl-home{ display:inline-flex; align-items:center; gap:2px; border:1px solid rgba(255,255,255,.35); border-radius:6px; padding:1px 8px 1px 4px; margin-right:12px; font-weight:700; } .baseline .bl-home .mi{ font-size:14px; }
+.baseline a{ color:#fff; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.35); }
+.baseline a.cur{ color:#BBF1D0; border-bottom-color:#BBF1D0; font-weight:700; }
+
+@media (max-width:1199.95px){
+  .side, .navtoggle{ display:none; } .hdr .hamb{ display:flex; } .mainwrap{ margin-left:0; } .hdr{ left:0; padding:0 16px; } .main{ padding:88px 16px; }
+  .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:899.95px){ .grid{ grid-template-columns:1fr 1fr; } }
+@media (max-width:600px){
+  .container{ padding:0; }
+  .pg-head{ flex-wrap:wrap; }
+  .grid{ grid-template-columns:1fr; }
+  .filters .ctrl.search, .filters .ctrl.sel{ width:100%; }
+  .prow{ flex-direction:column; align-items:stretch; gap:12px; }
+  .prow:hover{ transform:none; }
+  .prow .avt{ width:40px; height:40px; } .prow .cnts{ display:none; }
+  .prow > .acts{ position:absolute; top:8px; right:8px; }
+}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="logo"><img src="../../assets/dh_aI.webp" alt="DAHUA AI"></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="report"><a href="#">Report Issue</a></div>
+</aside>
+<div class="navtoggle" aria-hidden="true"><span class="mi">chevron_left</span></div>
+
+<div class="mainwrap">
+  <div class="hdr">
+    <button class="srch hamb" aria-label="Open navigation"><span class="mi">menu</span></button>
+    <button class="srch" aria-label="Search"><span class="mi">search</span></button>
+    <div class="acct"><div class="av">M</div></div>
+  </div>
+
+  <div class="main"><div class="container">
+    <!-- 頁頭：view/index.js -->
+    <div class="pg-head">
+      <div class="l">
+        <div class="ic"><span class="mi">folder</span></div>
+        <div>
+          <h1 class="h4">Projects List</h1>
+          <div class="body2 t2">Create and manage your content projects.</div>
+        </div>
+      </div>
+      <div id="headActs">
+        <div class="tgl" role="group" aria-label="View mode">
+          <button data-view="card" aria-label="card view"><span class="mi">view_module</span></button>
+          <button data-view="table" aria-label="table view"><span class="mi">table_rows</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <!-- Filter Bar -->
+      <div class="filters">
+        <label class="ctrl sel"><select id="std" aria-label="Standard"></select><span class="mi caret">arrow_drop_down</span></label>
+        <label class="ctrl sel lv" id="lvlWrap" hidden><select id="lvl" aria-label="Level"></select><span class="mi caret">arrow_drop_down</span></label>
+        <div class="sp"></div>
+        <label class="ctrl search"><span class="mi">search</span><input id="q" placeholder="Search..." aria-label="Search projects"></label>
+        <!-- router.push(paths.dashboard.projects.create) → /dashboard/projects/create -->
+        <button class="btn prim" id="newProject"><span class="mi">add</span>New Project</button>
+      </div>
+      <div id="list"></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- Clone Project（clone-project-dialog.js）-->
+<div class="ov" id="clOv">
+  <div class="dlg sm" role="dialog" aria-labelledby="clTitle">
+    <div class="dlg-title" id="clTitle"><span class="mi">content_copy</span>Clone Project</div>
+    <div class="dlg-content"><div class="vstack" id="clBody"></div></div>
+    <div class="dlg-actions"><button class="btn txt" data-close>Cancel</button><button class="btn prim" id="clOk">Clone Project</button></div>
+  </div>
+</div>
+
+<!-- Cloning Project Bundle（clone-bundle-progress-dialog.js）-->
+<div class="ov" id="pgOv">
+  <div class="dlg sm" role="dialog" aria-labelledby="pgTitle">
+    <div class="dlg-title" id="pgTitle">Cloning Project Bundle</div>
+    <div class="dlg-content"><div class="vstack s2" id="pgBody"></div></div>
+    <div class="dlg-actions"><button class="btn prim" id="pgOk" disabled>Cloning...</button></div>
+  </div>
+</div>
+
+<!-- Delete Project（CommonConfirmDialog，卡片檢視）-->
+<div class="ov" id="delOv">
+  <div class="dlg sm" role="dialog" aria-labelledby="delTitle">
+    <div class="dlg-title" id="delTitle">Delete Project</div>
+    <div class="dlg-content"><p class="dlg-text">Are you sure you want to delete the selected project?</p></div>
+    <div class="dlg-actions"><button class="btn txt" data-close>Cancel</button><button class="btn err" id="delOk">Delete</button></div>
+  </div>
+</div>
+
+<div class="baseline">
+  <span><a href="../index.html" class="bl-home" title="Versions &amp; Iteration index"><span class="mi">arrow_back</span>Index</a><b>基準 · 現行複刻 /dashboard/projects</b>　v27 · develop@47392946 · <a href="spec.html">Spec ↗</a> · <a href="program-baseline.html">Program 基準</a></span>
+  <span id="links"></span>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var P = new URLSearchParams(location.search);
+  var esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+
+  /* ---------- 假資料（CLASS_TEACHER Mei Lin，Chinese 2027）---------- */
+  var VOCAB_SHARED = { id:'pr23', name:'第十课＋第十一课 生词', type:'VOCABULARY', projectIds:['p2','p3'] };
+  window.PROJECTS = P.get('empty') === '1' ? [] : [
+    { id:'p1', name:'第十二课 我的周末', targetLanguage:'zh-CN', levelType:'HSK', level:2, lastModified:20261121,
+      questionBanks:[{id:'qb1', name:'我的周末 阅读问答'}],
+      practices:[
+        {id:'pr11', name:'我的周末 课文朗读', type:'MIRRORING'},
+        {id:'pr12', name:'我的周末 生词', type:'VOCABULARY'},
+        {id:'pr13', name:'我的周末 问答', type:'QA', questionsBankId:'qb1'},
+        {id:'pr14', name:'我的周末 句子排序', type:'SENTENCE_SCRAMBLE'}
+      ] },
+    { id:'p2', name:'第十一课 去饭馆', targetLanguage:'zh-CN', levelType:'HSK', level:2, lastModified:20261114,
+      questionBanks:[{id:'qb2', name:'去饭馆 选择题'}],
+      practices:[
+        {id:'pr21', name:'去饭馆 课文朗读', type:'MIRRORING'},
+        {id:'pr22', name:'去饭馆 选择题', type:'MULTIPLE_CHOICE', questionsBankId:'qb2'},
+        VOCAB_SHARED
+      ] },
+    { id:'p3', name:'第十课 在超市', targetLanguage:'zh-CN', levelType:'HSK', level:2, lastModified:20261107,
+      questionBanks:[],
+      practices:[ VOCAB_SHARED, {id:'pr31', name:'在超市 句子填空', type:'SENTENCE_CLOZE'} ] },
+    { id:'p4', name:'春节 Chinese New Year', targetLanguage:'zh-CN', levelType:'ACTFL', level:3, lastModified:20261030, exported:true,
+      questionBanks:[{id:'qb41', name:'春节 阅读理解'}, {id:'qb42', name:'春节 口语问答'}],
+      practices:[
+        {id:'pr41', name:'春节 课文朗读', type:'MIRRORING'},
+        {id:'pr42', name:'春节 阅读理解', type:'MULTIPLE_CHOICE', questionsBankId:'qb41'},
+        {id:'pr43', name:'春节 口语问答', type:'QA', questionsBankId:'qb42'}
+      ] },
+    { id:'p5', name:'第六課 天氣', targetLanguage:'zh-TW', levelType:'TOCFL', level:2, lastModified:20261024,
+      questionBanks:[],
+      practices:[ {id:'pr51', name:'天氣 句型練習', type:'FOLLOW_PATTERN'}, {id:'pr52', name:'天氣 生詞', type:'VOCABULARY'} ] },
+    { id:'p6', name:'第五課 我的家人', targetLanguage:'zh-TW', levelType:'TOCFL', level:1, lastModified:20261017,
+      questionBanks:[{id:'qb6', name:'我的家人 問答'}],
+      practices:[ {id:'pr61', name:'我的家人 課文朗讀', type:'MIRRORING'}, {id:'pr62', name:'我的家人 問答', type:'QA', questionsBankId:'qb6'} ] },
+    { id:'p7', name:'第七課 學校生活', targetLanguage:'zh-TW', levelType:'HSK', level:3, lastModified:20261009,
+      questionBanks:[],
+      practices:[ {id:'pr71', name:'學校生活 句子排序', type:'SENTENCE_SCRAMBLE'} ] },
+    { id:'p8', name:'自我介绍', targetLanguage:'zh-CN', levelType:null, level:null, lastModified:20260915,
+      questionBanks:[], practices:[] }
+  ];
+
+  var LEVEL_NAMES = {
+    HSK:{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7'}, TOCFL:{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7'},
+    ACTFL:{1:'Novice Low',2:'Novice Mid/Novice High',3:'Intermediate Low',4:'Intermediate Mid',5:'Intermediate High/Advanced Low',6:'Advanced Mid',7:'Advanced High'},
+    CEFR:{1:'A1',2:'A2',3:'B1',4:'B2',5:'C1',6:'C2'},
+    IB_DP:{2:'Ab Initio',3:'B-SL',4:'B-HL'}, IB_MYP:{1:'Phase 1',2:'Phase 2',3:'Phase 3',4:'Phase 4',5:'Phase 5',6:'Phase 6'}
+  };
+  // 篩選列的 Level 名稱：index.js 只有 ACTFL／IB_DP／IB_MYP 有對照，其餘顯示數字
+  var FILTER_NAMES = { ACTFL:LEVEL_NAMES.ACTFL, IB_DP:LEVEL_NAMES.IB_DP, IB_MYP:LEVEL_NAMES.IB_MYP };
+  var LEVEL_COLORS = {
+    ACTFL:['#DBEAFE','#1E40AF'], CEFR:['#F3E8FF','#6D28D9'], HSK:['#D1FAE5','#065F46'],
+    TOCFL:['#FEE2E2','#991B1B'], IB_DP:['#FEF3C7','#92400E'], IB_MYP:['#FEF9C3','#A16207']
+  };
+  var levelLabel = function(p){
+    if (!p.levelType || p.level == null) return null;
+    var n = (LEVEL_NAMES[p.levelType] || {})[p.level];
+    return n ? p.levelType + ' ' + n : null;
+  };
+  var tagsHtml = function(p){
+    var lv = levelLabel(p), c = LEVEL_COLORS[p.levelType] || LEVEL_COLORS.HSK;
+    return '<div class="tags">' + (p.targetLanguage ? '<span class="tag lang">' + esc(p.targetLanguage) + '</span>' : '') +
+      (lv ? '<span class="tag" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(lv) + '</span>' : '') + '</div>';
+  };
+  var byId = function(id){ return window.PROJECTS.filter(function(p){ return p.id === id; })[0]; };
+
+  /* ---------- 側欄（CLASS_TEACHER，同 program-baseline）---------- */
+  var IT = {
+    dash:['space_dashboard','Dashboard'], projects:['folder','Projects'], qb:['quiz','Question Banks'], practice:['assignment','Practice List'],
+    wg:['sports_esports','Word Game'], students:['people','Students'], classes:['school','Classes', 'classroom-baseline.html'],
+    lb:['emoji_events','Leaderboard'], program:['groups','Program', 'program-baseline.html']
+  };
+  var MENU = [[' ', ['dash']], ['content',['projects','qb']], ['practice',['practice','wg']], ['overview',['students','classes','lb','program']]];
+  document.getElementById('nav').innerHTML = MENU.map(function(sec){
+    var sh = '<div class="sh' + (sec[0] === ' ' ? ' blank' : '') + '">' + (sec[0] === ' ' ? '&nbsp;' : sec[0]) + '</div>';
+    return '<div class="grp">' + sh + sec[1].map(function(k){
+      return '<a href="' + (IT[k][2] || '#') + '"' + (k === 'projects' ? ' class="on"' : '') + '><span class="mi">' + IT[k][0] + '</span>' + IT[k][1] + '</a>';
+    }).join('') + '</div>';
+  }).join('');
+
+  /* ---------- 狀態 ---------- */
+  var st = {
+    view: P.get('view') === 'table' ? 'table' : 'card',     // usePersistedViewMode 預設 card
+    std: P.get('std') || 'all', lvl: P.get('lvl') || 'all', q: P.get('q') || '',
+    page: 0, menu: P.get('menu') || null
+  };
+  var PER_PAGE = 12;
+  var stdSel = document.getElementById('std'), lvlSel = document.getElementById('lvl'), lvlWrap = document.getElementById('lvlWrap'), qIn = document.getElementById('q');
+  qIn.value = st.q;
+
+  function sorted(){ return window.PROJECTS.slice().sort(function(a,b){ return b.lastModified - a.lastModified; }); }
+  function renderFilters(){
+    var types = [];
+    window.PROJECTS.forEach(function(p){ if (p.levelType && types.indexOf(p.levelType) < 0) types.push(p.levelType); });
+    types.sort();
+    if (st.std !== 'all' && types.indexOf(st.std) < 0) st.std = 'all';
+    stdSel.innerHTML = '<option value="all">All Standards</option>' + types.map(function(t){ return '<option value="' + t + '">' + t + '</option>'; }).join('');
+    stdSel.value = st.std;
+    var lv = [];
+    if (st.std !== 'all') window.PROJECTS.forEach(function(p){ if (p.levelType === st.std && p.level != null && lv.indexOf(String(p.level)) < 0) lv.push(String(p.level)); });
+    lv.sort(function(a,b){ return a - b; });
+    lvlWrap.hidden = !(st.std !== 'all' && lv.length);
+    lvlSel.innerHTML = '<option value="all">All Levels</option>' + lv.map(function(v){ return '<option value="' + v + '">' + esc((FILTER_NAMES[st.std] || {})[v] || v) + '</option>'; }).join('');
+    lvlSel.value = lv.indexOf(st.lvl) >= 0 ? st.lvl : 'all';
+  }
+  function filtered(){
+    var r = sorted();
+    if (st.std !== 'all') { r = r.filter(function(p){ return p.levelType === st.std; }); if (st.lvl !== 'all') r = r.filter(function(p){ return String(p.level) === st.lvl; }); }
+    if (st.q) { var q = st.q.toLowerCase(); r = r.filter(function(p){ return (p.name || '').toLowerCase().indexOf(q) >= 0; }); }
+    return r;
+  }
+  function menuHtml(p){
+    var ex = p.exported ? '<div class="it" data-act="export"><span class="mi">download</span>Export</div>' : '';
+    var ed = '<div class="it" data-act="edit"><span class="mi">edit</span>Edit</div>';
+    var cl = '<div class="it" data-act="clone"><span class="mi">content_copy</span>Clone</div>';
+    var de = '<div class="it del" data-act="delete"><span class="mi">delete</span>Delete</div>';
+    // 卡片：Edit, Export, Clone, (Create Exam 只有 isDahuaAdmin), Delete；列表：Export, Edit, Clone, Delete
+    return '<div class="menu" role="menu">' + (st.view === 'card' ? ed + ex + cl + de : ex + ed + cl + de) + '</div>';
+  }
+  function cardHtml(p){
+    var qb = p.questionBanks.length, pr = p.practices.length;
+    return '<div class="pcard" data-id="' + p.id + '">' +
+      '<div class="hd" data-open><div class="top"><div class="tl"><div class="fic"><span class="mi">folder</span></div><div class="nm">' + esc(p.name || 'Untitled') + '</div></div>' +
+      '<button class="ibtn" data-more aria-label="More actions"><span class="mi">more_vert</span></button></div>' +
+      '<div class="tags-wrap" style="margin-top:8px">' + tagsHtml(p) + '</div></div>' +
+      '<div class="bd"><div class="stat"><span class="mi" style="color:var(--g600)">quiz</span>' + qb + ' Question ' + (qb === 1 ? 'Bank' : 'Banks') + '</div>' +
+      '<div class="stat"><span class="mi" style="color:var(--purple600)">assignment</span>' + pr + ' ' + (pr === 1 ? 'Practice' : 'Practices') + '</div></div>' +
+      '<div class="ft"><button class="btn outp" data-open>View Details<span class="mi">arrow_forward</span></button></div>' +
+      (st.menu === p.id ? menuHtml(p) : '') + '</div>';
+  }
+  function rowHtml(p){
+    return '<div class="prow" data-id="' + p.id + '" data-open>' +
+      '<div class="mainc"><div class="avt"><span class="mi">folder</span></div>' +
+      '<div class="txt"><div class="nm">' + esc(p.name || 'Untitled') + '</div>' + tagsHtml(p) + '</div>' +
+      '<div class="cnts"><div class="cnt" style="color:var(--g600)"><span class="mi">menu_book</span>' + p.questionBanks.length + '</div>' +
+      '<div class="cnt" style="color:var(--purple-main)"><span class="mi">assignment</span>' + p.practices.length + '</div></div></div>' +
+      '<div class="acts"><button class="ibtn" data-more aria-label="More actions"><span class="mi">more_vert</span></button></div>' +
+      (st.menu === p.id ? menuHtml(p) : '') + '</div>';
+  }
+  window.renderList = function(){
+    renderFilters();
+    document.querySelectorAll('.tgl button').forEach(function(b){ b.classList.toggle('on', b.dataset.view === st.view); b.setAttribute('aria-pressed', b.dataset.view === st.view); });
+    var rows = filtered(), list = document.getElementById('list');
+    if (!rows.length) {
+      var active = st.std !== 'all' || !!st.q;
+      list.innerHTML = '<div class="emptyc"><div class="img"><span class="mi">inventory_2</span></div><span class="t">No projects</span>' +
+        '<p class="d">' + (active ? 'No results match your current filters. Try clearing them.' : 'Create a project to see it here.') + '</p></div>';
+      return;
+    }
+    var pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+    if (st.page >= pages) st.page = pages - 1;
+    var pageRows = rows.slice(st.page * PER_PAGE, st.page * PER_PAGE + PER_PAGE);
+    var body = st.view === 'card' ? '<div class="grid">' + pageRows.map(cardHtml).join('') + '</div>' : '<div class="stack">' + pageRows.map(rowHtml).join('') + '</div>';
+    var pg = '<div class="pager"><button data-pg="' + (st.page - 1) + '"' + (st.page === 0 ? ' disabled' : '') + ' aria-label="Previous page"><span class="mi">chevron_left</span></button>';
+    for (var i = 0; i < pages; i++) pg += '<button data-pg="' + i + '"' + (i === st.page ? ' class="on"' : '') + '>' + (i + 1) + '</button>';
+    pg += '<button data-pg="' + (st.page + 1) + '"' + (st.page === pages - 1 ? ' disabled' : '') + ' aria-label="Next page"><span class="mi">chevron_right</span></button></div>';
+    list.innerHTML = body + pg;
+  };
+
+  /* ---------- 事件 ---------- */
+  document.querySelector('.tgl').addEventListener('click', function(e){ var b = e.target.closest('[data-view]'); if (!b) return; st.view = b.dataset.view; st.menu = null; window.renderList(); });
+  stdSel.addEventListener('change', function(){ st.std = stdSel.value; st.lvl = 'all'; st.page = 0; window.renderList(); });
+  lvlSel.addEventListener('change', function(){ st.lvl = lvlSel.value; st.page = 0; window.renderList(); });
+  qIn.addEventListener('input', function(){ st.q = qIn.value; st.page = 0; window.renderList(); });
+  document.addEventListener('click', function(e){
+    if (st.menu && !e.target.closest('.menu') && !e.target.closest('[data-more]')) { st.menu = null; window.renderList(); }
+  });
+  document.getElementById('list').addEventListener('click', function(e){
+    var b;
+    if ((b = e.target.closest('[data-pg]'))) { if (!b.disabled) { st.page = Number(b.dataset.pg); window.renderList(); } return; }
+    var host = e.target.closest('[data-id]'); if (!host) return;
+    var p = byId(host.dataset.id);
+    if (e.target.closest('[data-more]')) { e.stopPropagation(); st.menu = st.menu === p.id ? null : p.id; window.renderList(); return; }
+    if ((b = e.target.closest('[data-act]'))) {
+      e.stopPropagation(); st.menu = null; window.renderList();
+      if (b.dataset.act === 'clone') openClone(p, []);
+      else if (b.dataset.act === 'delete') { if (st.view === 'card') openDel(p); else { window.PROJECTS.splice(window.PROJECTS.indexOf(p), 1); window.renderList(); } }
+      // edit → /dashboard/projects/create/?sk=…&step=… ；export → 下載對話框（不畫）
+      return;
+    }
+    // data-open：router.push /dashboard/projects/detail/?sk=…（這裡不導頁）
+  });
+
+  /* ---------- Dialog 共用 ---------- */
+  function open(id){ document.getElementById(id).classList.add('open'); }
+  function close(id){ document.getElementById(id).classList.remove('open'); }
+  ['clOv','delOv'].forEach(function(id){
+    document.getElementById(id).addEventListener('click', function(e){ if (e.target.id === id || e.target.closest('[data-close]')) close(id); });
+  });
+
+  /* ---------- Clone Project ---------- */
+  var QB_DEPENDENT = ['QA','MULTIPLE_CHOICE'];
+  var LANG_OPTS = [['zh-CN','zh-CN (简体中文)'],['zh-TW','zh-TW (繁體中文)']];
+  var isChinese = function(t){ return t === 'zh-CN' || t === 'zh-TW' || t === 'zh-HK'; };
+  var cl = null;
+  function openClone(p, pick){
+    cl = { p:p, tl:p.targetLanguage || 'zh-CN', qbs:[], prs:[] };
+    pick.forEach(function(id){
+      if (p.practices.some(function(x){ return x.id === id; })) cl.prs.push(id);
+      else if (p.questionBanks.some(function(x){ return x.id === id; })) cl.qbs.push(id);
+    });
+    renderClone(); open('clOv');
+  }
+  function lockedQbs(){
+    var s = [];
+    cl.p.practices.forEach(function(x){ if (cl.prs.indexOf(x.id) >= 0 && QB_DEPENDENT.indexOf(x.type) >= 0 && x.questionsBankId && s.indexOf(x.questionsBankId) < 0) s.push(x.questionsBankId); });
+    return s;
+  }
+  var cbIcon = function(on){ return '<span class="cb' + (on ? ' on' : '') + '"><span class="mi">' + (on ? 'check_box' : 'check_box_outline_blank') + '</span></span>'; };
+  function renderClone(){
+    var p = cl.p, locked = lockedQbs();
+    var h = '<p class="body2 t2">You are about to clone <strong>' + esc(p.name || 'Untitled') + '</strong>. Select the target language and which linked content to clone along with it.</p>';
+    if (isChinese(p.targetLanguage)) {
+      h += '<div class="fld"><label class="fl" for="clTl">Target Language</label><div class="in"><select id="clTl">' +
+        LANG_OPTS.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === cl.tl ? ' selected' : '') + '>' + o[1] + (o[0] === p.targetLanguage ? ' (current)' : '') + '</option>'; }).join('') +
+        '</select><span class="mi caret">arrow_drop_down</span></div></div>';
+    } else {
+      h += '<div class="alert info"><span class="mi">info</span><div class="msg">Simplified/Traditional conversion is only available for Chinese projects. This bundle will be copied without language conversion.</div></div>';
+    }
+    if (p.questionBanks.length) {
+      h += '<div><div class="dvd"><span>Question Banks</span></div>' + p.questionBanks.map(function(qb){
+        var lk = locked.indexOf(qb.id) >= 0, on = lk || cl.qbs.indexOf(qb.id) >= 0;
+        return '<div class="fcl' + (lk ? ' dis' : '') + '" data-qb="' + qb.id + '" role="checkbox" aria-checked="' + on + '">' + cbIcon(on) +
+          '<span class="lab"><span class="body2">' + esc(qb.name) + '</span>' + (lk ? '<span class="chip out">Required by a selected practice</span>' : '') + '</span></div>';
+      }).join('') + '</div>';
+    }
+    if (p.practices.length) {
+      h += '<div><div class="dvd"><span>Practices</span></div>' + p.practices.map(function(x){
+        var on = cl.prs.indexOf(x.id) >= 0;
+        var multi = x.type === 'VOCABULARY' && x.projectIds && x.projectIds.length > 1;
+        return '<div><div class="fcl" data-pr="' + x.id + '" role="checkbox" aria-checked="' + on + '">' + cbIcon(on) +
+          '<span class="lab"><span class="body2">' + esc(x.name) + '</span><span class="chip out">' + x.type + '</span>' +
+          (multi ? '<span class="chip warnf">Multiple projects</span>' : '') + '</span></div>' +
+          (multi && on ? '<span class="warnnote">This practice links ' + x.projectIds.length + ' projects — all of them will be cloned and converted.</span>' : '') + '</div>';
+      }).join('') + '</div>';
+    }
+    document.getElementById('clBody').innerHTML = h;
+    var n = cl.prs.length + cl.qbs.concat(locked).filter(function(v,i,a){ return a.indexOf(v) === i; }).length;
+    document.getElementById('clOk').textContent = 'Clone Project' + (n ? ' + ' + n + ' items' : '');
+  }
+  document.getElementById('clBody').addEventListener('click', function(e){
+    var r = e.target.closest('.fcl'); if (!r || r.classList.contains('dis')) return;
+    var arr = r.dataset.qb ? cl.qbs : cl.prs, id = r.dataset.qb || r.dataset.pr, i = arr.indexOf(id);
+    if (i >= 0) arr.splice(i, 1); else arr.push(id);
+    renderClone();
+  });
+  document.getElementById('clBody').addEventListener('change', function(e){ if (e.target.id === 'clTl') cl.tl = e.target.value; });
+  document.getElementById('clOk').addEventListener('click', function(){
+    var total = 1 + cl.prs.length + cl.qbs.concat(lockedQbs()).filter(function(v,i,a){ return a.indexOf(v) === i; }).length;
+    close('clOv'); runProgress(total);
+  });
+
+  /* ---------- Cloning Project Bundle ---------- */
+  var pgBody = document.getElementById('pgBody'), pgOk = document.getElementById('pgOk'), timer = null;
+  function renderProgress(s){
+    var h = '';
+    if (s.mode === 'running') {
+      h = '<p class="body2 t2">Cloning in progress. This may take a moment for large bundles.</p>' +
+        '<div><div class="lp"><i style="width:' + s.progress + '%"></i></div><span class="cap t2">' + (s.started ? s.processed + '/' + s.total + ' items' : 'Starting...') + '</span></div>';
+    } else if (s.mode === 'lost') {
+      h = '<div class="alert error"><span class="mi">error</span><div class="msg">Lost connection while tracking progress. The clone may still be running — refresh the project list shortly.</div></div>';
+    } else if (s.mode === 'fatal') {
+      h = '<div class="alert error"><span class="mi">error</span><div class="msg">' + esc(s.message || 'Cloning failed.') + '</div></div>';
+    } else if (s.mode === 'done') {
+      h = '<div class="alert success"><span class="mi">check_circle</span><div class="msg">Cloned ' + s.cloned + ' item' + (s.cloned === 1 ? '' : 's') + ' successfully.</div></div>';
+    } else if (s.mode === 'failed') {
+      h = '<div class="alert warning"><span class="mi">warning</span><div class="msg">Cloned ' + s.cloned + ' item' + (s.cloned === 1 ? '' : 's') + '; ' + s.failed.length + ' failed.</div></div>';
+    }
+    // FAILED 狀態也可能帶 failedItems；這裡 fatal 不帶
+    if ((s.mode === 'failed' || s.mode === 'fatal') && s.failed && s.failed.length) {
+      h += '<div class="failed"><div class="sub2">Failed items</div>' + s.failed.map(function(f){ return '<span class="cap">' + esc(f[0]) + ': ' + esc(f[1]) + '</span>'; }).join('') + '</div>';
+    }
+    pgBody.innerHTML = h;
+    var done = s.mode !== 'running';
+    pgOk.disabled = !done; pgOk.textContent = done ? 'Close' : 'Cloning...';
+    open('pgOv');
+  }
+  function runProgress(total){
+    clearInterval(timer);
+    var s = { mode:'running', started:false, processed:0, total:total, progress:0 };
+    renderProgress(s);
+    timer = setInterval(function(){
+      s.started = true; s.processed += 1; s.progress = Math.round(s.processed / s.total * 100);
+      if (s.processed >= s.total) { clearInterval(timer); renderProgress({ mode:'done', cloned:total }); return; }
+      renderProgress(s);
+    }, 1000);
+  }
+  pgOk.addEventListener('click', function(){ close('pgOv'); window.renderList(); });   // 實際：重新抓清單
+
+  /* ---------- Delete ---------- */
+  var delP = null;
+  function openDel(p){ delP = p; open('delOv'); }
+  document.getElementById('delOk').addEventListener('click', function(){ if (delP) window.PROJECTS.splice(window.PROJECTS.indexOf(delP), 1); close('delOv'); window.renderList(); });
+
+  window.renderList();
+
+  /* ---------- 網址直接開狀態 ---------- */
+  var want;
+  if ((want = P.get('clone')) && byId(want)) openClone(byId(want), (P.get('pick') || '').split(',').filter(Boolean));
+  else if ((want = P.get('del')) && byId(want)) openDel(byId(want));
+  var prog = P.get('progress');
+  // 假設：複製 p1 ＋ 1 題庫 ＋ 4 練習＝6 項（clonedItems 是否含專案本身待確認）
+  if (prog === 'running') renderProgress({ mode:'running', started:true, processed:3, total:6, progress:50 });
+  else if (prog === 'done') renderProgress({ mode:'done', cloned:6 });
+  else if (prog === 'failed') renderProgress({ mode:'failed', cloned:4, failed:[['PRACTICE','Failed to convert practice content'],['QUESTIONS_BANK','Failed to copy questions']] });
+  else if (prog === 'fatal') renderProgress({ mode:'fatal', message:'', failed:[] });
+  else if (prog === 'lost') renderProgress({ mode:'lost' });
+
+  /* ---------- 底條：狀態連結 ---------- */
+  var LINKS = [
+    ['', '卡片（預設）'], ['?view=table', '列表'], ['?menu=p1', '卡片 ··· 選單'], ['?view=table&menu=p4', '列表 ··· 選單（有 Export）'],
+    ['?std=ACTFL&lvl=3', '篩選 Standard／Level'], ['?q=春', '搜尋'], ['?q=zzz', '搜尋無結果'], ['?empty=1', '沒有專案'],
+    ['?clone=p1', 'Clone'], ['?clone=p4&pick=pr42,pr43', 'Clone 題庫被鎖'], ['?clone=p2&pick=pr23', 'Clone Multiple projects'],
+    ['?progress=running', '進度 running'], ['?progress=done', '進度 done'], ['?progress=failed', '進度 failed'],
+    ['?progress=fatal', '進度 FAILED'], ['?progress=lost', '進度 斷線'], ['?del=p8', 'Delete 確認（卡片）']
+  ];
+  var cur = location.search;
+  document.getElementById('links').innerHTML = LINKS.map(function(l){
+    var href = l[0] || location.pathname.split('/').pop();
+    var isCur = cur === l[0] || decodeURIComponent(cur) === l[0];
+    return '<a href="' + esc(href) + '"' + (isCur ? ' class="cur"' : '') + '>' + l[1] + '</a>';
+  }).join(' · ');
+})();
+</script>
+</body>
+</html>
