@@ -10,7 +10,9 @@
 1. 先聽整篇（學生可以選要不要聽）
 2. 整篇唸一次
 3. 每句一個分數，平均是總分
-4. 哪句沒唸好，就單獨練那句
+4. 哪句沒唸好，就單獨練那句，或按 **Improve my score** 把沒唸好的句子依序練一輪
+
+兩種模式交卷後都到**統一結果頁**（九種練習共用）：左邊每句一列、右邊分數和三顆按鈕。
 
 兩種模式的學生端都換成學生端新樣式（跟 Free response、Comprehension Quiz Timer 新版同一套）。
 
@@ -24,7 +26,8 @@
 |---|---|
 | `teacher.html` | 老師端原型：Content → Edit Sentences → Settings 都能點 |
 | `student-whole-passage.html` | 學生端 Whole passage 原型。從開始到交卷都能點，有聲音（瀏覽器朗讀）和真的錄音；評分是假的 |
-| `student-sentence.html` | 學生端 Sentence 模式原型（流程照現在，換新樣式） |
+| `student-sentence.html` | 學生端 Sentence 模式原型（流程照現在，換新樣式；含 Improve my score） |
+| `student-result.html` | 統一結果頁原型。Sentence 模式交卷後到這頁；網址 `?type=` 可以換成其他練習看同一個版型 |
 | `mock.js`、`steps-content.js` | 原型用的假資料和老師端前兩步的畫面 |
 
 ## 名詞對照
@@ -36,7 +39,9 @@
 | 提詞機 | 新的 | 錄音時，高亮照 Speed 一句一句自己往前走 |
 | 句方塊 | 取代 `PracticeProgressBar` | 學生端頂列 1–N 的小方塊 |
 | 單練 | 新的 | 結果頁按 Practice，只練那一句 |
-| My last try | 新的 | 單練時放「整篇錄音裡這一句那段」 |
+| Improve my score | 新的 | 結果頁的主按鈕：依序只練 Need practice（80 分以下）的句子 |
+| 離開提醒 | 新的 | 結果頁還沒交就按左上返回箭頭時跳出的確認框 |
+| My recording（單練頁） | 新的 | 單練時放「上一次錄的這一句」（整篇錄音裡這一句那段，或上一次單練） |
 | V2 回饋 | `V2FeedbackPanel`、`StudentPitchChart`、`WordFeedback` | 結論、字數、分數、音高圖、詞卡 |
 | 統一結果頁 | 取代 `PracticeListMirroringCompleteCard` | 九種練習共用的整頁結果 |
 | 大面板 | 新的 | 學生端：頂列和內容合成的一張半透明白卡 |
@@ -67,9 +72,22 @@
 | 結果頁，第 4 句展開 | [`?screen=result&open=4`](student-whole-passage.html?screen=result&open=4) |
 | 單練第 4 句 | [`?screen=drill&s=4`](student-whole-passage.html?screen=drill&s=4) |
 | 單練新分數 | [`?screen=drill&s=4&d=scored`](student-whole-passage.html?screen=drill&s=4&d=scored) |
+| 結果頁，沒交就按返回 | [`?screen=result&leave=1`](student-whole-passage.html?screen=result&leave=1) |
+| Improve：第 1 句 | [`?screen=drill&improve=1`](student-whole-passage.html?screen=drill&improve=1) |
+| Improve：第 1 句評完（Next sentence） | [`?screen=drill&improve=1&d=scored`](student-whole-passage.html?screen=drill&improve=1&d=scored) |
+| Improve：最後一句評完（Back to result） | [`?screen=drill&improve=1&s=4&d=scored`](student-whole-passage.html?screen=drill&improve=1&s=4&d=scored) |
+| Improve 練完回結果頁 | [`?screen=result&improved=1`](student-whole-passage.html?screen=result&improved=1) |
 | 已交 | [`?screen=done`](student-whole-passage.html?screen=done) |
 
 學生端 Sentence：[`student-sentence.html?screen=practice&state=idle`](student-sentence.html?screen=practice&state=idle)，`state` 可以換成 `preparing`／`meaning`／`playing`／`recording`／`recorded`／`scoring`／`scored`（加 `&result=retry` 看 Try again!）。
+
+| 要看什麼 | 網址 |
+|---|---|
+| 結果頁 | [`student-result.html?type=cm`](student-result.html?type=cm) |
+| 結果頁，沒交就按返回 | [`student-result.html?type=cm&leave=1`](student-result.html?type=cm&leave=1) |
+| Improve：第 1 句 | [`student-sentence.html?screen=practice&state=playing&sent=3&improve=3,5,11`](student-sentence.html?screen=practice&state=playing&sent=3&improve=3,5,11) |
+| Improve：最後一句評完 | [`student-sentence.html?screen=practice&state=scored&result=ok&sent=11&improve=3,5,11`](student-sentence.html?screen=practice&state=scored&result=ok&sent=11&improve=3,5,11) |
+| Improve 練完回結果頁 | [`student-result.html?type=cm&improved=1`](student-result.html?type=cm&improved=1) |
 
 每個原型底下的深綠條都有每個狀態的捷徑。
 
@@ -128,32 +146,40 @@
   - **點句跳**：英文、中文都可以點任一句，從那句接著播（往前、往後都可以）；可以用鍵盤 Tab＋Enter。
   - **播放列**：左邊小標 PASSAGE（先聽英文時是 MEANING，藍色）→ 藍色播放鈕 48px（暫停／繼續／重播）→ 進度條 → 時間 → Speed、Voice（先聽英文時多一個 English first）。底下一顆 *Skip to reading*。
   - 播完自動進「輪到你」。
-  - 提示（課文卡左上，見第 11 節）：先聽英文是藍色 *Listen to the English meaning first. Tap a sentence to jump to it.*；聽中文是藍色 *Listen to the passage. Tap a sentence to jump to it.*
+  - 提示（課文卡左上，見第 12 節）：先聽英文是藍色 *Listen to the English meaning first. Tap a sentence to jump to it.*；聽中文**不放提示**。
 - **改哪裡**：`practice-content-list.js`、`message-list.js`
 
 ## 6 · 學生端 Whole passage：唸整篇
 
 - **現在**：一句錄一次；錄音中再按一次麥克風停。
 - **改成**：
-  - **輪到你**：標題 *Read the passage*；整篇不動；右上 *6 sentences · ~0:52*。珊瑚紅提示 *Tap the mic and read the whole passage.*；綠色麥克風（按下照現在倒數 3、2、1）＋ *Listen again*。
+  - **輪到你**：標題 *Read the passage*；整篇不動；右上 *6 sentences · ~0:52*。不放提示；綠色麥克風（按下照現在倒數 3、2、1）＋ *Listen again*。
   - **錄音中**：提詞機。高亮照 Speed 一句一句自己往前走（只亮、不出聲）。底部不是大圓麥克風，改成一條不能按的狀態條（淡紅底 `#FFF1F3`、紅點閃、Recording、秒數、跳動音條）＋唯一的珊瑚紅 **Stop**（高 52、圓角 16）。**按 Stop 停錄音**。不放提示。
-  - **錄好了**：綠色提示 *Play it back. Retry, or Submit to get your score.*；回聽、Retry、Submit。
+  - **錄好了**：不放提示；右上 *Recorded · 0:58*；回聽、Retry、Submit。
   - **評分中**：課文變淡；*Did you know?*；照現在蓋配對小遊戲（*Match the pairs while we score*／*The whole passage takes a little longer*）。
 - **改哪裡**：`practice-content-list.js`、`src/components/record-button/record-button.js`
 
-## 7 · 學生端 Whole passage：結果頁
+## 7 · 學生端：結果頁（兩種模式共用）
 
-- **現在**：每句當下出 V2 回饋，最後一張完成卡。
-- **改成**：統一結果頁（九種練習共用）。整頁一張白卡：左邊 230–300px 是摘要，右邊是清單；沒有頂列、沒有另外的完成卡。
-  - **左：摘要**
+- **現在**：Sentence 模式是每句當下出 V2 回饋，最後一張完成卡；Whole passage 沒有結果頁。
+- **改成**：統一結果頁（九種練習共用）。整頁一張白卡，沒有頂列、沒有另外的完成卡。Whole passage 評分完直接到這頁；Sentence 模式答完最後一句到這頁。
+  - **版面**：左邊是每句一列（清單），右邊 230–300px 是分數和按鈕。螢幕窄於 1100px 時改成上下一欄，分數在上。
+  - **左：每句一列**
+    - 標題列：最左邊一顆圓形返回箭頭（34px，白底、1.5px 線，`aria-label="Back to Assignment List"`）＋ RESULTS；右邊 *6 SENTENCES*。
+    - 分 Need practice（80 分以下，排前面、淡黃底 `#FFFBF0`）和 Done well 兩組。
+    - 每列：編號、句子、英文翻譯、分數、展開箭頭。分數 80 以上綠、60–79 黃、60 以下珊瑚紅；練過的句子分數前面一個 ↑。
+    - 句子少的時候，每列平均拉高、撐滿到卡片底部（內容在列裡上下置中）；句子多或展開一句時照常在卡片裡捲動。
+  - **右：分數和按鈕**（整組在欄裡上下置中）
     - 星星眼熊貓（`moscot/4.webp`）、橘色 CONTENT MIRRORING、練習名。
-    - **平均分數**：每句最新分數的平均。64px，80 以上綠、60–79 黃、60 以下珊瑚紅，底下寫 *AVERAGE SCORE*。
-    - *N Done well*／*N Need practice* 兩顆計數（80 分為界）。
-    - *Submit to Teacher*（按了變 *Sent to your teacher*）、*Practice again*、*Back to Assignment List*。
-  - **右：每句一列**
-    - 標題 RESULTS · 6 SENTENCES；分 Need practice（排前面、淡黃底）和 Done well 兩組。
-    - 每列：編號、句子、英文翻譯、分數、展開箭頭。
-  - **Practice 鈕**：Need practice 的列上直接有 **Practice**；Done well 的要點開，才在展開區右下出現。次數用完變灰、不能按（第 9 節）。
+    - **平均分數**：每句最新分數的平均。64px，照分數上色，底下寫 *AVERAGE SCORE*。
+    - *N Done well*／*N Need practice* 兩顆計數。
+    - 三顆按鈕，由上到下：
+      1. **Improve my score**：綠色主按鈕；有 Need practice 而且那些句子還有次數時才出現（第 9 節）。
+      2. **Submit to Teacher**：有 Improve 時是白底次按鈕，沒有 Improve 時變綠色主按鈕。按了變 *Sent to your teacher*。
+      3. **Practice again**：白底次按鈕，從頭再練一次。
+    - 原本的 *Back to Assignment List* 文字連結拿掉，改成左上的返回箭頭。
+  - **離開提醒**：還沒按 Submit to Teacher 就按返回箭頭，蓋一層半透明綠灰底，中間一張白卡：標題 *Leave without submitting to your teacher?*，兩顆按鈕 **Leave**（白底）／**Stay**（綠色，預設焦點）。點底色或按 Esc＝Stay。已經交了就直接回列表，不跳。
+  - **Practice 鈕**：Need practice 的列上直接有 **Practice**；Done well 的要點開，才在展開區右下出現。次數用完變灰、不能按（第 10 節）。
   - **點開一句**：跟產品現在每句的 V2 回饋一樣。
     - 結論（Perfect!／Good job!／Try again!）＋字數（N words to correct／to review／not detected）＋ *N / 100*。
     - 每詞一欄＋音高圖：*Your recording* 實線、*Model pronunciation* 虛線，縱軸是 semitone。
@@ -167,28 +193,42 @@
 - **改成**：
   - **進入**：結果頁按 Practice。標題列 *Sentence 4 of 6*＋這一句的 *Attempt n / N*；底下 *Back to result*。整篇的錄音先收著，回結果頁還在。
   - **待錄**：
-    - 課文卡左上一顆 **Listen to the reader**（藍框鈕，放參考音）；右上 *Last score 60 /100*。
+    - 課文卡左上一顆 **My recording**（綠框鈕，放上一次錄的這一句：還沒單練過就是整篇錄音裡這一句那段）；右上 *Last score 60 /100*。播放中字換成 *Playing…*，再按一次停。
     - 中間是這一句的字（紅、黃、綠字色＋拼音），**不放狀態圓點、不放結論列、不放提示**。
-    - 錄音鈕底下一顆 **My last try**（綠框鈕，放整篇錄音裡這一句那段）。
-    - 兩顆同時只會放一個，按另一顆會停掉前一個。
-  - **錄音中／錄好了／評分中**：跟第 6 節一樣。
+    - 錄音鈕底下只有 *Tap to record this sentence*。
+  - **錄音中／評分中**：跟第 6 節一樣。**錄好了**不放提示。
   - **新分數**：
     - 標題列中間：*NEW SCORE*＋舊分數劃掉 → 新分數（Fredoka 56、照分數上色、彈出動畫）＋綠色 *+20*；跟右邊 Attempt 同一排，左邊不放標題。
     - 底下：音高圖（不選詞、不能點，沒有 *Tap a word for details.*）＋**一張詞卡，列出所有有錯的詞**（紅、灰、黃，照句子順序，虛線分隔）。沒有錯字就只有音高圖。
+    - 音高圖（＋詞卡）在標題列和底部按鈕之間上下置中；內容比空間高時從上往下排、可以捲。
     - 不放 Good job!／字數。
     - 底部 *Try again*（還有次數才有）＋ *Back to result*。
   - **回結果頁**：那句換成新分數（分數前面一個 ↑）、平均重算、分組跟著變。
 - **改哪裡**：`shared/mirroring-actions.js`、`shared/mirroring-average.js`（平均用每句最新分數）
 
-## 9 · 次數
+## 9 · 學生端：Improve my score（兩種模式）
+
+- **現在**：沒有。
+- **改成**：結果頁按 **Improve my score**，依序只練 Need practice 的句子（照結果頁清單的順序）；次數用完的句子跳過。
+  - **標題**：*Improve my score · 1 of N*（N＝這一輪要練幾句）。
+  - **每一句**：
+    - Whole passage：用第 8 節的單練畫面。
+    - Sentence：回到平常一句一句的作答頁（播 → 錄 → 送出 → V2 回饋），頂列句方塊只剩這一輪要練的句子。Attempt 從第一輪用掉的次數接著算。
+  - **評完**：後面還有句子，主按鈕是 **Next sentence**（接下一句）；最後一句是 **Back to result**。其他按鈕照平常：Whole passage 還有次數就有 *Try again*；Sentence 模式 Try again! 時只有 Redo，次數用完才放行。
+  - **中途停**：畫面上方 *Back to result*，按了停下回結果頁，已經練過的句子保留新分數。
+  - **回結果頁**：練過的句子換成新分數（↑）、平均重算、分組跟著變。還有 Need practice（而且有次數）就還有 Improve；全部 Done well 時 Improve 不出現，Submit to Teacher 變主按鈕。
+  - 結果頁每列上的 Practice 照舊保留（只練某一句）。
+- **改哪裡**：結果頁同第 7 節；Whole passage 單練同第 8 節；Sentence 模式 `practice-content-list.js`、`shared/mirroring-actions.js`（Next 換成 Next sentence／Back to result）
+
+## 10 · 次數
 
 - **單位**：每句各自計次，上限＝老師設的 Max tries。
-- **怎麼算**：每句已用次數＝整篇唸過的次數＋這句單練送出的次數。例：Max tries 3、整篇唸 1 次，每句還能單練 2 次。
-- **顯示**：聽、唸、結果頁的 Attempt 是整篇唸過幾次；單練頁的 Attempt 是這一句用了幾次。
-- **用完**：新分數頁不出現 Try again；結果頁那句的 Practice 變灰。
+- **怎麼算**：每句已用次數＝整篇唸過的次數＋這句單練送出的次數（Improve 練的也算）。例：Max tries 3、整篇唸 1 次，每句還能單練 2 次。
+- **顯示**：聽、唸、結果頁的 Attempt 是整篇唸過幾次；單練頁、Improve 頁的 Attempt 是這一句用了幾次。
+- **用完**：新分數頁不出現 Try again；結果頁那句的 Practice 變灰；Improve 跳過那句。
 - **結束**：結果頁隨時可以 Submit to Teacher，不擋還沒過的句子。
 
-## 10 · 學生端 Sentence 模式
+## 11 · 學生端 Sentence 模式
 
 - **流程、評分**：照現在。每句先播（Translation first 開著先英文）→ 錄 → 送出 → 當下出 V2 回饋 → Redo／Next；Try again! 時沒有 Next，次數用完才放行。
 - **改成新樣式**：
@@ -201,19 +241,18 @@
     | 先播英文 | 藍 | *Listen to the English meaning first.* |
     | 播中文 | 藍 | *Listen to the sentence.* |
     | 待錄、倒數 | 珊瑚紅 | *Tap the mic and repeat the sentence.* |
-    | 錄好了 | 綠 | *Play it back. Retry, or Submit to get your score.* |
-    | 準備中、錄音中、上傳、評分、評分後 | — | 不放 |
+    | 準備中、錄音中、錄好了、上傳、評分、評分後 | — | 不放 |
 
   - 錄音區原本那行重複的說明（*Listen & repeat the sentence.* 等）拿掉。
   - 錄音中：狀態條＋Stop（同第 6 節）。
-  - 結束：完成卡拿掉，接統一結果頁。
+  - 結束：完成卡拿掉，接統一結果頁（第 7 節）。
 - **改哪裡**：同第 3、4、6、7 節的檔
 
-## 11 · 提示的樣式（兩種模式共用）
+## 12 · 提示的樣式（兩種模式共用）
 
 - 一個圓形實心圖示（36px，底部 3px 深色）＋一句話（Nunito 800 15px）；淡色底＋1.5px 同色系框、圓角 16。
-- 顏色照動作：聽＝藍 `#2F80ED`、錄＝珊瑚紅 `#FF5A6E`、回聽／送出＝綠 `#12A150`。
-- 文字照第 5、6、10 節做。
+- 顏色照動作：聽＝藍 `#2F80ED`、錄＝珊瑚紅 `#FF5A6E`。
+- 哪些畫面有提示照第 5、6、11 節；沒寫的畫面不放。
 
 ---
 
@@ -229,32 +268,44 @@
 | # | 學生做什麼 | 畫面應該怎樣 |
 |---|---|---|
 | 5 | 打開 Whole passage 的練習 | 統一起始卡：橘色小標、Listen first 預設開 |
-| 6 | Translation First 開著，按 Start | 先整篇英文、一次亮一句、藍色提示；播完接中文 |
+| 6 | Translation First 開著，按 Start | 先整篇英文、一次亮一句、藍色提示；播完接中文，中文沒有提示 |
 | 7 | 聽中文時點第 2 句 | 從第 2 句接著播；頂列句方塊跟著走 |
-| 8 | 播完 | 「輪到你」：沒有句方塊；珊瑚紅提示 |
+| 8 | 播完 | 「輪到你」：沒有句方塊、沒有提示；右上句數和約幾分鐘 |
 | 9 | 按麥克風 | 3、2、1 → 高亮自己往前走；狀態條＋Stop |
-| 10 | Stop → Submit | 綠色提示＋Retry／Submit → 評分中蓋配對小遊戲 |
-| 11 | 評分完 | 整頁結果頁：平均、Done well／Need practice、每句一列；Need practice 在上面，有 Practice |
+| 10 | Stop → Submit | 錄好了沒有提示，Retry／Submit → 評分中蓋配對小遊戲 |
+| 11 | 評分完 | 整頁結果頁：左邊每句一列（Need practice 在上面，有 Practice）、右邊平均和三顆按鈕 Improve my score／Submit to Teacher／Practice again；句子少時列撐滿到底 |
 | 12 | 點開一句 Done well | 音高圖＋詞卡；展開區右下才有 Practice |
-| 13 | 第 4 句按 Practice | Attempt 1 / 3；Listen to the reader 在左上、My last try 在錄音鈕下；沒有圓點 |
-| 14 | 錄 → Submit | NEW SCORE 60 → 80 ＋20，跟 Attempt 2 / 3 同一排；音高圖＋所有錯字一張卡 |
+| 13 | 第 4 句按 Practice | Attempt 1 / 3；My recording 在課文卡左上；錄音鈕下只有 Tap to record this sentence；沒有圓點 |
+| 14 | 錄 → Submit | NEW SCORE 60 → 80 ＋20，跟 Attempt 2 / 3 同一排；音高圖＋所有錯字一張卡，上下置中 |
 | 15 | 再練到第 3 次 | 新分數頁沒有 Try again；回結果頁那句 Practice 變灰 |
 | 16 | Back to result | 那句新分數、平均重算 |
-| 17 | Submit to Teacher | 按鈕變 Sent to your teacher |
-| 18 | 打開 Sentence 模式的練習，進到待錄 | 頂列 18 個句方塊；句卡左上珊瑚紅提示；左欄可展開 |
-| 19 | Sentence 模式錄音中 | 狀態條＋Stop |
-| 20 | Sentence 模式答完最後一句 | 接統一結果頁，沒有完成卡 |
+| 17 | 回結果頁按 Improve my score | 標題 Improve my score · 1 of 2；只練 Need practice 的句子 |
+| 18 | 第 1 句評完 | 主按鈕 Next sentence；接第 2 句 |
+| 19 | 最後一句評完 → Back to result | 練過的句子 ↑ 新分數、平均重算；全部 Done well 時沒有 Improve，Submit to Teacher 變綠色 |
+| 20 | 還沒交，按左上返回箭頭 | 跳 Leave without submitting to your teacher?；Stay 關掉、Leave 回列表 |
+| 21 | Submit to Teacher | 按鈕變 Sent to your teacher；再按返回箭頭直接回列表 |
+| 22 | 打開 Sentence 模式的練習，進到待錄 | 頂列 18 個句方塊；句卡左上珊瑚紅提示；左欄可展開 |
+| 23 | Sentence 模式錄音中 | 狀態條＋Stop |
+| 24 | Sentence 模式錄好了 | 句卡沒有提示 |
+| 25 | Sentence 模式答完最後一句 | 接統一結果頁，沒有完成卡 |
+| 26 | Sentence 模式結果頁按 Improve my score | 回作答頁，只出 Need practice 的句子；頂列只剩那幾句的方塊；上方 Back to result |
+| 27 | 練完最後一句 → Back to result | 回結果頁，練過的句子 ↑ 新分數 |
 
 ## 要問後端
 
 1. **整篇一段錄音 → 每句一個分數**：後端能把整篇錄音按句切開、每句照現在的方式評嗎？還是前端錄的時候按句的時間切檔？現在上傳 `getUploadAudioSignedURL` 綁的是一句的 idx。卡住的：第 6、7 節。
 2. **單練寫回**：單練一句沿用現在的單句評分（綁 idx），新分數寫回同一個 idx，可以嗎？卡住的：第 8 節。
-3. **My last try**：要放整篇錄音裡那一句的那段。後端能回每句在整篇錄音裡的起訖秒數，或每句另存一個音檔嗎？卡住的：第 8 節。
+3. **單練頁的 My recording**：還沒單練過時，要放整篇錄音裡那一句的那段。後端能回每句在整篇錄音裡的起訖秒數，或每句另存一個音檔嗎？卡住的：第 8 節。
 4. **長度**：整篇大約 1 分鐘。上傳有沒有秒數或大小上限？評分要多久？卡住的：第 6 節。
 5. **音高圖**：整篇錄音也會產每句的 pitch 檔嗎？一句一個，還是整篇一個？卡住的：第 7 節。
 6. **老師看成績**：老師的 review 頁、成績頁，整篇模式要怎麼顯示（每句分數＋平均、單練過的句子）？
+7. **Improve 寫回**：Improve 練的句子跟單練一樣寫回同一個 idx 嗎？交卷後還能不能再練、改了分數老師看到哪一次？卡住的：第 9 節。
 
 ## 要問前端
 
-1. 錄音改成按 Stop 停：`record-button.js` 其他練習也在用，要只改 Content Mirroring，還是跟 Free response、Comprehension Quiz Timer 一起改？卡住的：第 6、10 節。
-2. 統一結果頁九種練習共用，跟其他練習一起做，還是 Content Mirroring 先上？卡住的：第 7、10 節。
+1. 錄音改成按 Stop 停：`record-button.js` 其他練習也在用，要只改 Content Mirroring，還是跟 Free response、Comprehension Quiz Timer 一起改？卡住的：第 6、11 節。
+2. 統一結果頁九種練習共用，跟其他練習一起做，還是 Content Mirroring 先上？其他練習的 Improve my score（重做錯題）還沒設計，原型上那顆按了不會動。卡住的：第 7、9、11 節。
+
+## 還沒定的
+
+- 重練後（單練、Improve）的新分數：現在原型是蓋掉舊分數；也可能改成取最高。改的話只影響第 7、8、9 節的分數顯示和平均。

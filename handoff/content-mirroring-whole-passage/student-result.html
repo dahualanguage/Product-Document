@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>統一結果頁 — v26 學生端提案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;700;800;900&family=Public+Sans:wght@400;500;600;700;800;900&family=Material+Icons+Round&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/student-shell.css">
+<!-- ===========================================================================
+   提案 —— 全部 practice 的統一結果頁（2026-11-24，使用者「用這個 token 設計全部的結果頁」）
+   token 跟 start-proposal.html 同一套（學生端設計系統：Fredoka＋Nunito、#12A150、20px 卡、toy press 按鈕、圖示花紋底、阿大）。
+   使用者定的三條：
+     ① 保留「學生自己按」Submit to Teacher（九種都有；唯一例外是 Comprehension Quiz 開 Timer——11/23 定按 Submit 就直接交，這裡顯示 Sent to your teacher）
+     ② 九種都有 Practice again
+     ③ 每題清單：每列一個分數，需要練習的排前面
+   2026-11-24 再改（使用者「需要有波型圖跟完整結果，最後不用熊貓」）：拿掉阿大；清單全部列出（Need practice／Done well 兩段）；
+     口說類每列一條「我的錄音」波形（播放鈕＋長條＋秒數＋原音），低分段標琥珀／紅；點一列展開完整結果（需要練習的預設展開）：
+     Mirroring＝每個字的分數＋一句提示；Scramble／Cloze＝第一次排的（錯的標紅）＋正確句＋試了幾次；選擇題＝你的答案／正確答案；
+     Building／Response／Open-ended／Open answer＝You said＋評分項目＋建議說法。
+   其他依 11/19 Design review：拿掉星星（Scramble、Building／Response 現行還有）；結果文案寫成「2 of 10 sentences need practice」這種白話。
+   分數三階色照 v23 spec §3.4：≥80 綠、60–79 琥珀、<60 珊瑚紅；口說類「需要練習」＝ <80，選擇類＝答錯，Scramble／Cloze＝沒有一次就對。
+   對照組：各練習基準檔的 ?screen=done（Content Mirroring 現行完成卡沒有清單；Open-ended 現行是蓋在練習上的對話框）。
+   網址參數：?type=cm|vm|vq|ss|sc|sb|sr|cq|oe · &all=1 清單全開 · &perfect=1 全部通過 · &submitted=1 已交 · &timer=1（cq）Timer 直接交
+   =========================================================================== -->
+<style>
+:root{
+  --green:#12A150; --green-d:#0B7A3B; --green-l:#DCF7E6; --green-ink:#0B5B30;
+  --gold:#FFC219; --gold-d:#E8A400; --coral:#FF5A6E; --coral-l:#FFE1E5;
+  --amber:#B77A00; --amber-l:#FFF1CF;
+  --ink:#243B2E; --ink-soft:#5B7266; --line:#E4EDE7;
+  --font-d:'Fredoka',system-ui,sans-serif; --font-b:'Nunito',system-ui,sans-serif;
+}
+.mainwrap .hdr{ display:none; }
+.stage{ position:relative; flex:1; min-height:0; overflow:auto; background:#E8EEF4 url('https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/vocab-practice-bg.svg') center/cover no-repeat; }
+.stage-in{ position:relative; min-height:100%; display:flex; align-items:flex-start; justify-content:center; padding:40px 24px 48px; }
+
+.rc{ width:min(1180px,100%); background:rgba(255,255,255,.95); backdrop-filter:blur(6px); border-radius:20px; padding:26px 30px 26px; position:relative; font-family:var(--font-b); color:var(--ink);
+  box-shadow:0 30px 70px -26px rgba(11,60,35,.7), inset 0 0 0 2px rgba(255,255,255,.6); animation:pop .6s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes pop{ from{ transform:scale(.85); opacity:0; } to{ transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce){ .rc, .rc .score b{ animation:none; } }
+.rc .grid{ display:grid; grid-template-columns:minmax(230px,300px) minmax(0,1fr); gap:24px; align-items:start; }
+.rc .sum{ position:sticky; top:0; text-align:center; padding-top:6px; }
+.rc .sum .acts{ margin-top:20px; }
+.rc .sum .mascot-r{ display:block; width:120px; height:120px; margin:0 auto 4px; filter:drop-shadow(0 10px 14px rgba(11,60,35,.25)); animation:popIn .7s .15s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes popIn{ from{ transform:scale(.6) rotate(-8deg); opacity:0; } to{ transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce){ .rc .sum .mascot-r{ animation:none; } }
+@media (max-width:1100px){ .rc .grid{ grid-template-columns:1fr; } .rc .sum{ position:static; } }
+/* 2026-12-02 使用者「有分數的改在右半邊」：寬螢幕左清單、右分數＋按鈕（DOM 仍是分數在前，窄螢幕分數在上） */
+@media (min-width:1101px){ .rc .grid{ grid-template-columns:minmax(0,1fr) minmax(230px,300px); } .rc .sum{ grid-column:2; grid-row:1; } .rc .list{ grid-column:1; grid-row:1; } }
+/* 2026-12-02 使用者「Back to Assignment List 改成小箭頭在左上方」：清單標題列最左邊；沒交就按 → 提醒框 */
+.rback{ all:unset; cursor:pointer; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#fff; color:var(--ink-soft); box-shadow:inset 0 0 0 1.5px var(--line); flex:none; } .rback .mi{ font-size:20px; } .rback:hover{ color:var(--ink); background:#F7FAF8; }
+.rback:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+.list h6 .hl{ display:flex; align-items:center; gap:10px; }
+.lvscrim{ position:absolute; inset:0; z-index:20; border-radius:20px; background:rgba(36,59,46,.45); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; }
+.lvbox{ width:min(380px,calc(100% - 40px)); border-radius:24px; background:#fff; padding:24px 22px 20px; text-align:center; box-shadow:0 30px 70px -26px rgba(11,60,35,.7); animation:pop .4s cubic-bezier(.34,1.56,.64,1) both; }
+.lvbox h3{ font-family:var(--font-d); font-weight:600; font-size:20px; line-height:1.3; color:var(--ink); }
+.lvbox .lvb{ display:flex; gap:10px; margin-top:18px; } .lvbox .btn{ height:48px; font-size:17px; }
+/* 2026-12-02 使用者「讓下排不要空格」：寬螢幕句子少時每列平均拉高撐滿清單；多的照常在卡裡捲；右欄內容上下置中 */
+@media (min-width:1101px){
+  .rc .list{ display:flex; flex-direction:column; }
+  .rc .list .rows{ flex:1 0 auto; display:flex; flex-direction:column; }
+  .rc .list .rows > .row{ flex:1 0 auto; align-content:center; } .rc .list .rows > .grp{ flex:none; }
+  .rc .sum{ display:flex; flex-direction:column; justify-content:safe center; }
+}
+
+.rc .top{ text-align:center; }
+.rc .mascot{ width:132px; height:132px; margin:-86px auto 0; display:block; filter:drop-shadow(0 10px 14px rgba(11,60,35,.3)); }
+.rc .tag{ display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 10px; border-radius:8px; font-size:11px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; margin-top:4px; }
+.rc .tag .mi{ font-size:15px; }
+.rc .proj{ font-size:14px; font-weight:800; color:var(--ink-soft); margin-top:8px; }
+.sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.rc h1{ font-family:var(--font-d); font-weight:700; font-size:30px; line-height:1.2; margin-top:2px; color:var(--ink); }
+
+/* 分數：大數字＋分母，三階色；底下兩顆計數 */
+.score{ display:flex; align-items:baseline; justify-content:center; gap:6px; margin-top:14px; }
+.score b{ font-family:var(--font-d); font-weight:700; font-size:64px; line-height:1; letter-spacing:-1px; animation:rise .7s .15s cubic-bezier(.34,1.56,.64,1) both; }
+.score span{ font-family:var(--font-d); font-weight:500; font-size:22px; color:var(--ink-soft); }
+@keyframes rise{ from{ transform:translateY(10px) scale(.9); opacity:0; } to{ transform:none; opacity:1; } }
+.score-lbl{ font-size:12px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-soft); margin-top:2px; }
+.c-good{ color:var(--green); } .c-mid{ color:var(--amber); } .c-low{ color:var(--coral); }
+.counts{ display:flex; justify-content:center; gap:10px; margin-top:16px; }
+.cnt{ display:flex; align-items:center; gap:8px; height:40px; padding:0 14px 0 8px; border-radius:14px; font-weight:800; font-size:14px; white-space:nowrap; }
+.rc .sum .counts{ flex-direction:column; align-items:stretch; } .rc .sum .cnt{ justify-content:flex-start; }
+.cnt .mi{ width:26px; height:26px; border-radius:9px; display:grid; place-items:center; font-size:16px; background:#fff; }
+.cnt.ok{ background:var(--green-l); color:var(--green-ink); } .cnt.ok .mi{ color:var(--green); }
+.cnt.np{ background:var(--amber-l); color:#7A5200; } .cnt.np .mi{ color:var(--amber); }
+
+/* 清單：需要練習的排前面，其他收在 Show all */
+.list{ margin-top:22px; }
+/* 2026-11-26 使用者「大容器不要上下移動」：結果卡固定撐滿場景，不跟著頁面捲；左欄（熊貓、分數、按鈕）不動，只有右邊每題清單在卡裡捲 */
+@media (min-width:1101px){
+  .stage{ overflow:hidden; }
+  .stage-in{ height:100%; min-height:0; align-items:stretch; padding:24px; }
+  .rc{ height:100%; display:flex; flex-direction:column; }
+  .rc .grid{ flex:1; min-height:0; grid-template-rows:minmax(0,1fr); align-items:stretch; }   /* 右欄要撐滿才會在卡裡捲，否則清單長到卡外（使用者「右邊爆版」） */
+  .rc .sum{ position:static; overflow:auto; }
+  .rc .list{ overflow:auto; min-height:0; height:100%; padding-right:6px; }
+  .rc .list h6{ position:sticky; top:0; z-index:2; background:rgba(255,255,255,.97); padding:4px 0 8px; margin-bottom:0; }
+}
+.list h6{ display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-soft); margin-bottom:8px; }
+.rows{ border-radius:16px; box-shadow:inset 0 0 0 1.5px var(--line); overflow:hidden; }
+.row{ display:flex; align-items:center; gap:12px; padding:11px 14px; }
+.row + .row{ border-top:1.5px solid var(--line); }
+.row.np{ background:#FFFBF0; }
+.row .n{ width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:12px; font-weight:900; background:#F1F5F2; color:var(--ink-soft); flex:none; }
+.row .tx{ flex:1; min-width:0; }
+.row .tx b{ display:block; font-size:15.5px; font-weight:800; color:var(--ink); }
+.row .tx small{ display:block; font-size:12.5px; font-weight:700; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chip{ min-width:48px; height:28px; padding:0 9px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:3px; font-family:var(--font-d); font-weight:600; font-size:15px; flex:none; }
+.chip .mi{ font-size:17px; }
+.chip.good{ background:var(--green-l); color:var(--green-d); } .chip.mid{ background:var(--amber-l); color:var(--amber); } .chip.low{ background:var(--coral-l); color:#D23A4E; }
+.row{ flex-wrap:wrap; cursor:pointer; } .row .cv{ font-size:20px; color:var(--ink-soft); flex:none; transition:transform .2s; } .row.open .cv{ transform:rotate(180deg); }
+.grp{ padding:8px 14px 6px; font-size:11.5px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-soft); background:#F7FAF8; }
+.row + .grp, .grp + .row{ border-top:1.5px solid var(--line); }
+/* 波形：我的錄音一條（播放鈕＋長條＋秒數），跟原句音檔並排 */
+.wv{ flex-basis:100%; display:flex; align-items:center; gap:10px; padding:2px 0 0 38px; }
+.wv .pl{ all:unset; cursor:pointer; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--green); color:#fff; box-shadow:inset 0 -2px 0 rgba(0,0,0,.16); flex:none; } .wv .pl .mi{ font-size:20px; }
+.wv .pl.model{ background:#fff; color:var(--green-d); box-shadow:inset 0 0 0 1.5px #BEEBCE; }
+.wv .bars{ flex:1; min-width:0; height:30px; display:flex; align-items:center; gap:2px; }
+.wv .bars i{ flex:1; max-width:4px; border-radius:2px; background:#A7DDBB; }
+.wv .bars i.lo{ background:#F6C36A; } .wv .bars i.bad{ background:#F79AA6; }
+.wv .t{ font-size:12px; font-weight:800; color:var(--ink-soft); font-variant-numeric:tabular-nums; flex:none; }
+/* 完整結果：展開後 */
+.det{ flex-basis:100%; margin:10px 0 2px 38px; padding:12px 14px; border-radius:14px; background:#fff; box-shadow:inset 0 0 0 1.5px var(--line); cursor:default; }
+.det .lb{ font-size:11.5px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px; }
+.det .lb + .lb, .det > div + .lb, .det > ul + .lb{ margin-top:12px; }
+.wds{ display:flex; flex-wrap:wrap; gap:6px; }
+.wd{ display:flex; flex-direction:column; align-items:center; padding:5px 9px 4px; border-radius:10px; min-width:46px; }
+.wd small{ font-size:11px; font-weight:700; opacity:.8; } .wd b{ font-size:17px; font-weight:800; } .wd em{ font-style:normal; font-family:var(--font-d); font-weight:600; font-size:13px; }
+.wd.good{ background:var(--green-l); color:var(--green-ink); } .wd.mid{ background:var(--amber-l); color:#7A5200; } .wd.low{ background:var(--coral-l); color:#B22D40; }
+.tip{ display:flex; gap:8px; align-items:flex-start; margin-top:10px; font-size:13.5px; font-weight:700; color:var(--ink); } .tip .mi{ font-size:18px; color:var(--amber); }
+.ans{ display:flex; align-items:center; gap:8px; font-size:15px; font-weight:800; padding:8px 10px; border-radius:10px; }
+.ans + .ans{ margin-top:6px; } .ans .mi{ font-size:18px; }
+.ans.bad{ background:var(--coral-l); color:#B22D40; } .ans.ok{ background:var(--green-l); color:var(--green-ink); }
+.said{ font-size:16px; font-weight:800; color:var(--ink); } .said small{ display:block; font-size:12.5px; font-weight:700; color:var(--ink-soft); }
+.chk{ list-style:none; display:flex; flex-direction:column; gap:4px; } .chk li{ display:flex; align-items:center; gap:6px; font-size:13.5px; font-weight:800; } .chk .mi{ font-size:18px; }
+.chk .cy{ color:var(--green-d); } .chk .cn{ color:#B22D40; }
+.tiles{ display:flex; flex-wrap:wrap; gap:5px; } .tiles span{ padding:5px 9px; border-radius:9px; font-size:15px; font-weight:800; background:#F1F5F2; } .tiles.bad span.x{ background:var(--coral-l); color:#B22D40; }
+.pc{ padding:16px; border:1px solid var(--divider); border-radius:16px; }
+.pc .cols{ display:flex; padding:0 20px 0 40px; margin-bottom:4px; }
+.pc .col{ flex:1; min-width:48px; text-align:center; cursor:pointer; padding:4px 0; border-radius:12px; transition:all .2s ease; }
+.pc .col + .col{ border-left:1px dashed var(--divider); }
+.pc .col .p{ display:block; color:var(--text2); font-size:14px; line-height:1.2; white-space:nowrap; }
+.pc .col .z{ font-weight:700; font-size:22px; line-height:1.2; }
+.pc .col .si{ display:flex; justify-content:center; margin-top:2px; }
+.sicon{ width:14px; height:14px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; } .sicon .mi{ font-size:10px; }
+.pc .plot{ display:flex; height:118px; }
+.pc .yax{ width:40px; flex:none; position:relative; font-size:11px; color:#666; }
+.pc .yax .tk{ position:absolute; right:6px; transform:translateY(-50%); }
+.pc .yax .lab{ position:absolute; left:0; top:50%; transform:translate(-30%,-50%) rotate(-90deg); font-size:11px; color:#666; }
+.pc svg{ flex:1; min-width:0; height:100%; display:block; }
+.pc .rpad{ width:20px; flex:none; }
+.pc .lg{ display:flex; justify-content:center; align-items:center; gap:24px; margin-top:8px; font-size:12px; color:var(--text2); }
+.pc .lg span{ display:flex; align-items:center; gap:8px; } .pc .lg .hint{ gap:4px; font-weight:600; } .pc .lg .hint .mi{ font-size:14px; }
+.pc .lg .solid{ width:24px; height:3px; background:#6b7280; border-radius:8px; } .pc .lg .dash{ width:24px; border-top:3px dashed #9ca3af; }
+.wf{ display:flex; border-radius:24px; border:1px solid #e5e7eb; padding:20px; background:#fff; }
+.wf .lc{ display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:100px; padding-right:24px; border-right:1px solid #e5e7eb; }
+.wf .lc .z{ font-weight:800; font-size:48px; line-height:1; } .wf .lc .z.good{ font-size:36px; }
+.wf .lc .p{ color:#9ca3af; font-size:15px; font-weight:600; margin-top:4px; } .wf .lc .p.good{ font-size:13px; }
+.wf .cmp{ margin-top:12px; border-radius:16px; font-weight:700; font-size:12px; padding:6px 16px; display:inline-flex; align-items:center; gap:6px; line-height:1.7; } .wf .cmp .mi{ font-size:18px; }
+.wf .wrc{ flex:1; padding-left:20px; display:flex; gap:16px; }
+.wf .tc{ background:#f8fafc; border-radius:16px; padding:16px; flex:1; border:1px solid #e5e7eb; }
+.wf .tc .h{ font-weight:700; font-size:13px; margin-bottom:8px; }
+.wf .tc .two{ display:flex; gap:12px; } .wf .tc .two > div{ flex:1; display:flex; flex-direction:column; align-items:center; }
+.wf .tc .two .vd{ flex:0 0 1px !important; background:var(--divider); }
+.wf .tc .k{ font-size:11px; color:var(--text2); } .wf .tc .big{ font-weight:800; font-size:28px; margin-bottom:4px; line-height:1.5; } .wf .tc .cap{ font-weight:600; font-size:11px; margin-top:4px; }
+.wf .tc .snd{ display:flex; justify-content:center; align-items:center; gap:4px; } .wf .tc .snd span{ font-weight:800; font-size:36px; color:#374151; line-height:1.5; } .wf .tc .snd .bad{ padding:2px 6px; border-radius:12px; }
+.wf .tc .hint{ font-size:12px; color:var(--text2); text-align:center; margin-top:8px; }
+.wf .st{ display:flex; align-items:center; gap:16px; flex:1; padding:8px; }
+.wf .st .c{ border-radius:50%; display:flex; align-items:center; justify-content:center; flex:none; }
+.wf .st .a{ font-weight:700; font-size:16px; } .wf .st .b{ color:var(--text2); font-size:13px; }
+.det{ box-sizing:border-box; flex:0 0 calc(100% - 38px); max-width:calc(100% - 38px); min-width:0; }   /* 2026-11-24：展開區被裁掉（使用者「卡住了」）——寬度扣掉左邊縮排 */
+.det .pc, .det .wf, .det .wf .wrc{ min-width:0; } .det .pc .col{ min-width:0; } .det .pc .col .z{ font-size:20px; } .det .pc .col .p{ white-space:normal; font-size:12px; }
+.det .wf .wrc{ flex-wrap:wrap; } .det .wf .tc{ min-width:220px; }
+.det .pc{ background:#fff; } .det .wf{ margin-top:10px; padding:16px; border-radius:18px; }
+.det .wf .lc .z{ font-size:40px; }
+.more{ all:unset; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; width:100%; padding:10px 0 0; font-size:13.5px; font-weight:800; color:var(--green-d); }
+.more .mi{ font-size:18px; }
+
+/* 按鈕：Submit to Teacher 主、Practice again 次、回列表文字 */
+.acts{ display:flex; flex-direction:column; gap:10px; margin-top:22px; }
+.btn{ all:unset; box-sizing:border-box; cursor:pointer; width:100%; height:54px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; font-family:var(--font-d); font-weight:600; font-size:19px; transition:transform .18s cubic-bezier(.34,1.56,.64,1); }
+.btn .mi{ font-size:22px; }
+.btn.pri{ background:linear-gradient(180deg,#20B95F,#12A150); color:#fff; box-shadow:inset 0 -3px 0 rgba(0,0,0,.16), 0 12px 22px -12px rgba(18,161,80,.9); }
+.btn.sec{ background:#fff; color:var(--green-d); box-shadow:inset 0 0 0 2px #BEEBCE, inset 0 -3px 0 rgba(11,91,48,.12); }
+.btn:hover{ transform:translateY(-3px); } .btn:active{ transform:translateY(1px); }
+.sent{ height:54px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--green-l); color:var(--green-ink); font-family:var(--font-d); font-weight:600; font-size:18px; }
+.sent .mi{ font-size:22px; color:var(--green); }
+.back{ all:unset; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; margin-top:4px; font-size:14px; font-weight:800; color:var(--ink-soft); }
+.back .mi{ font-size:18px; }
+.btn:focus-visible, .back:focus-visible, .more:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+/* 2026-12-02 Open answer 三關檢查（Comprehension Quiz Timer） */
+.chip.pf{ gap:6px; font-family:var(--font-b); font-weight:900; font-size:13px; } .chip.pf i{ font-style:normal; font-family:var(--font-d); font-weight:600; font-size:15px; opacity:.85; }
+.pipe{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-bottom:12px; }
+.pipe .ck{ display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 10px 0 6px; border-radius:9px; font-size:13px; font-weight:800; }
+.pipe .ck .mi{ font-size:17px; }
+.pipe .ck.ok{ background:var(--green-l); color:var(--green-ink); } .pipe .ck.ok .mi{ color:var(--green); }
+.pipe .ck.no{ background:var(--coral-l); color:#B22D40; } .pipe .ck.no .mi{ color:var(--coral); }
+.pipe .ck.skip{ background:#F1F5F2; color:#A3B5AA; }
+.pipe .ar{ font-size:18px; color:#C9D6CE; }
+.gx{ color:#B22D40; text-decoration:underline wavy #FF5A6E; text-underline-offset:4px; }
+.expl{ font-size:14.5px; font-weight:700; color:var(--ink); line-height:1.55; padding:10px 12px; border-radius:12px; background:#F7FAF8; box-shadow:inset 0 0 0 1.5px var(--line); }
+.said.fix b{ color:var(--green-d); }
+.acts2{ display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap; }
+.mini{ display:inline-flex; align-items:center; gap:6px; height:38px; padding:0 16px 0 12px; border-radius:12px; font-family:var(--font-b); font-weight:900; font-size:14px; text-decoration:none; }
+.mini .mi{ font-size:19px; }
+.mini.pri{ background:linear-gradient(180deg,#20B95F,#12A150); color:#fff; box-shadow:inset 0 -3px 0 rgba(0,0,0,.16); }
+.mini.sec{ background:#fff; color:var(--green-d); box-shadow:inset 0 0 0 1.5px #BEEBCE, 0 3px 0 rgba(11,91,48,.08); }
+.mini:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
+.note.ok{ display:inline-flex; align-items:center; gap:4px; margin-top:10px; font-size:13px; font-weight:800; color:var(--green-d); } .note .mi{ font-size:16px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="logo"><img src="https://project-logeg.vercel.app/specs/chinese-modules/assets/dh_single.png" alt="" onerror="this.style.display='none'"></span><b>DAHUA AI</b></div>
+    <nav class="nav">
+      <a href="#"><span class="ic"><span class="mi">home</span></span>Home</a>
+      <a href="#"><span class="ic"><span class="mi">emoji_events</span></span>Leaderboard</a>
+      <a href="#" class="on"><span class="ic"><span class="mi">edit_note</span></span>Assignment List</a>
+      <a href="#"><span class="ic"><span class="mi">history</span></span>History</a>
+      <a href="#"><span class="ic"><span class="mi">sports_esports</span></span>Word Game</a>
+    </nav>
+    <div class="grow"></div>
+    <div class="stats">
+      <div class="stat gold"><span class="mi">star</span><span class="col"><span class="k">Stars</span><span class="v">319</span></span></div>
+      <div class="stat coral"><span class="mi">favorite</span><span class="col"><span class="k">Hearts</span><span class="v">10</span></span></div>
+    </div>
+    <a class="report" href="#">Report Issue</a>
+  </aside>
+  <div class="mainwrap">
+    <div class="hdr"><div class="av">L</div></div>
+    <div class="stage"><div class="stage-in" id="area"></div></div>
+  </div>
+</div>
+<div class="baseline"><span><a href="https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/index.html" class="bl-home" title="v26 總覽"><span class="mi">arrow_back</span>v26 總覽</a><b>交接包</b>　統一結果頁（九種練習共用；Content Mirroring 兩種模式交卷後都到這裡） · <a href="student-whole-passage.html">Whole passage ↗</a> · <a href="student-sentence.html">Sentence ↗</a></span><span id="devbar"></span></div>
+
+<script>
+const qs = new URLSearchParams(location.search);
+const TAG = {
+  mirroring: ['#FFEDE0', '#EA7A21', 'mic'], vocabulary: ['#E9F9EE', '#0B7A3B', 'menu_book'],
+  mc: ['#F0E9FF', '#7C3AED', 'check_circle'], qa: ['#E6F0FF', '#2563EB', 'forum'], sentence: ['#FCE7F3', '#BE185D', 'view_column'],
+};
+/* 項目：[中文, 拼音或英文, 分數（口說／Scramble）或 true/false（選擇題）] */
+const SENT = [['我每天早上七点起床。', 'wǒ měi tiān zǎo shàng qī diǎn qǐ chuáng.', 92], ['起床以后，我先刷牙、洗脸。', 'qǐ chuáng yǐ hòu, wǒ xiān shuā yá, xǐ liǎn.', 64], ['我早饭吃面包。', 'wǒ zǎo fàn chī miàn bāo.', 88], ['七点半，我骑自行车去学校。', 'qī diǎn bàn, wǒ qí zì xíng chē qù xué xiào.', 71], ['我家离学校不远。', 'wǒ jiā lí xué xiào bù yuǎn.', 95], ['我八点上课。', 'wǒ bā diǎn shàng kè.', 90], ['下午我去图书馆看书。', 'xià wǔ wǒ qù tú shū guǎn kàn shū.', 83], ['图书馆很大，也很安静。', 'tú shū guǎn hěn dà, yě hěn ān jìng.', 55], ['四点放学以后，我和同学一起打篮球。', 'sì diǎn fàng xué yǐ hòu, wǒ hé tóng xué yì qǐ dǎ lán qiú.', 86], ['我十一点睡觉。', 'wǒ shí yī diǎn shuì jiào.', 97]];
+const WORDS = [['起床', 'qǐ chuáng · get up', 92], ['早饭', 'zǎo fàn · breakfast', 85], ['学校', 'xué xiào · school', 68], ['图书馆', 'tú shū guǎn · library', 90], ['面包', 'miàn bāo · bread', 58], ['牛奶', 'niú nǎi · milk', 94], ['自行车', 'zì xíng chē · bicycle', 81], ['睡觉', 'shuì jiào · sleep', 88]];
+const VQ = [['起床', 'Chinese → Translation', true], ['面包', 'Image → Chinese', true], ['自行车', 'Image → Pinyin', false], ['学校', 'Translation → Chinese', false], ['早饭', 'Translation → Pinyin', true], ['图书馆', 'Audio → Translation', true], ['牛奶', 'Audio → Chinese', true], ['睡觉', 'Audio → Pinyin', true]];
+const CQ = [['我每天八点起床。', 'True / False', true], ['我早饭吃面包。', 'True / False', false], ['下午我去图书馆看书。', 'True / False', true], ['我几点起床？', 'Multiple choice', true], ['我早饭吃什么？', 'Multiple choice', true], ['下午我去哪里？', 'Multiple choice', false], ['我几点睡觉？', 'Multiple choice', true], ['他每天几点起床？', 'Open answer', 86], ['下午他去哪里？去做什么？', 'Open answer', 72]];
+const SCR = SENT.slice(0, 5).map(([a, b], k) => [a, b, [100, 60, 100, 100, 40][k]]);   // Scramble／Cloze：一次對 100、第二次 60、第三次 40（後端算法待確認）
+const PAT = [['起床以后，你做什么？', '我先刷牙，然后吃早饭。', 90], ['你家离学校远吗？', '我家离学校不远。', 66], ['你为什么喜欢中文课？', '因为中文老师说话很有意思。', 84], ['你下午去哪里？', '我下午去图书馆看书。', 78], ['你几点睡觉？', '我十一点睡觉。', 95]];
+const OE = [['小明每天几点起床？', 'Content Base', 94], ['小明早饭吃什么？', 'Content Base', 85], ['小明怎么去学校？', 'Content Base', 80], ['你每天几点起床？', 'Extension', 62], ['你早饭喜欢吃什么？', 'Extension', 59]];
+const P = {
+  cm: { name:'Content Mirroring', tag:'mirroring', unit:'sentence', items:SENT, lbl:'Average score' },
+  vm: { name:'Vocabulary Mirroring', tag:'vocabulary', unit:'word', items:WORDS, lbl:'Average score' },
+  vq: { name:'Vocabulary Quiz', tag:'vocabulary', unit:'question', items:VQ, lbl:'Score', quiz:true },
+  ss: { name:'Sentence Scramble', tag:'sentence', unit:'sentence', items:SCR, lbl:'Score' },
+  sc: { name:'Sentence Cloze', tag:'sentence', unit:'sentence', items:SCR, lbl:'Score' },
+  sb: { name:'Sentence Building', tag:'sentence', unit:'question', items:PAT, lbl:'Average score' },
+  sr: { name:'Sentence Response', tag:'sentence', unit:'question', items:PAT, lbl:'Average score' },
+  cq: { name:'Comprehension Quiz', tag:'mc', unit:'question', items:CQ, lbl:'Score', quiz:true },
+  oe: { name:'Open-ended Questions', tag:'qa', unit:'question', items:OE, lbl:'Average score' },
+};
+const type = P[qs.get('type')] ? qs.get('type') : 'cm';
+const S = { leave: qs.get('leave') === '1', sel: {}, open: new Set(), all: qs.get('all') === '1', perfect: qs.get('perfect') === '1', submitted: qs.get('submitted') === '1' || (type === 'cq' && qs.get('timer') === '1') };
+
+/* 波形（假資料：照分數決定長條高低與顏色；低分那段標琥珀／紅） */
+const seed = (k) => { let x = k * 9301 + 49297; return () => (x = (x * 9301 + 49297) % 233280) / 233280; };
+const wave = (r) => { const rnd = seed(r.k + 3), N = 46, badAt = r.v < 80 ? Math.floor(rnd() * 30) + 6 : -99;
+  const bars = Array.from({ length: N }, (_, i) => { const h = Math.round(6 + Math.abs(Math.sin(i / 3.1 + r.k)) * 18 + rnd() * 6); const cls = Math.abs(i - badAt) < 5 ? (r.v < 60 ? 'bad' : 'lo') : ''; return `<i class="${cls}" style="height:${h}px"></i>`; }).join('');
+  return `<div class="wv" data-stop="1"><button class="pl" type="button" aria-label="Play my recording"><span class="mi">play_arrow</span></button><span class="bars" aria-hidden="true">${bars}</span><span class="t">0:0${3 + (r.k % 5)}</span><button class="pl model" type="button" aria-label="Play the model"><span class="mi">volume_up</span></button></div>`; };
+/* 完整結果（假資料） */
+/* 斷詞照 v17 student-mock.js 的課文分詞 */
+const SEG = { '我每天早上七点起床。':'我 每天 早上 七点 起床', '起床以后，我先刷牙、洗脸。':'起床 以后 我 先 刷牙 洗脸', '我早饭吃面包。':'我 早饭 吃 面包', '七点半，我骑自行车去学校。':'七点半 我 骑 自行车 去 学校',
+  '我家离学校不远。':'我家 离 学校 不远', '我八点上课。':'我 八点 上课', '下午我去图书馆看书。':'下午 我 去 图书馆 看书', '图书馆很大，也很安静。':'图书馆 很大 也 很 安静', '四点放学以后，我和同学一起打篮球。':'四点 放学 以后 我 和 同学 一起 打篮球', '我十一点睡觉。':'我 十一点 睡觉' };
+const splitWords = (t) => (SEG[t] || t.replace(/[，。？、！]/g, '')).split(' ');
+/* 2026-11-24：口說類換成產品的音高圖（使用者「這種圖」）——照 content-mirroring.html 的 pitchChart／wordFeedback，資料假的 */
+const toneOf = (syl) => { const m = 'āēīōūǖ|áéíóúǘ|ǎěǐǒǔǚ|àèìòùǜ'.split('|'); for (let t = 0; t < 4; t++) if ([...syl].some(c => m[t].includes(c))) return t + 1; return 5; };
+const isHan = (c) => /[\u4e00-\u9fff]/.test(c);
+const buildCols = (r, words, pys) => { const syl = pys.replace(/[,.?!，。？]/g, ' ').split(/\s+/).filter(Boolean); let si = 0; const rnd = seed(r.k + 21);
+  const cols = words.map((w, wi) => { const n = [...w].filter(isHan).length, py = syl.slice(si, si + n); si += n;
+    const sc = Math.max(30, Math.min(100, Math.round(r.v + (rnd() - .5) * 26 - (r.np && wi === 1 ? 28 : 0))));
+    const color = r.np && wi === 1 && r.v < 60 ? 'grey' : sc >= 80 ? 'green' : sc >= 60 ? 'yellow' : 'red';
+    const rows = py.map((p, k) => { const tone = toneOf(p); const bad = color === 'red' && k === 0; return { py: p, tone, heard: bad ? (tone === 4 ? 2 : 4) : tone, toneBad: bad, rimeBad: color === 'yellow' && k === py.length - 1 }; });
+    return { word: w, pinyin: py.join(' '), color, rows }; });
+  return { cols }; };
+const spokenDetail = (r, words, pys) => { const sc = buildCols(r, words, pys); let sel = S.sel[r.k];
+  if (sel == null){ const f = ['red', 'grey', 'yellow'].map(k => sc.cols.findIndex(c => c.color === k)).find(i => i >= 0); sel = f == null ? null : f; }
+  return `${pitchChart(sc, sel, r.k)}${sel != null ? wordFeedback(sc.cols[sel]) : ''}`; };
+const SAID_PY = { '我七点起床。':'wǒ qī diǎn qǐ chuáng', '我喜欢面包。':'wǒ xǐ huan miàn bāo', '他七点起床。':'tā qī diǎn qǐ chuáng', '他去图书馆。':'tā qù tú shū guǎn', '我先刷牙，然后吃早饭。':'wǒ xiān shuā yá rán hòu chī zǎo fàn', '我家离学校不远。':'wǒ jiā lí xué xiào bù yuǎn', '因为中文老师说话很有意思。':'yīn wèi zhōng wén lǎo shī shuō huà hěn yǒu yì si', '我下午去图书馆看书。':'wǒ xià wǔ qù tú shū guǎn kàn shū', '我十一点睡觉。':'wǒ shí yī diǎn shuì jiào', '小明七点起床。':'xiǎo míng qī diǎn qǐ chuáng', '小明早饭吃面包。':'xiǎo míng zǎo fàn chī miàn bāo', '小明骑自行车去学校。':'xiǎo míng qí zì xíng chē qù xué xiào', '他七点起床。 ':'' };
+const SAID_SEG = { '我七点起床。':'我 七点 起床', '我喜欢面包。':'我 喜欢 面包', '他七点起床。':'他 七点 起床', '他去图书馆。':'他 去 图书馆', '我先刷牙，然后吃早饭。':'我 先 刷牙 然后 吃 早饭', '我家离学校不远。':'我家 离 学校 不远', '因为中文老师说话很有意思。':'因为 中文 老师 说话 很 有意思', '我下午去图书馆看书。':'我 下午 去 图书馆 看书', '我十一点睡觉。':'我 十一点 睡觉', '小明七点起床。':'小明 七点 起床', '小明早饭吃面包。':'小明 早饭 吃 面包', '小明骑自行车去学校。':'小明 骑 自行车 去 学校' };
+const detail = (r) => {
+  if (typeof r.v === 'object') return checkDetail(r);
+  if (type === 'cm') return spokenDetail(r, splitWords(r.a), r.b);
+  if (type === 'vm') return spokenDetail(r, [r.a], r.b.split('·')[0]);
+  if (['cm', 'vm'].includes(type)){ const ws = type === 'vm' ? [...r.a] : splitWords(r.a), rnd = seed(r.k + 11);
+    const sc = ws.map((w, i) => Math.max(35, Math.min(100, Math.round(r.v + (rnd() - .5) * 30 - (i === 1 && r.np ? 25 : 0)))));
+    const worst = sc.indexOf(Math.min(...sc));
+    return `<div class="lb">Each word</div><div class="wds">${ws.map((w, i) => `<span class="wd ${tier(sc[i])}"><b>${w}</b><em>${sc[i]}</em></span>`).join('')}</div>
+      ${r.np ? `<div class="tip"><span class="mi">lightbulb</span><span>“${ws[worst]}” — listen to the model and copy the tone.</span></div>` : ''}`; }
+  if (['ss', 'sc'].includes(type)){ const ws = splitWords(r.a), tries = r.v === 100 ? 1 : r.v === 60 ? 2 : 3, mine = r.v === 100 ? ws : [...ws].reverse();
+    return `${r.v < 100 ? `<div class="lb">Your first try</div><div class="tiles bad">${mine.map((w, i) => `<span class="${w !== ws[i] ? 'x' : ''}">${w}</span>`).join('')}</div>` : ''}<div class="lb">Correct sentence</div><div class="tiles">${ws.map(w => `<span>${w}</span>`).join('')}</div><div class="tip" style="color:var(--ink-soft)"><span class="mi" style="color:var(--ink-soft)">replay</span>${tries} ${tries === 1 ? 'try' : 'tries'}</div>`; }
+  if (typeof r.v === 'boolean'){ const ans = (QA[type] || {})[r.k] || ['', ''];
+    return `${r.v ? '' : `<div class="ans bad"><span class="mi">close</span>Your answer: ${ans[0]}</div>`}<div class="ans ok"><span class="mi">check</span>Correct answer: ${ans[1]}</div>`; }
+  const said = SAID[type]?.[r.k] || SAID2[type]?.[r.k] || r.b;
+  const chartHtml = SAID_SEG[said] ? spokenDetail(r, SAID_SEG[said].split(' '), SAID_PY[said]) : '';
+  return `<div class="lb">You said</div><div class="said">${said}</div>${chartHtml ? `<div style="margin-top:10px">${chartHtml}</div>` : ''}
+    <div class="lb">Your answer</div><ul class="chk"><li class="cy"><span class="mi">check_circle</span>Answered the question</li><li class="${r.np ? 'cn' : 'cy'}"><span class="mi">${r.np ? 'cancel' : 'check_circle'}</span>${r.np ? 'Grammar needs work' : 'Grammar on point'}</li></ul>
+    ${r.np ? `<div class="lb">Try saying it like this</div><div class="said">${SUG[type]?.[r.k] || r.b}</div>` : ''}`;
+};
+const SAID2 = { oe:{ 0:'小明七点起床。', 1:'小明早饭吃面包。', 2:'小明骑自行车去学校。' } };
+const QA = { vq:{ 2:['zì xíng chè', 'zì xíng chē'], 3:['图书馆', '学校'] }, cq:{ 1:['False', 'True'], 5:['学校', '图书馆'] } };
+const SAID = { oe:{ 3:'我七点起床。', 4:'我喜欢面包。' }, cq:{ 7:'他七点起床。', 8:'他去图书馆。' } };
+const SUG = { oe:{ 3:'我每天早上七点起床。', 4:'我早饭喜欢吃面包。' }, cq:{ 8:'下午他去图书馆看书。' } };
+/* 2026-11-30 v18 學生端（../v18-open-ended-generate/student-proposal.html）交卷後接過來：&v18=1 換成 v18 的五題——只剩 Extension 不掛標籤、名稱 Free response */
+if (qs.get('v18') === '1' && type === 'oe'){
+  P.oe.name = 'Free response';
+  P.oe.items.splice(0, 5, ['你每天几点起床？', '', 94], ['放学以后你常常做什么？', '', 85], ['你周末做什么？', '', 80], ['你喜欢什么运动？', '', 62], ['你家有几口人？', '', 59]);
+  Object.assign(SAID2.oe, { 0:'我每天七点起床。', 1:'放学以后我打篮球。', 2:'我周末去公园。' });
+  Object.assign(SAID.oe, { 3:'我喜欢打篮球。', 4:'我家有四口人。' });
+  Object.assign(SUG.oe, { 3:'我最喜欢的运动是打篮球。', 4:'我家有四口人：爸爸、妈妈、哥哥和我。' });
+  Object.assign(SAID_SEG, { '我每天七点起床。':'我 每天 七点 起床', '放学以后我打篮球。':'放学 以后 我 打 篮球', '我周末去公园。':'我 周末 去 公园', '我喜欢打篮球。':'我 喜欢 打 篮球', '我家有四口人。':'我家 有 四 口 人' });
+  Object.assign(SAID_PY, { '我每天七点起床。':'wǒ měi tiān qī diǎn qǐ chuáng', '放学以后我打篮球。':'fàng xué yǐ hòu wǒ dǎ lán qiú', '我周末去公园。':'wǒ zhōu mò qù gōng yuán', '我喜欢打篮球。':'wǒ xǐ huan dǎ lán qiú', '我家有四口人。':'wǒ jiā yǒu sì kǒu rén' });
+}
+const TONE_MARKS = { a: 'āáǎàa', e: 'ēéěèe', i: 'īíǐìi', o: 'ōóǒòo', u: 'ūúǔùu', ü: 'ǖǘǚǜü' };
+const applyTone = (py, tone) => {   // pinyin-utils.js applyTone
+  const idx = tone === 5 ? 4 : tone - 1; const entries = Object.entries(TONE_MARKS);
+  const base = py.replace(/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/g, (c) => { const f = entries.find(([, m]) => m.includes(c)); return f ? f[0] : c; });
+  for (const v of ['a', 'e', 'ou', 'o', 'i', 'u', 'ü']) { const pos = base.indexOf(v); if (pos < 0) continue; const marks = TONE_MARKS[base[pos]]; return marks ? base.slice(0, pos) + marks[idx] + base.slice(pos + 1) : base; }
+  return base;
+};
+const INITIALS = ['zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'r', 'z', 'c', 's', 'y', 'w'];
+const splitIR = (py) => { const f = INITIALS.find((i) => py.startsWith(i)); return f ? { initial: f, rime: py.slice(f.length) } : { initial: '', rime: py }; };
+const TONE_LABELS = { 1: 'Flat', 2: 'Rising', 3: 'Low', 4: 'Falling', 5: 'Neutral' };
+const COLOR = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', grey: '#9ca3af' };
+const SICON = { green: 'check', yellow: 'priority_high', red: 'close', grey: 'mic_off' };
+const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const contour = (tone, t) => ({ 1: 4, 2: -3 + 7 * t, 3: -1 - 6 * Math.sin(Math.PI * Math.min(1, t * 1.25)), 4: 6 - 10 * t, 5: -0.5 }[tone]);
+const pitchChart = (sc, sel, rk) => {
+  const n = sc.cols.length, needs = sc.cols.some((c) => c.color !== 'green');
+  const Y = (v) => 5 + (8 - v) / 16 * 108;   // plot 118px：上 5、下 5、domain -8…8
+  let model = '', stu = '';
+  sc.cols.forEach((c, ci) => {
+    const m = c.rows.length; let pathM = '', pathS = '';
+    c.rows.forEach((r, ri) => {
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, x = (ci + (ri + 0.08 + t * 0.84) / m) * 100;
+        const y = contour(r.tone, t); const ys = (r.toneBad ? contour(r.heard, t) : y + 0.7 * Math.sin((ci + ri + t) * 3)) - 0.4;
+        pathM += `${k || ri ? 'L' : 'M'}${x.toFixed(1)} ${Y(y).toFixed(1)} `;
+        pathS += `${k || ri ? 'L' : 'M'}${x.toFixed(1)} ${Y(ys).toFixed(1)} `;
+      }
+    });
+    model += `<path d="${pathM}" stroke="#9ca3af" stroke-width="2.5" stroke-dasharray="6 3" fill="none" vector-effect="non-scaling-stroke"/>`;
+    if (c.color !== 'grey') stu += `<path d="${pathS}" stroke="${COLOR[c.color]}" stroke-width="2.5" fill="none" vector-effect="non-scaling-stroke"/>`;
+  });
+  const W = n * 100;
+  const grid = [-8, -4, 0, 4, 8].map((v) => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ccc" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`).join('')
+    + Array.from({ length: n - 1 }, (_, i) => `<line x1="${(i + 1) * 100}" x2="${(i + 1) * 100}" y1="0" y2="118" stroke="#9ca3af" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`).join('');
+  const shade = sel == null ? '' : `${sel > 0 ? `<rect x="0" y="0" width="${sel * 100}" height="118" fill="#000" fill-opacity=".04"/>` : ''}<rect x="${sel * 100}" y="0" width="100" height="118" fill="${COLOR[sc.cols[sel].color]}" fill-opacity=".08"/>${sel < n - 1 ? `<rect x="${(sel + 1) * 100}" y="0" width="${(n - sel - 1) * 100}" height="118" fill="#000" fill-opacity=".04"/>` : ''}`;
+  return `<div class="pc">
+    <div class="cols">${sc.cols.map((c, i) => { const col = COLOR[c.color]; const on = sel === i;
+      return `<div class="col" data-word="${rk}|${i}" style="${on ? `background:${col}18;outline:2px solid ${col};` : ''}${sel != null && !on ? 'opacity:.4;' : ''}"><span class="p">${c.pinyin}</span><span class="z" style="color:${col}">${esc(c.word)}</span><div class="si"><span class="sicon" style="background:${col}"><span class="mi">${SICON[c.color]}</span></span></div></div>`; }).join('')}</div>
+    <div class="plot"><div class="yax">${[8, 4, 0, -4, -8].map((v) => `<span class="tk" style="top:${Y(v)}px">${v}</span>`).join('')}<span class="lab">semitone</span></div>
+      <svg viewBox="0 0 ${W} 118" preserveAspectRatio="none">${shade}${grid}${model}${stu}</svg><div class="rpad"></div></div>
+    <div class="lg">${needs ? '<span class="hint"><span class="mi">north_west</span>Tap a word for details.</span>' : ''}<span><i class="solid"></i>Your recording</span><span><i class="dash"></i>Model pronunciation</span></div>
+  </div>`;
+};
+
+const wordFeedback = (c) => {
+  const col = COLOR[c.color], skipped = c.color === 'grey', good = c.color === 'green';
+  const toneRows = c.rows.filter((r) => r.toneBad), soundRows = c.rows.filter((r) => r.rimeBad);
+  let right = '';
+  toneRows.forEach((r) => { right += `<div class="tc"><div class="h">Tone</div><div class="two">
+    <div><span class="k">Your tone</span><span class="big" style="color:#9ca3af">${applyTone(r.py, r.heard)}</span>${arrow(r.heard, '#9ca3af')}<span class="cap" style="color:#9ca3af">Tone ${r.heard} · ${TONE_LABELS[r.heard]}</span></div>
+    <div class="vd"></div>
+    <div><span class="k">Target tone</span><span class="big" style="color:#EF4444">${r.py}</span>${arrow(r.tone, '#EF4444')}<span class="cap" style="color:#EF4444">Tone ${r.tone} · ${TONE_LABELS[r.tone]}</span></div></div></div>`; });
+  if (soundRows.length) {
+    const bad = soundRows.map((r) => `"${splitIR(r.py).rime}"`);
+    right += `<div class="tc"><div class="h">Sounds</div><div class="snd">${c.rows.map((r) => { const { initial, rime } = splitIR(r.py);
+      return `<span style="display:flex;gap:2px">${initial ? `<span>${initial}</span>` : ''}<span class="${r.rimeBad ? 'bad' : ''}" style="${r.rimeBad ? `color:${col};background:${col}15` : ''}">${rime}</span></span>`; }).join('')}</div><div class="hint">Focus on ${bad.join(' and ')}.</div></div>`;
+  }
+  if (skipped) right += `<div class="st"><span class="c" style="width:48px;height:48px;background:#f1f5f9"><span class="mi" style="font-size:24px;color:#9ca3af">mic_off</span></span><div><div class="a">Word not detected</div><div class="b">Try saying it clearly.</div></div></div>`;
+  if (good) right += `<div class="st"><span class="c" style="width:40px;height:40px;background:#f0fdf4"><span class="mi" style="font-size:24px;color:#22C55E">check_circle</span></span><div style="color:#059669;font-size:14px;font-weight:600">Great pronunciation!</div></div>`;
+  return `<div class="wf"><div class="lc">
+      <span class="z ${good ? 'good' : ''}" style="color:${skipped ? '#9ca3af' : col}">${esc(c.word)}</span><span class="p ${good ? 'good' : ''}">${c.pinyin}</span>
+      <button class="cmp" style="background:${skipped ? '#f0fdf4' : col + '12'};color:${skipped ? '#22C55E' : col}"><span class="mi">${skipped ? 'volume_up' : 'play_arrow'}</span>${skipped ? 'Listen again' : 'Compare'}</button>
+    </div><div class="wrc">${right}</div></div>`;
+};
+const ARROWS = { 1: 'M6 10 L34 10', 2: 'M6 16 L34 4', 3: 'M6 4 C14 18, 26 18, 34 8', 4: 'M6 4 L34 16', 5: 'M6 11 L34 11' };
+const arrow = (t, c) => `<svg width="40" height="20" viewBox="0 0 40 20" fill="none"><defs><marker id="ta${t}${c.slice(1)}" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5" fill="${c}"/></marker></defs><path d="${ARROWS[t]}" stroke="${c}" stroke-width="2" stroke-linecap="round" fill="none" marker-end="url(#ta${t}${c.slice(1)})"/></svg>`;
+
+const tier = (s) => s >= 80 ? 'good' : s >= 60 ? 'mid' : 'low';
+/* ===== 2026-12-02 Comprehension Quiz Timer：Open answer 改成三關檢查（Answer → Grammar → Pronunciation，照順序、哪關沒過就停）
+   通過 100、沒過 0；Redo／跟讀通過最多 90（老師在 Timer 卡設，預設 90），保留最高分。只顯示第一個沒過的那關。
+   demo：&fail=answer|grammar|pron 第 9 題沒過在哪一關（預設 grammar）；&redo=pass 第 9 題重做通過（90） ===== */
+const CHECKS = type === 'cq' && qs.get('timer') === '1';
+const CAP = 90, T = 'https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/timer-proposal.html';
+/* 2026-12-02 使用者「三種沒過的情境都要在 demo 出現」：Open answer 四題——Q8 通過、Q9 Answer 沒過、Q10 Grammar 沒過、Q11 Pronunciation 沒過；
+   &fixed=answer|grammar|pron（可多個，逗號）＝那題跟讀／Redo 通過，換成 Pass 90 */
+const OEQ = [
+  { k: 7, q: '他每天几点起床？', pass: true, said: '他每天七点起床。', seg: '他 每天 七点 起床', py: 'tā měi tiān qī diǎn qǐ chuáng' },
+  { k: 8, q: '下午他去哪里？去做什么？', fail: 'answer', said: '下午他很忙。', need: ['Say where he goes in the afternoon', 'Say what he does there'], ok: '下午他去图书馆看书。', okpy: 'xià wǔ tā qù tú shū guǎn kàn shū', seg: '下午 他 去 图书馆 看书', py: 'xià wǔ tā qù tú shū guǎn kàn shū' },
+  { k: 9, q: '他早饭吃什么？', fail: 'grammar', said: '他吃早饭面包。', wrong: '他<span class="gx">吃早饭面包</span>。', expl: 'Put what he eats right after <b>吃</b>: say <b>早饭吃面包</b> (eats bread for breakfast), not 吃早饭面包.', ok: '他早饭<b>吃面包</b>。', okpy: 'tā zǎo fàn chī miàn bāo', seg: '他 早饭 吃 面包', py: 'tā zǎo fàn chī miàn bāo' },
+  { k: 10, q: '晚上他几点睡觉？', fail: 'pron', said: '他晚上十一点睡觉。', seg: '他 晚上 十一点 睡觉', py: 'tā wǎn shang shí yī diǎn shuì jiào' },
+];
+if (CHECKS){
+  const fixed = (qs.get('fixed') || '').split(',');
+  OEQ.forEach((o) => { P.cq.items[o.k] = [o.q, 'Open answer', o.pass ? { pass: true, sc: 100, o } : fixed.includes(o.fail) ? { pass: true, sc: CAP, redo: true, o } : { pass: false, sc: 0, fail: o.fail, o }];
+    SAID_SEG[o.said] = o.seg; SAID_PY[o.said] = o.py; });
+}
+const CHK = [['answer', 'Answer'], ['grammar', 'Grammar'], ['pron', 'Pronunciation']];
+const pipe = (v) => { const f = v.pass ? -1 : CHK.findIndex(([k]) => k === v.fail);
+  return `<div class="pipe">${CHK.map(([k, l], i) => { const st = v.pass || i < f ? 'ok' : i === f ? 'no' : 'skip';
+    return `<span class="ck ${st}"><span class="mi">${st === 'ok' ? 'check_circle' : st === 'no' ? 'cancel' : 'remove_circle_outline'}</span>${l}</span>`; }).join('<span class="ar mi">chevron_right</span>')}</div>`; };
+const checkDetail = (r) => { const v = r.v, o = v.o;
+  const said = v.redo ? (o.fail === 'pron' ? o.said : o.ok.replace(/<\/?b>/g, '')) : o.said;
+  const chart = (np) => SAID_SEG[said] ? `<div style="margin-top:10px">${spokenDetail({ k: r.k, v: np ? 55 : 95, np }, SAID_SEG[said].split(' '), SAID_PY[said])}</div>` : '';
+  const say = (kind) => `<a class="mini pri" href="${T}?screen=shadow&kind=${kind}"><span class="mi">record_voice_over</span>Say the correct sentence</a>`;   // 2026-12-02 使用者「正確答案出來了就只給 Say the correct sentence」
+  let body = '';
+  if (v.pass) body = `<div class="lb">You said</div><div class="said">${said}</div>${chart(false)}${v.redo ? `<div class="note ok"><span class="mi">north</span>${o.fail === 'pron' ? 'Redo passed' : 'Correct sentence passed'}</div>` : ''}`;
+  else if (o.fail === 'answer') body = `<div class="lb">You said</div><div class="said">${o.said}</div>
+    <div class="lb">Your answer needs to</div><ul class="chk">${o.need.map((n) => `<li class="cn"><span class="mi">cancel</span>${n}</li>`).join('')}</ul>
+    <div class="lb">Suggested answer</div><div class="said">${o.ok}<small>${o.okpy}</small></div><div class="acts2">${say('answer')}</div>`;
+  else if (o.fail === 'grammar') body = `<div class="lb">You said</div><div class="said">${o.wrong}</div>
+    <div class="lb">What to fix · in English</div><div class="expl">${o.expl}</div>
+    <div class="lb">Correct sentence</div><div class="said fix">${o.ok}<small>${o.okpy}</small></div><div class="acts2">${say('grammar')}</div>`;
+  else body = `<div class="lb">You said</div><div class="said">${o.said}</div>${chart(true)}
+    <div class="acts2"><a class="mini sec" href="${T}?screen=shadow&kind=pron"><span class="mi">record_voice_over</span>Practice with mirroring</a><a class="mini pri" href="${T}?screen=redo"><span class="mi">replay</span>Redo</a></div>`;
+  return `${pipe(v)}${body}`; };
+/* 2026-12-02 Improve my score：依序只練 Need practice 的項目。Content Mirroring（Sentence 模式）→ mirroring-sentence-proposal 的 Improve 模式；
+   這頁的 10 句照文字對到 Sentence 模式 18 句的句號。其他練習的重做流程下一輪畫（先停在這頁） */
+const CM_SENT_NO = [2, 3, 4, 5, 6, 7, 10, 11, 12, 17];
+const improveHref = (needs) => type === 'cm' ? `student-sentence.html?screen=practice&state=playing&sent=${CM_SENT_NO[needs[0].k]}&improve=${needs.map(r => CM_SENT_NO[r.k]).join(',')}` : '#improve-next-round';
+const plural = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
+const render = () => {
+  const p = P[type], [bg, fg, ic] = TAG[p.tag];
+  /* 每列換成 { k, a, b, v（分數或 true/false）, np（需要練習） } */
+  let rows = p.items.map(([a, b, v], k) => ({ k, a, b, v: S.perfect ? (typeof v === 'boolean' ? true : Math.max(v, 85)) : v }));
+  /* 2026-12-02 &improved=1：從 Improve my score 練完回來——Need practice 的句子各 +20（假評分，同 Whole passage 單練），列上標 ↑ */
+  if (qs.get('improved') === '1' && type === 'cm') rows.forEach(r => { if (typeof r.v === 'number' && r.v < 80){ r.was = r.v; r.v = Math.min(100, r.v + 20); } });
+  rows.forEach(r => { r.np = typeof r.v === 'boolean' ? !r.v : typeof r.v === 'object' ? !r.v.pass : r.v < 80; });
+  const n = rows.length, nNp = rows.filter(r => r.np).length;
+  const nums = rows.map(r => typeof r.v === 'boolean' ? (r.v ? 100 : 0) : typeof r.v === 'object' ? r.v.sc : r.v);
+  const score = Math.round(nums.reduce((t, x) => t + x, 0) / n);
+  const head = nNp ? `${nNp} of ${plural(n, p.unit)} ${nNp === 1 ? 'needs' : 'need'} practice` : `All ${plural(n, p.unit)} done well!`;
+  /* 2026-11-24：完整結果——全部列出（需要練習的在上、做得好的在下）；口說類每列一條我的錄音波形；點一列展開完整結果，需要練習的預設展開 */
+  const needs = rows.filter(r => r.np), goods = rows.filter(r => !r.np);
+  const chip = (r) => typeof r.v === 'object'
+    ? `<span class="chip pf ${r.v.pass ? 'good' : 'low'}">${r.v.redo ? '<span class="mi">north</span>' : ''}${r.v.pass ? 'Pass' : 'Fail'}<i>${r.v.sc}</i></span>`
+    : typeof r.v === 'boolean'
+    ? `<span class="chip ${r.v ? 'good' : 'low'}"><span class="mi">${r.v ? 'check' : 'close'}</span></span>`
+    : `<span class="chip ${tier(r.v)}" ${r.was != null ? `title="Was ${r.was}"` : ''}>${r.was != null ? '<span class="mi">north</span>' : ''}${r.v}</span>`;
+  const spoken = (r) => typeof r.v === 'number' && !['ss', 'sc'].includes(type);
+  const row = (r) => { const open = S.open.has(r.k);
+    return `<div class="row ${r.np ? 'np' : ''} ${open ? 'open' : ''}" data-row="${r.k}" role="button" tabindex="0" aria-expanded="${open}"><span class="n">${r.k + 1}</span><span class="tx"><b>${r.a}</b><small>${r.b}</small></span>${chip(r)}<span class="mi cv">expand_more</span>
+      ${open ? `<div class="det">${detail(r)}</div>` : ''}</div>`; };
+  const list = (needs.length ? `<div class="grp">${p.quiz ? 'Wrong' : 'Need practice'}</div>${needs.map(row).join('')}` : '') + (goods.length ? `<div class="grp">${p.quiz ? 'Correct' : 'Done well'}</div>${goods.map(row).join('')}` : '');
+  const okLbl = p.quiz ? 'Correct' : 'Done well', npLbl = p.quiz ? 'Wrong' : 'Need practice';
+  document.getElementById('area').innerHTML = `<section class="rc" aria-labelledby="rc-t"><div class="grid"><div class="sum">
+    <div class="top">
+      <img class="mascot-r" src="https://project-logeg.vercel.app/specs/chinese-modules/assets/game/v2/moscot/4.webp" alt="">   <!-- 2026-11-26 使用者「放上這隻 Panda · Starry eyes」（4.webp，從 dahua-dash develop 抓）——取代 11/24「最後不用熊貓」 -->
+      <span class="tag" style="background:${bg}; color:${fg}"><span class="mi">${ic}</span>${p.name}</span>
+      <p class="proj">我的一天</p>
+      <h1 id="rc-t" class="sr">${head}</h1>   <!-- 2026-11-26 使用者「拿掉 3 of 10 sentences need practice」：畫面上拿掉，只留給螢幕閱讀器當標題 -->
+      <div class="score"><b class="c-${tier(score)}">${score}</b><span>/ 100</span></div>
+      <div class="score-lbl">${p.lbl}</div>
+      <div class="counts"><span class="cnt ok"><span class="mi">check</span>${n - nNp} ${okLbl}</span>${nNp ? `<span class="cnt np"><span class="mi">${p.quiz ? 'close' : 'replay'}</span>${nNp} ${npLbl}</span>` : ''}</div>
+    </div>
+    <div class="acts">
+      ${nNp ? `<a class="btn pri" href="${improveHref(needs)}"><span class="mi">trending_up</span>Improve my score</a>` : ''}
+      ${S.submitted ? `<div class="sent"><span class="mi">task_alt</span>Sent to your teacher</div>` : `<button class="btn ${nNp ? 'sec' : 'pri'}" type="button" data-act="submit"><span class="mi">send</span>Submit to Teacher</button>`}
+      <button class="btn sec" type="button"><span class="mi">replay</span>Practice again</button>
+    </div></div>
+    <div class="list" style="margin-top:0">
+      <h6><span class="hl"><button class="rback" type="button" data-act="leave" aria-label="Back to Assignment List"><span class="mi">arrow_back</span></button>Results</span><span>${n} ${p.unit}s</span></h6>
+      <div class="rows">${list}</div>
+    </div>
+  </div>
+  ${S.leave ? `<div class="lvscrim" data-act="stay"><div class="lvbox" role="alertdialog" aria-modal="true" aria-labelledby="lv-t" data-act="noop"><h3 id="lv-t">Leave without submitting to your teacher?</h3>
+    <div class="lvb"><button class="btn sec" type="button" data-act="leavego">Leave</button><button class="btn pri" type="button" data-act="stay">Stay</button></div></div></div>` : ''}
+  </section>`;
+};
+document.addEventListener('click', (e) => {
+  const wd = e.target.closest('[data-word]'); if (wd){ const [rk, i] = wd.dataset.word.split('|').map(Number); S.sel[rk] = i; render(); return; }
+  if (e.target.closest('[data-stop],.det')) return;
+  const rw = e.target.closest('[data-row]'); if (rw){ const k = +rw.dataset.row; S.open.has(k) ? S.open.delete(k) : S.open.add(k); render(); return; }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'all') S.all = !S.all;
+  if (a.dataset.act === 'submit') S.submitted = true;
+  if (a.dataset.act === 'leave'){ if (!S.submitted){ S.leave = true; render(); document.querySelector('.lvbox .btn.pri')?.focus(); return; } }   // 已交就直接回列表（原型沒有列表頁，停在這）
+  if (a.dataset.act === 'stay') S.leave = false;
+  if (a.dataset.act === 'leavego') S.leave = false;   // 原型沒有列表頁：關掉提醒框
+  render(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.leave){ S.leave = false; render(); } });
+
+const links = [['?type=cm', 'Content Mirroring'], ['?type=vm', 'Vocabulary Mirroring'], ['?type=vq', 'Vocabulary Quiz'], ['?type=ss', 'Scramble'], ['?type=sc', 'Cloze'], ['?type=sb', 'Building'], ['?type=sr', 'Response'], ['?type=cq', 'Comprehension Quiz'], ['?type=cq&timer=1', 'CQ＋Timer（已交）'], ['?type=oe', 'Open-ended'], ['?type=cm&open=all', '全部展開'], ['?type=cm&perfect=1', '全部通過'], ['?type=cm&submitted=1', '已交'], ['?type=cm&leave=1', '返回·提醒框'], ['?type=cm&improved=1', 'Improve 練完回來']];
+document.getElementById('devbar').innerHTML = links.map(([h, l]) => `<a href="${h}" class="${location.search === h ? 'cur' : ''}">${l}</a>`).join(' · ');
+/* 需要練習的預設展開；&open=all 全部展開 */
+(() => { const p = P[type]; p.items.forEach(([, , v], k) => { const np = S.perfect ? false : (typeof v === 'boolean' ? !v : typeof v === 'object' ? !v.pass : v < 80); if (np || qs.get('open') === 'all') S.open.add(k); }); })();
+render();
+</script>
+</body>
+</html>

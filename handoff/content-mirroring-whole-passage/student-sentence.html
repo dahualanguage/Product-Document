@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/student-shell.css">
 <!-- ===========================================================================
    提案 —— 2026-12-02 使用者「學生端不是 Whole passage 的 UI 樣式也畫出來」：Reading unit＝Sentence（一句一句，現行流程）套學生端設計系統，
-   跟 mirroring-proposal.html（Whole passage）同一套：頂列 CONTENT MIRRORING＋練習名＋句方塊＋熊貓、霧白大面板、開始卡熊貓＋橘色小標、
-   句卡上一句提示（聽藍／錄珊瑚／回聽綠，錄音中不放）、錄音中狀態條＋Stop、交卷接統一結果頁（result-proposal.html?type=cm）。
+   跟 student-whole-passage.html（Whole passage）同一套：頂列 CONTENT MIRRORING＋練習名＋句方塊＋熊貓、霧白大面板、開始卡熊貓＋橘色小標、
+   句卡上一句提示（聽藍／錄珊瑚／回聽綠，錄音中不放）、錄音中狀態條＋Stop、交卷接統一結果頁（student-result.html?type=cm）。
    流程、評分、V2 回饋、Redo／Next、次數規則全照現行（下面基準註解照留）。從 content-mirroring.html 複製，基準檔不動。
    =========================================================================== -->
 <!-- ===========================================================================
@@ -305,7 +305,7 @@
 .dlg .dt{ padding:24px 24px 16px; font-size:18px; font-weight:700; } .dlg .dc{ padding:0 24px; font-size:16px; color:var(--text2); } .dlg .da{ padding:24px; display:flex; justify-content:flex-end; gap:12px; }
 .dlg .b1{ height:36px; padding:0 12px; font-weight:700; font-size:14px; color:var(--primary); border-radius:8px; } .dlg .b2{ height:36px; padding:0 16px; font-weight:700; font-size:14px; color:#fff; background:var(--primary); border-radius:8px; }
 /* ===========================================================================
-   2026-12-02 Sentence 模式套學生端設計系統（數值照 mirroring-proposal.html）
+   2026-12-02 Sentence 模式套學生端設計系統（數值照 student-whole-passage.html）
    =========================================================================== */
 :root{ --ds-ink:#243B2E; --ds-soft:#5B7266; --ds-line:#E4EDE7; --ds-green:#12A150; --ds-green-d:#0B7A3B; --ds-green-l:#DCF7E6; --ds-coral:#FF5A6E; --font-d:'Fredoka',system-ui,sans-serif; --font-b:'Nunito',system-ui,sans-serif;
   --ds-panel:0 24px 52px -26px rgba(11,60,35,.6), inset 0 0 0 2px rgba(255,255,255,.6); }
@@ -336,6 +336,10 @@
 .cw .srow .py{ color:var(--ds-soft); font-style:normal; font-weight:700; } .cw .srow .zh{ color:var(--ds-ink); font-weight:800; } .cw .srow.on .spk{ color:var(--ds-green); }
 /* 標題列、齒輪 */
 .trow{ padding:16px 24px 6px; }
+/* 2026-12-02 Improve my score：中途離開回結果頁（照 Whole passage 單練的 Back to result） */
+.dtop{ flex:none; padding:10px 24px 0; } .dtop + .trow{ padding-top:2px; }
+.backlink{ border:0; background:none; cursor:pointer; display:inline-flex; align-items:center; gap:4px; font-family:var(--font-b); font-size:13px; font-weight:800; color:var(--ds-soft); padding:4px 8px 4px 2px; border-radius:8px; } .backlink .mi{ font-size:18px; } .backlink:hover{ color:var(--ds-ink); }
+.backlink:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
 .trow .t{ font-family:var(--font-d); font-weight:600; font-size:20px; color:var(--ds-ink); }
 .attempt{ font-weight:800; color:var(--ds-soft); } .attempt b{ font-family:var(--font-d); font-weight:600; color:var(--ds-green); } .attempt i{ color:var(--ds-ink); }
 .gear{ width:44px; height:44px; border-radius:14px; box-shadow:inset 0 0 0 1.5px var(--ds-line), 0 3px 0 rgba(11,91,48,.10); color:var(--ds-soft); }
@@ -452,6 +456,9 @@ const S = {
   sent: Math.min(N, Math.max(1, parseInt(qs.get('sent') || '2', 10) || 2)),
 };
 const LIMIT = 3;
+/* 2026-12-02 使用者「Improve my score」：從統一結果頁進來（&improve=3,5,11＝要練的句號），只練這幾句、照順序；最後一句練完回結果頁（分數更新） */
+const IMP = (qs.get('improve') || '').split(',').map(Number).filter((n) => n >= 1 && n <= N);
+const impNext = () => IMP[IMP.indexOf(S.sent) + 1];
 const cur = S_LIST[S.sent - 1];
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const isPunct = (w) => /^[。，、；：？！…—·「」（）]+$/.test(w);
@@ -492,7 +499,7 @@ const HL = [2, 3, 2, 4, 3, 4, 2, 5, 3, 2, 4, 3, 2, 4, 3], HR = [3, 4, 2, 4, 3, 2
 const bars = (hs, cls) => `<span class="bars ${cls}">${hs.map((h, i) => `<i style="height:${h * 3}px;animation-duration:${(0.5 + (i % 5) * 0.12).toFixed(2)}s"></i>`).join('')}</span>`;
 
 /* 2026-12-02 頂列照 Whole passage 提案：標籤＋練習名＋句方塊（唸過淡綠、現在綠框，不能點）＋熊貓 */
-const progress = () => `<div class="prog"><span class="tpill"><span class="mi">record_voice_over</span>CONTENT MIRRORING</span><span class="part">${NAME}</span><span style="flex:1"></span><div class="jmp" aria-label="Sentence ${S.sent} of ${N}">${S_LIST.map((_, k) => `<span class="${k + 1 < S.sent ? 'ok' : k + 1 === S.sent ? 'cur' : ''}">${k + 1}</span>`).join('')}</div><span class="buddy" aria-hidden="true"></span></div>`;
+const progress = () => `<div class="prog"><span class="tpill"><span class="mi">record_voice_over</span>CONTENT MIRRORING</span><span class="part">${NAME}</span><span style="flex:1"></span>${IMP.length ? `<div class="jmp" aria-label="Improve my score, ${IMP.indexOf(S.sent) + 1} of ${IMP.length}">${IMP.map((k) => `<span class="${IMP.indexOf(k) < IMP.indexOf(S.sent) ? 'ok' : k === S.sent ? 'cur' : ''}">${k}</span>`).join('')}</div>` : `<div class="jmp" aria-label="Sentence ${S.sent} of ${N}">${S_LIST.map((_, k) => `<span class="${k + 1 < S.sent ? 'ok' : k + 1 === S.sent ? 'cur' : ''}">${k + 1}</span>`).join('')}</div>`}<span class="buddy" aria-hidden="true"></span></div>`;
 const progressOld = () => {
   const n = S.screen === 'done' ? N : (S.screen === 'practice' && S.state !== 'preparing' ? S.sent : 1);
   return `<div class="prog"><div class="track"><div class="fill" style="width:${n / N * 100}%"></div></div><div class="num"><b>${n}</b> / <i>${N}</i></div></div>`;
@@ -542,7 +549,8 @@ const leftPanel = () => {
 
 /* ---------- 句卡（message-list.js A） ---------- */
 /* 2026-12-02 提示照 Whole passage：一句、依動作換顏色；錄音中、上傳、評分、評分後不放 */
-const HINT = { meaning: ['blue', 'translate', 'Listen to the English meaning first.'], playing: ['blue', 'headphones', 'Listen to the sentence.'], idle: ['coral', 'mic', 'Tap the mic and repeat the sentence.'], countdown: ['coral', 'mic', 'Tap the mic and repeat the sentence.'], failed: ['coral', 'mic', 'Tap the mic and repeat the sentence.'], recorded: ['green', 'play_arrow', 'Play it back. Retry, or Submit to get your score.'] };
+const HINT = { meaning: ['blue', 'translate', 'Listen to the English meaning first.'], playing: ['blue', 'headphones', 'Listen to the sentence.'], idle: ['coral', 'mic', 'Tap the mic and repeat the sentence.'], countdown: ['coral', 'mic', 'Tap the mic and repeat the sentence.'], failed: ['coral', 'mic', 'Tap the mic and repeat the sentence.'] };
+/* 2026-12-02 使用者拿掉錄好了的提示 Play it back. Retry, or Submit to get your score. */
 const hintHtml = () => { const h = HINT[S.state]; return h ? `<div class="hint ${h[0]}" role="status"><span class="hi" aria-hidden="true"><span class="mi">${h[1]}</span></span><p>${h[2]}</p></div>` : ''; };
 const sentenceCard = () => {
   const st = S.state;
@@ -684,8 +692,8 @@ const popover = () => `<div class="pop" id="pop">
 /* ---------- 右欄 ---------- */
 const rightPanel = () => {
   const st = S.state, scored = st === 'scored';
-  const title = st === 'playing' ? 'Listen &amp; Repeat' : st === 'meaning' ? 'Understand the Meaning' : 'Practice';
-  const used = S.att != null ? S.att : (scored ? 1 : 0);
+  const title = IMP.length ? `Improve my score · ${IMP.indexOf(S.sent) + 1} of ${IMP.length}` : st === 'playing' ? 'Listen &amp; Repeat' : st === 'meaning' ? 'Understand the Meaning' : 'Practice';
+  const used = S.att != null ? S.att : (scored ? 1 : 0) + (IMP.length ? 1 : 0);   // 2026-12-02 Improve：第一輪已經用掉一次
   const sc = scored ? buildScore(cur, S.result) : null;
   const out = used >= LIMIT;
   const showNext = scored && (sc.result !== 'retry' || out);
@@ -694,12 +702,14 @@ const rightPanel = () => {
     ${S.audio ? '' : `<div class="gr">Pinyin ${sw(true, true)}</div>`}<div class="gr">Translation ${sw(S.tr, true)}</div>${S.tf ? `<div class="gr">Translation first ${sw(true, true)}</div>` : ''}
     <div class="gr">Speed <span class="sel">Normal<span class="mi">expand_more</span></span></div></div>`;
   return `<div class="right">
+    ${IMP.length ? `<div class="dtop"><button class="backlink" data-href="student-result.html?type=cm" aria-label="Stop and go back to the result"><span class="mi">arrow_back</span>Back to result</button></div>` : ''}
     <div class="trow"><div class="t">${title}</div><div class="r">
       <span class="attempt">Attempt <b>${used}</b> / <i>${LIMIT}</i></span>
       <span class="gearwrap"><button class="gear" data-act="gear"><span class="mi">settings</span></button>${S.gear ? gear : ''}</span>
     </div></div>
     <div class="mlist"><div class="msgs ${scored ? 'fb' : ''}" id="msgs">${sentenceCard()}${scored ? v2Panel(sc) : ''}</div>
-    ${scored ? `<div class="actions"><button class="pill mine"><span class="mi">play_arrow</span>My recording</button><button class="pill ghost" data-go="?screen=practice&state=idle&att=${used}"><span class="mi">refresh</span>Redo</button>${showNext ? `<span class="pulse"><button class="pill go ${last ? 'end' : ''}" data-go="${last ? '?screen=done' : `?screen=practice&state=meaning&sent=${S.sent + 1}`}">${last ? 'End Practice' : 'Next'}</button></span>` : ''}</div>` : ''}</div>
+    ${scored ? `<div class="actions"><button class="pill mine"><span class="mi">play_arrow</span>My recording</button><button class="pill ghost" data-go="?screen=practice&state=idle&att=${used}"><span class="mi">refresh</span>Redo</button>${showNext ? (IMP.length ? (impNext() ? `<span class="pulse"><button class="pill go" data-go="?screen=practice&state=playing&sent=${impNext()}">Next sentence</button></span>` : `<span class="pulse"><button class="pill go end" data-href="student-result.html?type=cm&improved=1"><span class="mi">arrow_back</span>Back to result</button></span>`)
+      : `<span class="pulse"><button class="pill go ${last ? 'end' : ''}" data-go="${last ? '?screen=done' : `?screen=practice&state=meaning&sent=${S.sent + 1}`}">${last ? 'End Practice' : 'Next'}</button></span>`) : ''}</div>` : ''}</div>
     ${scored ? '' : recArea()}
   </div>`;
 };
@@ -722,7 +732,7 @@ const doneCard = () => {
 
 /* ---------- 組頁 ---------- */
 const render = () => {
-  if (S.screen === 'done') { location.href = 'https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/result-proposal.html?type=cm'; return; }   // 2026-12-02：完成卡拿掉，接統一結果頁
+  if (S.screen === 'done') { location.href = 'student-result.html?type=cm'; return; }   // 2026-12-02：完成卡拿掉，接統一結果頁
   document.getElementById('area').className = `area${S.screen === 'practice' ? ' panel' : ''}`;
   const inner = S.screen === 'start' ? startCard() : leftPanel() + rightPanel();
   document.getElementById('area').innerHTML = (S.screen === 'practice' ? progress() : '') + `<div class="pad"><div class="card" id="card">${inner}${S.screen === 'practice' && S.lookup ? popover() : ''}</div></div>`
@@ -741,10 +751,12 @@ const placePop = () => {
 const keep = (h) => {   // 切換狀態時把 audio／tf／panel 留著
   const p = new URLSearchParams(h.slice(1));
   ['audio', 'tf', 'panel', 'tr'].forEach((k) => { if (S[k] && !p.has(k) && p.get('screen') !== 'done') p.set(k, '1'); });
+  if (IMP.length && p.get('screen') === 'practice' && !p.has('improve')) p.set('improve', IMP.join(','));   // Improve 模式一路帶著
   if (p.get('screen') === 'practice' && !p.has('sent')) p.set('sent', S.sent);
   return `?${p.toString()}`;
 };
 document.addEventListener('click', (e) => {
+  const hr = e.target.closest('[data-href]'); if (hr) { location.href = hr.dataset.href; return; }
   const g = e.target.closest('[data-go]'); if (g) { location.search = keep(g.dataset.go); return; }
   const w = e.target.closest('[data-word]'); if (w) { const p = new URLSearchParams(location.search); const i = w.dataset.word; if (p.get('word') === i) p.delete('word'); else p.set('word', i); location.search = p.toString(); return; }
   const t = e.target.closest('[data-act]'); if (!t) return;
@@ -762,6 +774,7 @@ const links = [['Whole passage ↗', 'student-whole-passage.html'], ['開始', '
   ['倒數', `${P}countdown`], ['錄音中', `${P}recording`], ['錄好了', `${P}recorded`], ['上傳中', `${P}uploading`], ['評分中（配對遊戲）', `${P}scoring`], ['評分失敗', `${P}failed`],
   ['Perfect!', `${P}scored&result=perfect`], ['Good job!', `${P}scored&result=ok`], ['Try again!', `${P}scored&result=retry`], ['點沒偵測到的詞', `${P}scored&result=retry&word=4`], ['點綠色詞', `${P}scored&result=perfect&word=1`], ['次數用完', `${P}scored&result=retry&att=3`], ['噪音提示', `${P}scored&result=ok&noisy=1`], ['最後一句', `${P}scored&result=ok&sent=18`],
   ['純聽力·待錄音', `${P}idle&audio=1`], ['純聽力·左欄', `${P}idle&audio=1&panel=1`],
+  ['Improve·第1句', `${P}playing&sent=3&improve=3,5,11`], ['Improve·待錄', `${P}idle&sent=3&improve=3,5,11`], ['Improve·第1句評完', `${P}scored&result=ok&sent=3&improve=3,5,11`], ['Improve·第2句 Try again', `${P}scored&result=retry&sent=5&improve=3,5,11`], ['Improve·最後一句評完', `${P}scored&result=ok&sent=11&improve=3,5,11`],
   ['完成', '?screen=done'], ['送出後', '?screen=done&submitted=1&dialog=1'], ['已送出', '?screen=done&submitted=1']];
 document.getElementById('devbar').innerHTML = links.map(([l, h]) => `<a href="${h}" class="${location.search === h ? 'cur' : ''}">${l}</a>`).join(' · ');
 render();
