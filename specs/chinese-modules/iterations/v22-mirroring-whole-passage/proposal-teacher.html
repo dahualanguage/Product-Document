@@ -97,6 +97,12 @@ button{ font-family:inherit; cursor:pointer; }
 .tctl{ display:flex; flex-direction:column; gap:5px; }
 .tctl .lab{ display:flex; align-items:center; gap:4px; font-size:10px; font-weight:800; letter-spacing:.7px; line-height:1; text-transform:uppercase; color:var(--text3); }
 .tctl .lab .mi{ font-size:14px; cursor:help; }
+/* 2026-12-02 使用者「Max score i 的文字沒有跑出來」：ⓘ 改成滑過／點一下／Tab 到就出現的提示框（原本是瀏覽器 title，要停一下才出來） */
+.tip{ position:relative; display:inline-flex; outline:none; }
+.tip .tipbox{ display:none; position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); z-index:30; width:max-content; max-width:280px; padding:6px 10px; border-radius:8px; background:#212B36; color:#fff; font-size:12px; font-weight:500; letter-spacing:0; line-height:1.45; text-transform:none; white-space:normal; box-shadow:0 8px 16px rgba(33,43,54,.24); }
+.tip:hover .tipbox, .tip:focus .tipbox, .tip.on .tipbox{ display:block; }
+.tip:focus-visible .mi{ outline:2px solid var(--primary); outline-offset:2px; border-radius:50%; }
+.toolbar.tb1{ overflow:visible; }
 .tnote{ display:inline-flex; align-items:center; align-self:flex-end; gap:6px; height:28px; font-size:12px; color:var(--text2); }
 .tnote .mi{ font-size:16px; color:var(--text3); }
 /* ToolbarSegmented */
@@ -298,7 +304,7 @@ const drawStepper = () => { const A = STEP - 1; document.getElementById('stepper
 
 /* ---------- 零件 ---------- */
 const seg = (key, opts, on, dis = false) => `<div class="seg ${dis ? 'dis' : ''}">${opts.map((o) => `<button class="${o === on ? 'on' : ''}" ${dis ? 'disabled' : ''} data-set="${key}" data-val="${o}">${o}</button>`).join('')}</div>`;
-const ctl = (label, inner, tip) => `<div class="tctl"><span class="lab">${label}${tip ? `<span class="mi" title="${tip}">info</span>` : ''}</span>${inner}</div>`;
+const ctl = (label, inner, tip) => `<div class="tctl"><span class="lab">${label}${tip ? `<span class="tip" tabindex="0" role="button" aria-label="${tip}" data-act="tip"><span class="mi">info</span><span class="tipbox" role="tooltip">${tip}</span></span>` : ''}</span>${inner}</div>`;
 const note = (icon, text) => `<span class="tnote"><span class="mi">${icon}</span>${text}</span>`;
 
 /* ---------- TTS ---------- */
@@ -402,13 +408,13 @@ const studentView = () => {
 };
 
 const renderSettings = () => {
-  document.getElementById('content').innerHTML = `<div class="toolbar">${toolbar()}</div>${redoCard()}
+  document.getElementById('content').innerHTML = `<div class="toolbar tb1">${toolbar()}</div>${redoCard()}
     <div class="toolbar"><div class="floor" style="border-top:0"><div class="win"><div class="winbar"><span class="mi">desktop_windows</span>Student view</div>${studentView()}</div></div>
     <div class="wfoot">${T.audio ? 'Audio only' : whole() ? `${N} sentences · read as one passage` : `${N} sentences`}</div></div>`;
 };
 
 /* ---------- 換步（2026-11-16） ---------- */
-const LINKS = [['1 從頭', '?'], ['1 已選專案', '?step=1&proj=1'], ['1 沒內容', '?step=1&proj=2'], ['2 Splitting', '?step=2&gen=1'], ['2 Edit Sentences', '?step=2'], ['3 Sentence', '?step=3'], ['3 Whole passage', '?step=3&unit=whole'], ['3 Whole · English first', '?step=3&unit=whole&tfirst=1'], ['3 Audio only', '?step=3&audio=1&unit=whole'], ['3 清單展開', '?step=3&list=1'], ['3 重練最高 85', '?step=3&unit=whole&redomax=85']];
+const LINKS = [['1 從頭', '?'], ['1 已選專案', '?step=1&proj=1'], ['1 沒內容', '?step=1&proj=2'], ['2 Splitting', '?step=2&gen=1'], ['2 Edit Sentences', '?step=2'], ['3 Sentence', '?step=3'], ['3 Whole passage', '?step=3&unit=whole'], ['3 Whole · English first', '?step=3&unit=whole&tfirst=1'], ['3 Audio only', '?step=3&audio=1&unit=whole'], ['3 清單展開', '?step=3&list=1'], ['3 重練最高 85', '?step=3&unit=whole&redomax=85'], ['3 Max score ⓘ', '?step=3&unit=whole&tip=1']];
 const render = () => {
   drawStepper();
   if (STEP < 3){ document.getElementById('content').innerHTML = V.render(STEP); document.getElementById('footer').innerHTML = V.footer(STEP); }
@@ -450,6 +456,7 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) { if (U.voiceMenu) { U.voiceMenu = false; render(); } return; }
   const act = el.dataset.act, val = el.dataset.val;
+  if (act === 'tip') { el.classList.toggle('on'); return; }
   if (act === 'gear') { U.gear = !U.gear; render(); }
   else if (act === 'list') { U.list = !U.list; render(); }
   else if (act === 'pick') { if (e.target.closest('[data-act="playrow"]')) return; stopAll(); U.sent = +val; U.list = false; render(); }
@@ -460,6 +467,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'tries') { T.maxTries = Math.min(5, Math.max(1, T.maxTries + (+val))); render(); }
 });
 render();
+if (qs.get('tip') === '1') document.querySelector('.rcard .tip')?.classList.add('on');   // 深連結：Max score 的 ⓘ 打開
 </script>
 </body>
 </html>
