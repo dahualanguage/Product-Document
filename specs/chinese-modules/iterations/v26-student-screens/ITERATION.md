@@ -61,6 +61,7 @@ ESL 的 ESL_MIRRORING、ESL_SPELLING、READING_CHALLENGE_MIRRORING 不在中文�
 
 | 日期 | 改了什麼 | 說明 |
 |---|---|---|
+| 2026-12-02 | **Comprehension Quiz 結果頁之後重練**：result-proposal type=cq 一般版也走三關檢查、Improve my score 只算沒過的 Open answer（`cqImproveHref`）、`&noisy=1` 清單頂端提醒、`&cap=`；timer-proposal 的 Redo／跟讀加 Improve 佇列（`&improve=answer,grammar,pron&fixed=…`，Next question／Back to results）、`&timer=0` 回一般版結果頁、`&cap=` | 使用者「Comprehension Quiz 照剛剛結果頁的修改」 |
 | 2026-12-02 | **重練不限次數、最高 90（老師可改）**：結果頁之後的單句 Practice、Improve my score 不限次數、不放 Attempt、一直有 Try again；重練分數最高到 CAP（`&cap=80…100`，預設 90），留最高分；Sentence 模式 Improve 評完一定能 Next sentence；Max tries 只管第一輪 | 使用者「Improve 的次數改成無限，但是最高就是 90（老師需要可以修改最高分）」 |
 | 2026-12-02 | Sentence 模式拿掉 *Listen to the sentence.*、*Tap the mic and repeat the sentence.*（播中文、待錄、倒數、評分失敗都不放）；兩種模式只剩先聽英文一句提示 | 使用者「一句一句練的引導句也拿掉」 |
 | 2026-12-02 | **PM 題回覆畫進 Content Mirroring**：結果頁清單頂端吵雜提醒（`&noisy=1`）、右欄計數底下 My recording 聽整篇錄音；單練待錄句子左邊綠色播放鈕放標準音；新分數留最高分（這次較低＝只放這次分數＋灰色 Best N，`&lower=1`）；交了之後再練出新分數，Sent 變回 Submit to Teacher 要再交；統一結果頁 Improve 只在 `type=cm` 出現 | 使用者以 PM 身分逐題回 |

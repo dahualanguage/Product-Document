@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>v17 — Comprehension Quiz 結果頁與重練 · Chinese Modules</title>
+  <!-- 2026-12-03 使用者「重新寫 spec 把這些情境都放進去」：Comprehension Quiz 結果頁之後的重練（照 Content Mirroring），一般版＋Timer 版；格式照 v10／timer-spec 七節；學生端嵌 v26 result-proposal、timer-proposal -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; background: #f8fafc; line-height: 1.7; font-size: 14px; }
+    .topbar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 40px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+    .topbar a { color: #64748b; text-decoration: none; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .topbar a:hover { color: #1e293b; }
+    .topbar .sep { color: #cbd5e1; }
+    .topbar .current { color: #059669; font-weight: 700; font-size: 13px; }
+    .topbar .num { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 7px; border-radius: 5px; }
+    .page-layout { display: flex; min-height: calc(100vh - 49px); }
+    .sidebar { width: 240px; flex-shrink: 0; background: #fff; border-right: 1px solid #e2e8f0; position: sticky; top: 49px; height: calc(100vh - 49px); overflow-y: auto; padding: 24px 0; }
+    .sidebar-title { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: .5px; text-transform: uppercase; padding: 0 20px; margin-bottom: 12px; }
+    .sidebar ol { list-style: none; margin: 0; }
+    .sidebar li { margin: 0; }
+    .sidebar a { display: block; padding: 6px 20px; color: #64748b; text-decoration: none; font-size: 13px; font-weight: 500; border-left: 3px solid transparent; }
+    .sidebar a.sub { padding-left: 34px; font-size: 12px; }
+    .sidebar a:hover { color: #0f172a; background: #f8fafc; }
+    .main-content { flex: 1; min-width: 0; max-width: 1080px; padding: 40px 48px 80px; }
+    .doc-header { margin-bottom: 36px; padding-bottom: 24px; border-bottom: 2px solid #e2e8f0; }
+    .doc-header h1 { font-size: 28px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .doc-header .subtitle { color: #64748b; font-size: 14px; }
+    .doc-header .meta { margin-top: 12px; display: flex; gap: 10px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+    .doc-header .meta span { background: #f1f5f9; padding: 3px 10px; border-radius: 4px; }
+    h2 { font-size: 18px; font-weight: 800; color: #0f172a; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; }
+    h2 .num { font-size: 11px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 8px; border-radius: 4px; }
+    h3 { font-size: 15px; font-weight: 700; color: #334155; margin: 24px 0 10px; }
+    h4 { font-size: 13px; font-weight: 800; color: #0f172a; margin: 18px 0 6px; }
+    p { margin-bottom: 10px; }
+    ul, ol { margin: 0 0 12px 20px; }
+    li { margin-bottom: 4px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 3px; font-size: 12px; font-family: "SF Mono", "Fira Code", monospace; }
+    strong { color: #0f172a; }
+    a.inline { color: #00A749; font-weight: 600; text-decoration: none; }
+    a.inline:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border: 1px solid #e2e8f0; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; font-size: 12px; }
+    td { color: #475569; background: #fff; }
+    .callout { border-radius: 8px; padding: 14px 18px; margin: 12px 0 16px; font-size: 13px; line-height: 1.6; }
+    .callout-info { background: #eff6ff; border-left: 4px solid #3b82f6; color: #1e40af; }
+    .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+    .preview { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin: 14px 0 6px; background: #eef0f3; height: 540px; position: relative; }
+    .preview iframe { width: 1400px; height: 860px; border: 0; transform: scale(.685); transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+    /* 老師端：嵌整頁中段（--y＝原始像素） */
+    .preview.at iframe { width: 1440px; height: 1900px; transform: scale(.685) translateY(calc(var(--y) * -1px)); }
+    .preview-cap { font-size: 12px; color: #94a3b8; margin: 0 0 20px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .preview-cap a { color: #00A749; font-weight: 600; text-decoration: none; }
+    .now { color:#64748b; } .to { color:#0f172a; }
+    table.fix { table-layout: fixed; } table.fix code { word-break: break-all; }
+    .part { display:inline-block; font-size:11px; font-weight:800; padding:1px 8px; border-radius:6px; margin-right:6px; vertical-align:middle; }
+    .pt { background:#dbeafe; color:#1e40af; } .ps { background:#dcfce7; color:#166534; }
+    .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; border:1px solid rgba(0,0,0,.08); }
+    /* 流程：一格一格 */
+    .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0 16px; font-size:12px; }
+    .flow span { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:4px 10px; font-weight:700; color:#334155; }
+    .flow span.r { border-color:#93c5fd; background:#eff6ff; } .flow span.s { border-color:#86efac; background:#f0fdf4; }
+    .flow i { font-style:normal; color:#94a3b8; }
+    footer { text-align: center; padding: 24px 0; color: #94a3b8; font-size: 12px; border-top: 1px solid #e2e8f0; margin-top: 40px; }
+    @media (max-width: 860px) { .page-layout { flex-direction: column; } .sidebar { width: 100%; position: static; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; } .main-content { padding: 24px; } }
+      .pgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:14px 0 18px; }
+    .pgrid figure { margin:0; }
+    .preview.sm { height:301px; margin:0 0 6px; } .preview.sm iframe { transform:scale(.35); pointer-events:none; }
+    .pgrid figcaption { font-size:12px; color:#64748b; display:flex; justify-content:space-between; gap:8px; }
+    .pgrid figcaption a { color:#00A749; font-weight:600; text-decoration:none; white-space:nowrap; }
+    .tag { display:inline-block; font-size:11px; font-weight:800; padding:1px 7px; border-radius:6px; }
+    .t-a { background:#fee2e2; color:#b91c1c; } .t-g { background:#fef3c7; color:#92400e; } .t-p { background:#e0e7ff; color:#3730a3; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="../../../../index.html">Home</a><span class="sep">/</span>
+    <a href="../index.html"><span class="num">2.4</span> Versions &amp; Iteration</a><span class="sep">/</span>
+    <span class="current">v17 · Comprehension Quiz 結果頁與重練</span>
+  </div>
+  <div class="page-layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">目錄</div>
+      <ol>
+        <li><a href="#files">1 原型與檔案</a></li>
+        <li><a href="#scope">2 範圍</a></li>
+        <li><a href="#spec">3 設計規格</a></li>
+        <li><a class="sub" href="#card">3.1 老師：Practice from results 卡</a></li>
+        <li><a class="sub" href="#result">3.2 結果頁</a></li>
+        <li><a class="sub" href="#checks">3.3 Open answer 三關檢查</a></li>
+        <li><a class="sub" href="#redo">3.4 重答頁（Try again）</a></li>
+        <li><a class="sub" href="#answer">3.5 Answer 沒過</a></li>
+        <li><a class="sub" href="#grammar">3.6 Grammar 沒過</a></li>
+        <li><a class="sub" href="#pron">3.7 Pronunciation 沒過</a></li>
+        <li><a class="sub" href="#improve">3.8 Improve my score</a></li>
+        <li><a class="sub" href="#score">3.9 次數與分數</a></li>
+        <li><a class="sub" href="#submit">3.10 交了之後</a></li>
+        <li><a class="sub" href="#noisy">3.11 吵雜提醒</a></li>
+        <li><a class="sub" href="#cases">3.12 情境總表</a></li>
+        <li><a href="#changes">4 要改的地方</a></li>
+        <li><a href="#open">5 要問後端</a></li>
+        <li><a href="#accept">6 驗收</a></li>
+        <li><a href="#terms">7 名詞對照</a></li>
+      </ol>
+    </aside>
+    <main class="main-content">
+      <div class="doc-header">
+        <h1>Comprehension Quiz · 結果頁與重練</h1>
+        <p class="subtitle">交卷後的結果頁照統一結果頁；沒過的 Open answer 可以在結果頁之後重練（Try again），不限次數、最高到老師設的分數。一般版、Timer 版都適用。</p>
+        <div class="meta"><span>v17（老師端）＋ v26（學生端畫面）</span><span>2026-12-03</span><span>狀態：設計定案、待後端回</span><span>規則來源：Content Mirroring 結果頁（v22）</span></div>
+      </div>
+      <p>段落前面標 <span class="part pt">老師</span> 的是出題第三步，標 <span class="part ps">學生</span> 的是學生端。三種沒過用顏色標：<span class="tag t-a">Answer</span> <span class="tag t-g">Grammar</span> <span class="tag t-p">Pronunciation</span>。</p>
+
+      <h2 id="files"><span class="num">1</span> 原型與檔案</h2>
+      <table>
+        <tr><th>檔案</th><th>是什麼</th><th>看什麼</th></tr>
+        <tr><td><span class="part ps">學生</span><a class="inline" href="../v26-student-screens/result-proposal.html?type=cq">v26 result-proposal.html</a></td><td>統一結果頁（九種練習共用）</td><td><code>?type=cq</code> 一般版；<code>&amp;timer=1</code> Timer 版；<code>&amp;fixed=answer,grammar,pron</code> 練過哪幾題；<code>&amp;afail=2</code> Answer 第二次沒過；<code>&amp;noisy=1</code> 吵雜提醒；<code>&amp;leave=1</code> 離開提醒；<code>&amp;cap=80…100</code> 老師設的最高分</td></tr>
+        <tr><td><span class="part ps">學生</span><a class="inline" href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0">v26 timer-proposal.html</a></td><td>重答頁（兩版共用）</td><td><code>?screen=redo&amp;kind=answer|grammar|pron</code>；<code>&amp;rph=result</code> 評完通過；<code>&amp;rres=fail&amp;rfail=…</code> 評完沒過；<code>&amp;improve=answer,grammar,pron</code> Improve 依序練；<code>&amp;timer=0</code> 回一般版結果頁</td></tr>
+        <tr><td><span class="part pt">老師</span><a class="inline" href="proposal.html?step=3&amp;proj=0&amp;exam=1">proposal.html</a></td><td>出題流程，第三步有 Practice from results 卡</td><td><code>?step=3&amp;proj=0</code>（Timer 關）、<code>&amp;exam=1</code>（Timer 開）；<code>&amp;redomax=85</code></td></tr>
+        <tr><td><a class="inline" href="timer-spec.html">timer-spec.html</a></td><td>Timer 分兩段的 spec</td><td>Timer 的作答流程看那份；結果頁之後看這份</td></tr>
+        <tr><td><a class="inline" href="../v22-mirroring-whole-passage/spec.html">v22 spec.html</a></td><td>Content Mirroring 的結果頁與重練</td><td>同一套規則的來源</td></tr>
+      </table>
+
+      <h2 id="scope"><span class="num">2</span> 範圍</h2>
+      <table>
+        <tr><th style="width:150px"></th><th>現在</th><th>改成</th></tr>
+        <tr><td>結果頁</td><td>一般版：完成卡；Timer 版：統一結果頁（左分數右清單）</td><td>兩版都用統一結果頁：左清單、右分數＋三顆按鈕（3.2）</td></tr>
+        <tr><td>Open answer 評分</td><td>一般版：分數＋檢查項目；Timer 版：三關檢查</td><td>兩版都用三關檢查（3.3）</td></tr>
+        <tr><td>重練</td><td>一般版沒有；Timer 版照沒過的關卡給不同按鈕（Say the correct sentence、Practice with mirroring、Redo）</td><td>只有沒過的 Open answer 能重練；三種沒過都只有一顆 Try again，進同一個重答頁（3.4–3.7）</td></tr>
+        <tr><td>一次練完</td><td>沒有</td><td>Improve my score 依序練所有沒過的 Open answer（3.8）</td></tr>
+        <tr><td>次數、分數</td><td>Timer 卡設 Redo score up to（50–100）</td><td>不限次數、留最高分；最高分改在 Practice from results 卡設（80–100，預設 90）（3.1、3.9）</td></tr>
+      </table>
+      <p>選擇題（True/False、Multiple choice）答錯只顯示正確答案，不能重做。</p>
+
+      <h2 id="spec"><span class="num">3</span> 設計規格</h2>
+
+      <h3 id="card"><span class="part pt">老師</span>3.1 第三步 Practice from results 卡</h3>
+      <div class="preview at" style="--y:470; height:260px"><iframe src="proposal.html?step=3&amp;proj=0&amp;exam=1" title="Timer 卡底下 Practice from results" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>Timer 卡底下另一張卡</span><a href="proposal.html?step=3&amp;proj=0&amp;exam=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>位置</td><td>Timer 卡底下另一張卡（隔 12px）。練習裡<strong>有 Open answer 才出現</strong>；Timer 開不開都有。</td></tr>
+        <tr><td>內容</td><td>左：綠色 trending_up 圖示＋ <strong>Practice from results</strong>，底下一行 <i>Students can redo Open answer questions to raise their score.</i>；右：<strong>MAX SCORE</strong> 五段切換 <i>80｜85｜90｜95｜100</i>，預設 90。</td></tr>
+        <tr><td>ⓘ</td><td><i>Highest score a redo can reach (default 90).</i>；滑過、點一下、Tab 到都會出現。</td></tr>
+        <tr><td>拿掉</td><td>Timer 卡 Part 2 底下原本的 <i>Redo score up to</i>（50–100）。</td></tr>
+      </table>
+
+      <h3 id="result"><span class="part ps">學生</span>3.2 結果頁</h3>
+      <div class="preview"><iframe src="../v26-student-screens/result-proposal.html?type=cq" title="一般版結果頁：左清單（沒過的排前面）、右分數＋三顆按鈕" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>一般版結果頁：左清單（沒過的排前面）、右分數＋三顆按鈕</span><a href="../v26-student-screens/result-proposal.html?type=cq" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;timer=1" title="Timer 版：交卷就交了（Sent to your teacher）" loading="lazy"></iframe></div><figcaption><span>Timer 版：交卷就交了（Sent to your teacher）</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;timer=1" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;leave=1" title="還沒交就按左上返回：離開提醒" loading="lazy"></iframe></div><figcaption><span>還沒交就按左上返回：離開提醒</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;leave=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>版面</td><td>整頁一張霧白卡：<strong>左邊清單、右邊 230–300px 分數和按鈕</strong>。窄於 1100px 改上下一欄、分數在上。</td></tr>
+        <tr><td>左：清單</td><td>標題列左邊圓形返回箭頭＋ RESULTS，右邊 <i>11 QUESTIONS</i>。分 Wrong（排前面、淡黃底）／Correct 兩組。每列：題號、題目、題型、結果 chip（選擇題 ✓／✗；Open answer <i>Pass 100</i>／<i>Fail 0</i>，重練通過前面一個 ↑）、展開箭頭。</td></tr>
+        <tr><td>右：分數</td><td>熊貓、紫色 COMPREHENSION QUIZ、練習名、大分數（三階色）＋ <i>SCORE</i>、<i>N Correct</i>／<i>N Wrong</i>。</td></tr>
+        <tr><td>三顆按鈕</td><td>由上到下：<strong>Improve my score</strong>（綠，有沒過的 Open answer 才出現，3.8）→ <strong>Submit to Teacher</strong>（有 Improve 時白底，沒有時變綠；Timer 版一律是 <i>Sent to your teacher</i>）→ <strong>Practice again</strong>。</td></tr>
+        <tr><td>返回</td><td>左上箭頭。還沒交就按：<i>Leave without submitting to your teacher?</i>（Leave／Stay，Esc＝Stay）；交了就直接回列表。</td></tr>
+        <tr><td>選擇題展開</td><td><i>Your answer</i>（紅）＋ <i>Correct answer</i>（綠）；沒有重做按鈕。</td></tr>
+      </table>
+
+      <h3 id="checks"><span class="part ps">學生</span>3.3 Open answer 三關檢查</h3>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>順序</td><td><span class="tag t-a">Answer</span> → <span class="tag t-g">Grammar</span> → <span class="tag t-p">Pronunciation</span>，照順序、哪關沒過就停，後面的關不檢查。一般版、Timer 版同一套。</td></tr>
+        <tr><td>分數</td><td>通過 100、沒過 0；重練通過＝老師設的 Max score（預設 90）。</td></tr>
+        <tr><td>展開</td><td>最上面一排三個關卡 chip（過＝綠勾、沒過＝紅叉、沒檢查＝灰）；底下照沒過的關卡顯示內容＋一顆 <strong>Try again</strong>（3.5–3.7）。</td></tr>
+      </table>
+
+      <h3 id="redo"><span class="part ps">學生</span>3.4 重答頁（Try again）</h3>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>進入</td><td>結果頁沒過那題展開按 <strong>Try again</strong>，或 Improve my score 依序進來。三種沒過都是這一頁。</td></tr>
+        <tr><td>頂列</td><td>只有左邊 <i>Back to results</i>（題號、題目、上限分數下面已經有，不重複）；Improve 時右邊加 <i>Improve my score · 1 of N</i>。</td></tr>
+        <tr><td>左欄</td><td>課文<strong>一律顯示文字</strong>，不管老師設不設 Listen only；有 Pinyin 開關。</td></tr>
+        <tr><td>右欄</td><td>題號、題目、<strong>提示</strong>（照沒過的關卡，3.5–3.7）、錄音（Tap to record → 錄音中＋Stop → 回聽＋Re-record／Submit answer → Scoring…）。</td></tr>
+        <tr><td>評完</td><td>結果框上面列 <strong>You said</strong>（這次說的：拼音、中文、播放鈕）。通過：綠框 <i>Pass · 90</i>＋ <i>Your best score now counts.</i>；沒過：紅框 <i>Fail · Answer／Grammar／Pronunciation</i>＋ <i>Your best score stays.</i></td></tr>
+        <tr><td>按鈕</td><td>都靠右。通過：<i>Back to results</i>（Improve 時後面還有題＝<i>Next question</i>）。沒過：<i>Back to results</i>（Improve 時＝<i>Next question</i>）＋ <strong>Try again</strong>。</td></tr>
+        <tr><td>拿掉</td><td>Practice with mirroring、Say the correct sentence／Try the right answer 跟唸頁。</td></tr>
+      </table>
+
+      <h3 id="answer"><span class="tag t-a">Answer</span> 3.5 Answer 沒過（沒回答到題目）</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq" title="結果頁展開：只有 Your answer needs to＋Try again" loading="lazy"></iframe></div><figcaption><span>結果頁展開：只有 Your answer needs to＋Try again</span><a href="../v26-student-screens/result-proposal.html?type=cq" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0" title="重答頁：課文＋Your answer needs to" loading="lazy"></iframe></div><figcaption><span>重答頁：課文＋Your answer needs to</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0&amp;rph=result" title="通過：兩條打勾、You said、Pass · 90" loading="lazy"></iframe></div><figcaption><span>通過：兩條打勾、You said、Pass · 90</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0&amp;rph=result" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0&amp;rph=result&amp;rres=fail&amp;rfail=answer" title="又沒過：同一頁多 Suggested answer" loading="lazy"></iframe></div><figcaption><span>又沒過：同一頁多 Suggested answer</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;timer=0&amp;rph=result&amp;rres=fail&amp;rfail=answer" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;afail=2" title="回結果頁（第二次沒過）：展開多 Suggested answer" loading="lazy"></iframe></div><figcaption><span>回結果頁（第二次沒過）：展開多 Suggested answer</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;afail=2" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">情境</th><th>畫面</th></tr>
+        <tr><td>第一次沒過（結果頁）</td><td><i>You said</i>＋ <i>Your answer needs to</i>（紅叉列出要做到的事，例：Say where he goes in the afternoon／Say what he does there）＋ <strong>Try again</strong>。<strong>不給建議答案。</strong></td></tr>
+        <tr><td>重答頁</td><td>題目底下 <i>Your answer needs to</i>（紅色空圈）。</td></tr>
+        <tr><td>通過</td><td>Your answer needs to 變綠勾；You said；Pass · 90。</td></tr>
+        <tr><td>又沒過</td><td><i>Fail · Answer</i>＋ <i>Your best score stays. Here is a suggested answer.</i>；同一頁題目底下多出 <strong>Suggested answer</strong>（拼音＋中文＋播放鈕）；按鈕還是 Try again。結果頁展開也多出 Suggested answer。</td></tr>
+      </table>
+
+      <h3 id="grammar"><span class="tag t-g">Grammar</span> 3.6 Grammar 沒過（內容對、文法錯）</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq" title="結果頁展開：What to fix＋修正句＋Try again" loading="lazy"></iframe></div><figcaption><span>結果頁展開：What to fix＋修正句＋Try again</span><a href="../v26-student-screens/result-proposal.html?type=cq" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=grammar&amp;timer=0" title="重答頁：What to fix＋Correct sentence" loading="lazy"></iframe></div><figcaption><span>重答頁：What to fix＋Correct sentence</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=grammar&amp;timer=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=grammar&amp;timer=0&amp;rph=result" title="通過" loading="lazy"></iframe></div><figcaption><span>通過</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=grammar&amp;timer=0&amp;rph=result" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=grammar&amp;timer=0&amp;rph=result&amp;rres=fail&amp;rfail=grammar" title="又沒過" loading="lazy"></iframe></div><figcaption><span>又沒過</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=grammar&amp;timer=0&amp;rph=result&amp;rres=fail&amp;rfail=grammar" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">情境</th><th>畫面</th></tr>
+        <tr><td>結果頁</td><td><i>You said</i>（錯的地方紅色波浪底線）＋ <i>What to fix · in English</i>＋ <i>Correct sentence</i>（改的字綠字淡綠底）＋ <strong>Try again</strong>。</td></tr>
+        <tr><td>重答頁</td><td>題目底下 <i>What to fix · in English</i>（該說的綠、說錯的紅波浪）＋ <i>Correct sentence</i>（拼音＋中文，改的字綠）。學生照著自己再答一次。</td></tr>
+        <tr><td>通過／又沒過</td><td>You said＋Pass · 90／Fail · Grammar；提示不變，可以一直 Try again。</td></tr>
+      </table>
+
+      <h3 id="pron"><span class="tag t-p">Pronunciation</span> 3.7 Pronunciation 沒過（內容、文法對，發音不準）</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq" title="結果頁展開：You said＋音高圖＋Try again" loading="lazy"></iframe></div><figcaption><span>結果頁展開：You said＋音高圖＋Try again</span><a href="../v26-student-screens/result-proposal.html?type=cq" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;timer=0" title="重答頁：You said＋音高圖（不準的詞標紅）" loading="lazy"></iframe></div><figcaption><span>重答頁：You said＋音高圖（不準的詞標紅）</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;timer=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;timer=0&amp;rph=result" title="通過" loading="lazy"></iframe></div><figcaption><span>通過</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;timer=0&amp;rph=result" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;timer=0&amp;rph=result&amp;rres=fail&amp;rfail=pron" title="又沒過" loading="lazy"></iframe></div><figcaption><span>又沒過</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;timer=0&amp;rph=result&amp;rres=fail&amp;rfail=pron" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">情境</th><th>畫面</th></tr>
+        <tr><td>結果頁</td><td><i>You said</i>＋產品的音高圖（每詞一欄、你的錄音實線、標準音虛線；點詞看 Tone／Sounds 卡）＋ <strong>Try again</strong>。</td></tr>
+        <tr><td>重答頁</td><td>題目底下 <i>You said</i>＋精簡音高圖：每詞一欄（拼音、字、狀態圖示），唸不準的詞紅框；底下 Your recording／Model pronunciation 圖例。不能點詞。</td></tr>
+        <tr><td>通過／又沒過</td><td>You said＋Pass · 90／Fail · Pronunciation；可以一直 Try again。</td></tr>
+      </table>
+
+      <h3 id="improve"><span class="part ps">學生</span>3.8 Improve my score</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;improve=answer,grammar,pron&amp;timer=0" title="第 1 題（Q9 Answer）：頂列右邊 1 of 3" loading="lazy"></iframe></div><figcaption><span>第 1 題（Q9 Answer）：頂列右邊 1 of 3</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;improve=answer,grammar,pron&amp;timer=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;improve=answer,grammar,pron&amp;rph=result&amp;timer=0" title="通過 → Next question" loading="lazy"></iframe></div><figcaption><span>通過 → Next question</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=answer&amp;improve=answer,grammar,pron&amp;rph=result&amp;timer=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;improve=answer,grammar,pron&amp;fixed=answer,grammar&amp;rph=result&amp;timer=0" title="最後一題通過 → Back to results" loading="lazy"></iframe></div><figcaption><span>最後一題通過 → Back to results</span><a href="../v26-student-screens/timer-proposal.html?screen=redo&amp;kind=pron&amp;improve=answer,grammar,pron&amp;fixed=answer,grammar&amp;rph=result&amp;timer=0" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;fixed=answer,grammar,pron" title="回結果頁：全部過了沒有 Improve，Submit 變綠" loading="lazy"></iframe></div><figcaption><span>回結果頁：全部過了沒有 Improve，Submit 變綠</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;fixed=answer,grammar,pron" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>出現</td><td>結果頁有沒過的 Open answer 才出現。</td></tr>
+        <tr><td>順序</td><td>照題號只練沒過的 Open answer（例：Q9 Answer → Q10 Grammar → Q11 Pronunciation），每題都進 3.4 重答頁、提示照那題沒過的關卡。</td></tr>
+        <tr><td>往下</td><td>評完（通過或沒過）後面還有題＝ <strong>Next question</strong>；最後一題＝ <strong>Back to results</strong>。頂列 Back to results 可以中途停，練過的保留。</td></tr>
+        <tr><td>回結果頁</td><td>練過通過的題換成 ↑ Pass 90、分數重算。還有沒過的就還有 Improve；全部過了 Improve 不出現。</td></tr>
+      </table>
+
+      <h3 id="score">3.9 次數與分數</h3>
+      <table>
+        <tr><th style="width:170px">規則</th><th>內容</th></tr>
+        <tr><td>次數</td><td>重練<strong>不限次數</strong>，畫面上不放次數。</td></tr>
+        <tr><td>分數</td><td>通過＝老師設的 Max score（預設 90）；沒過＝保留這題原本的最高分（<i>Your best score stays.</i>）。第一次作答的分數不受上限影響。</td></tr>
+        <tr><td>結果頁</td><td>每題留最高分；總分照最高分算。</td></tr>
+      </table>
+
+      <h3 id="submit">3.10 交了之後</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;fixed=answer,grammar" title="一般版：交過又練出新分數 → 變回 Submit to Teacher" loading="lazy"></iframe></div><figcaption><span>一般版：交過又練出新分數 → 變回 Submit to Teacher</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;fixed=answer,grammar" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;timer=1&amp;fixed=answer,grammar" title="Timer 版：重練後還是 Sent to your teacher（自動更新）" loading="lazy"></iframe></div><figcaption><span>Timer 版：重練後還是 Sent to your teacher（自動更新）</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;timer=1&amp;fixed=answer,grammar" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">版本</th><th>規則</th></tr>
+        <tr><td>一般版</td><td>交了之後還能重練；練出新分數後 <i>Sent to your teacher</i> 變回 <strong>Submit to Teacher</strong>，要再交一次；老師看到最後一次交的。</td></tr>
+        <tr><td>Timer 版</td><td>交卷就交給老師；重練後的分數<strong>自動更新</strong>給老師，按鈕一直是 Sent to your teacher。</td></tr>
+      </table>
+
+      <h3 id="noisy">3.11 吵雜提醒</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;noisy=1" title="清單標題列底下一條黃色提醒" loading="lazy"></iframe></div><figcaption><span>清單標題列底下一條黃色提醒</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;noisy=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>條件</td><td>任一題 Open answer 評分判定錄音環境太吵。</td></tr>
+        <tr><td>位置</td><td>結果頁清單標題列底下一條：<code>#FFFBEB</code> 底、hearing_disabled 圖示、<i>The recording environment is noisy. Scores may be less accurate.</i>（產品現有文字）。</td></tr>
+        <tr><td>作答中</td><td>Part 2 錄好、Submit 前的 <i>Your recording is too quiet or noisy. Try recording again.</i> 照 timer-spec。</td></tr>
+      </table>
+
+      <h3 id="cases">3.12 情境總表</h3>
+      <table>
+        <tr><th style="width:150px">沒過的關卡</th><th>結果頁展開</th><th>重答頁提示</th><th>Try again 通過</th><th>Try again 又沒過</th></tr>
+        <tr><td><span class="tag t-a">Answer</span></td><td>You said＋Your answer needs to＋Try again（不給答案）</td><td>Your answer needs to</td><td>兩條變綠勾＋You said＋Pass · 90</td><td>You said＋Fail · Answer；同頁多 Suggested answer</td></tr>
+        <tr><td><span class="tag t-g">Grammar</span></td><td>You said（紅波浪）＋What to fix＋Correct sentence＋Try again</td><td>What to fix＋Correct sentence</td><td>You said＋Pass · 90</td><td>You said＋Fail · Grammar</td></tr>
+        <tr><td><span class="tag t-p">Pronunciation</span></td><td>You said＋音高圖＋Try again</td><td>You said＋精簡音高圖</td><td>You said＋Pass · 90</td><td>You said＋Fail · Pronunciation</td></tr>
+        <tr><td>選擇題答錯</td><td>Your answer＋Correct answer</td><td colspan="3">不能重做</td></tr>
+      </table>
+
+      <h2 id="changes"><span class="num">4</span> 要改的地方</h2>
+      <table class="fix">
+        <tr><th style="width:38px">#</th><th style="width:130px">改什麼</th><th>現在</th><th>改成</th><th style="width:120px">看哪節</th></tr>
+        <tr><td>C1</td><td><strong>Practice from results 卡</strong></td><td class="now">Timer 卡 Redo score up to</td><td class="to">另一張卡，Max score 80–100、預設 90；有 Open answer 才出現</td><td>3.1</td></tr>
+        <tr><td>C2</td><td><strong>結果頁</strong></td><td class="now">一般版完成卡；Timer 版舊版統一結果頁</td><td class="to">統一結果頁新版（左清單右分數、三顆按鈕、返回箭頭）</td><td>3.2</td></tr>
+        <tr><td>C3</td><td><strong>一般版 Open answer 評分</strong></td><td class="now">分數＋檢查項目</td><td class="to">三關檢查（Pass／Fail）</td><td>3.3</td></tr>
+        <tr><td>C4</td><td><strong>重答頁</strong></td><td class="now">Redo／跟唸／mirroring 三種畫面</td><td class="to">一個 Try again 重答頁，提示照關卡；評完列 You said</td><td>3.4–3.7</td></tr>
+        <tr><td>C5</td><td><strong>Improve my score</strong></td><td class="now">沒有</td><td class="to">依題號依序練、Next question</td><td>3.8</td></tr>
+        <tr><td>C6</td><td><strong>分數、再交</strong></td><td class="now">—</td><td class="to">不限次數、留最高分、一般版再交、Timer 版自動更新</td><td>3.9、3.10</td></tr>
+        <tr><td>C7</td><td><strong>吵雜提醒</strong></td><td class="now">只有作答中</td><td class="to">結果頁清單頂端一條</td><td>3.11</td></tr>
+      </table>
+
+      <h2 id="open"><span class="num">5</span> 要問後端</h2>
+      <table>
+        <tr><th style="width:28px">#</th><th>問題</th><th style="width:120px">影響</th></tr>
+        <tr><td>1</td><td>一般版 Open answer 改三關檢查：評分 API 能跟 Timer 版一樣回三關結果（哪關沒過、Your answer needs to 的項目、What to fix、修正句、建議答案）嗎？</td><td>3.3</td></tr>
+        <tr><td>2</td><td>重練寫回：每題留最高分；通過的分數封頂到練習上的 Max score（只封重練，第一次不封）。練習上要多存 Max score 欄位。</td><td>3.1、3.9</td></tr>
+        <tr><td>3</td><td>Answer 第一次沒過不給建議答案、第二次才給：要記這題重練沒過幾次，還是每次都回建議答案、前端決定顯不顯示？</td><td>3.5</td></tr>
+        <tr><td>4</td><td>一般版交了之後再練要再交：怎麼存「最後一次交的版本」？Timer 版重練後自動更新給老師：老師端成績怎麼換？</td><td>3.10</td></tr>
+        <tr><td>5</td><td>重答頁的 You said：每次重練的錄音和辨識文字要存嗎（給老師看、給學生回放）？</td><td>3.4</td></tr>
+        <tr><td>6</td><td>吵雜判定：評分有回「太吵」嗎？結果頁要任一題太吵就顯示。</td><td>3.11</td></tr>
+      </table>
+
+      <h2 id="accept"><span class="num">6</span> 驗收</h2>
+      <table>
+        <tr><th style="width:28px">#</th><th style="width:300px">做什麼</th><th>畫面應該怎樣</th></tr>
+        <tr><td>1</td><td><span class="part pt">老師</span>有 Open answer 的練習，第三步</td><td>Timer 卡底下 Practice from results，MAX SCORE 預設 90；Timer 卡裡沒有 Redo score up to；ⓘ 滑過會出現說明</td></tr>
+        <tr><td>2</td><td><span class="part pt">老師</span>練習沒有 Open answer</td><td>沒有 Practice from results 卡</td></tr>
+        <tr><td>3</td><td><span class="part ps">學生</span>一般版交卷，三題 Open answer 各沒過一關</td><td>結果頁左清單右分數；Wrong 組裡 Open answer 是 Fail 0；右邊有 Improve my score</td></tr>
+        <tr><td>4</td><td>展開選擇題答錯那題</td><td>只有 Your answer＋Correct answer，沒有按鈕</td></tr>
+        <tr><td>5</td><td>展開 Answer 沒過那題</td><td>You said＋Your answer needs to＋Try again；沒有建議答案</td></tr>
+        <tr><td>6</td><td>按 Try again</td><td>重答頁頂列只有 Back to results；左邊課文有字（就算老師設 Listen only）；右邊 Your answer needs to＋錄音</td></tr>
+        <tr><td>7</td><td>錄 → Submit answer，通過</td><td>Your answer needs to 變綠勾；You said；Pass · 90；Back to results 靠右</td></tr>
+        <tr><td>8</td><td>錄 → Submit answer，又沒過</td><td>You said；Fail · Answer；同一頁多 Suggested answer；Try again 還在</td></tr>
+        <tr><td>9</td><td>展開 Grammar 沒過那題 → Try again</td><td>重答頁 What to fix（綠／紅波浪）＋Correct sentence（改的字綠）</td></tr>
+        <tr><td>10</td><td>展開 Pronunciation 沒過那題 → Try again</td><td>重答頁 You said＋音高圖，不準的詞紅框</td></tr>
+        <tr><td>11</td><td>一直沒過、一直按 Try again</td><td>不限次數；Your best score stays</td></tr>
+        <tr><td>12</td><td>結果頁按 Improve my score</td><td>從 Q9 開始；頂列右邊 Improve my score · 1 of 3</td></tr>
+        <tr><td>13</td><td>每題評完</td><td>後面還有題＝Next question；最後一題＝Back to results</td></tr>
+        <tr><td>14</td><td>三題都通過回結果頁</td><td>三題 ↑ Pass 90；沒有 Improve；Submit to Teacher 變綠</td></tr>
+        <tr><td>15</td><td>一般版交了之後再練通過一題</td><td>Sent to your teacher 變回 Submit to Teacher</td></tr>
+        <tr><td>16</td><td>Timer 版交卷後再練通過一題</td><td>還是 Sent to your teacher；分數更新</td></tr>
+        <tr><td>17</td><td>老師把 Max score 改 85，學生重練通過</td><td>Pass · 85</td></tr>
+        <tr><td>18</td><td>任一題 Open answer 錄音太吵</td><td>結果頁清單頂端黃色提醒</td></tr>
+        <tr><td>19</td><td>還沒交就按左上返回</td><td>Leave without submitting to your teacher?（Leave／Stay）</td></tr>
+      </table>
+
+      <h2 id="terms"><span class="num">7</span> 名詞對照</h2>
+      <table>
+        <tr><th style="width:170px">用詞</th><th>意思</th></tr>
+        <tr><td>Open answer</td><td>口說回答題（Content Base 改名）</td></tr>
+        <tr><td>三關檢查</td><td>Answer（有沒有回答到）→ Grammar（文法）→ Pronunciation（發音），哪關沒過就停</td></tr>
+        <tr><td>Try again</td><td>結果頁之後的重練；三種沒過同一個重答頁</td></tr>
+        <tr><td>Improve my score</td><td>結果頁主按鈕：依序練所有沒過的 Open answer</td></tr>
+        <tr><td>Max score</td><td>老師在 Practice from results 卡設的重練最高分（80–100，預設 90）</td></tr>
+        <tr><td>統一結果頁</td><td>九種練習共用的整頁結果（v26 result-proposal.html）</td></tr>
+      </table>
+
+      <footer>DAHUA AI · Product Spec · Chinese Modules · v17 Comprehension Quiz 結果頁與重練 · December 2026</footer>
+    </main>
+  </div>
+</body>
+</html>

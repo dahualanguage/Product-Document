@@ -19,6 +19,13 @@
 - 第二步：Test Mode 卡照 v14；一題一張卡，**展開＝編輯**（題目一欄、選項四欄、正解單選點；True/False 只選 True／False），改過的掛 Edited；字彙題多一顆教學點 chip；**Generate more** 鈕打開同一張 4×2 格子（預設 0）、Add N questions 接在最後掛 New。「Edit in Question Bank」那顆鈕拿掉。
 - Content Base 題卡上有 **Answer conditions**（2026-11-12 加）：產品題庫頁 Q&A 區塊兩類（Content Base＝程式裡的 shortAnswer、Extension）每一題都在 Suggested Answer 底下掛同一個 `answer-conditions.js`，後端從題目＋建議答案生成、分 Must cover／Not required、老師只能看。搬進 Quiz 之後照 v18 同一套畫：收起時在建議答案底下唯讀；**鉛筆打開時可以改（2026-11-16，使用者「要可以修改」）**：Must cover／Not required 每條一個輸入框、✕ 刪、各組底下 Add，底下一行「The AI grades the student’s spoken answer against these」；手寫題還沒有條件時兩組都空著只有 Add，一行「留空的話存檔時 AI 從你的題目和建議答案寫出來」；收起時空白條丟掉；改了條件的 AI 題掛 Edited。True/False、Multiple choice 沒有。
 - 第三步 Assign 照 v3／v14（S8）。
+- **Open answer 三關檢查（2026-12-02 使用者給需求、一題一題定）**：**只在 Timer 開著時用**（沒開照現在對話式 AI 追問）。
+  - 作答：Part 2 一題一頁，交卷前可回聽、重錄；**錄完、Submit 前收音不佳時黃色提醒**（*Your recording is too quiet or noisy. Try recording again.*，可重錄也可照交）；最後一題 Submit answer 後統一評分，顯示評分中。
+  - 評分：照順序 Answer Check → Grammar Check → Pronunciation Check；三關都過 100、哪關沒過 0 並停止後面；無法判斷或服務異常照 Practice Mode 視為通過。**整份分數＝Open answer（100／0）跟閱讀題（對 100、錯 0）一起平均**。
+  - 結果：每題 Pass／Fail，只顯示第一個沒過的那關。Grammar 沒過：學生母語說明＋修正句跟讀；Pronunciation 沒過：mirroring 跟讀。**跟讀通過＝這題算通過**，分數照 Redo 上限（跟讀只跑發音那關）。
+  - **正確答案出來了就只給 Say the correct sentence（2026-12-02）**：Answer 沒過（顯示建議答案）、Grammar 沒過（顯示修正句）只放跟讀那顆，不放 Redo；Pronunciation 沒過是 mirroring＋Redo（待定是否也只留 mirroring）。
+  - Redo：**結果頁每題單獨 Redo**（同 Content Mirroring 單練），不限次、不限時；通過最多 Redo 上限；保留最高分。Pass 的題不放 Redo（照我建議，使用者沒反對）。
+  - 老師：**Redo 上限預設 90，可往上到 100、往下**；放 **Timer 卡 Part 2 底下一行 Redo score up to [90] points**（50–100、一格 5）。**Open answer 沒有 Suggested answer 不能存**：題卡 Save 不能按、框變紅、*Add a suggested answer*，每題都有才能下一步（Timer 開不開都擋，照我建議）。**Results** 預設顯示計入成績那次（最高分），*All attempts (N)* 展開歷次，計入那次標 Counted。
 - **Timer 分兩段（2026-11-26 定案，取代 11/23 整份一個總時間）**：使用者「把 Open answer 跟其他題型分開，因為口說跟閱讀計算時間方式不同」，當天一條一條定，最後是：
   - **兩段**：有閱讀題又有 Open answer 時分 Part 1 Reading（True/False＋Multiple choice）→ Part 2 Speaking（Open answer），閱讀固定在前、段內照老師排；只有一種題型就一段、不標 Part。
   - **Part 1**：照 11/23 的考卷（一頁、可跳可改）＋**一個總倒數**＝每種題型秒數 × 題數（預設 30 秒）。**剩 30 秒**：考卷頂端黃色提示條 *30 seconds left · N questions unanswered*（可關、黏頂）＋倒數變黃。**時間到自動交出** Part 1、不能再寫；自己按 **Submit Part 1** 也一樣 → 中間頁（Part 1 submitted、答了幾題、Part 2 那列、You'll need Microphone、**Start Part 2**）；交出後不能回 Part 1。
@@ -47,6 +54,8 @@
 
 | 日期 | 改了什麼 | 說明 |
 |---|---|---|
+| 2026-12-03 | 新開 results-spec.html（結果頁與重練，七節）：三種沒過統一 Try again、重答頁提示照關卡、評完列 You said、Answer 第一次不給答案、Improve、分數與再交、吵雜提醒、情境總表；timer-spec 3.10 改成指過去 | 使用者「重新寫 spec 把這些情境都放進去」 |
+| 2026-12-02 | **結果頁之後重練（照 Content Mirroring）**：一般版 Open answer 也改三關檢查；只有沒過的 Open answer 能重練（選擇題不行）；Improve my score 依題號依序練、照沒過的關卡進 Say the correct sentence／Redo、Next question；不限次數、留最高分；Timer 卡的 Redo score up to 拿掉，改 Practice from results 卡（MAX SCORE 80–100、預設 90）；一般版交後重練要再交、Timer 版自動更新；吵雜提醒掛結果頁清單頂端；timer-spec 加 3.10 | 使用者「Comprehension Quiz 照剛剛結果頁的修改」，逐題定 |
 | 2026-11-30 | **寫 Timer 分兩段的 spec**：timer-spec.html（照 v23 spec 七節：原型與檔案／範圍／設計規格 3.1 Timer 卡～3.9 只有一種題型／要改的地方 T1–T8 對 origin/develop 7398740c／要問工程 5 條／驗收 17 步／名詞對照）；學生端畫面嵌 v26 timer-proposal.html | 使用者「先寫 spec」 |
 | 2026-11-26 | **Part 1 剩 30 秒提示**：考卷最上面出一條黃色提示條（不擋畫面、捲動時黏在頂端）*30 seconds left · N questions unanswered*＋✕ 可關；右上倒數同時變黃（原本剩 1 分才變黃，改成 30 秒）。學生端與老師預覽一致；demo 學生 `?screen=paper&ans=1&tst=urgent`、老師 `&ans=1&tst=warn` | 使用者「時間快到的時候 30 秒給一個提示畫面 part 1」。用提示條不用彈窗：最後 30 秒不該讓學生先關視窗才能作答。改前備份 scratchpad *.pre-30s.html |
 | 2026-11-26 | Timer 卡的 **PLAYS 搬到最上面、自己一塊灰底**（耳機圖示＋**NUMBER OF PLAYS** 小標（使用者「次數的英文也放上去」），Article｜Each question 兩欄，步進器白底），底下才是 Part 1／Part 2 的時間；看起來是兩件事：播放次數 vs 時間。只有 Listen only 時才出現 | 使用者「play 放在上面，並且讓 UI 看起來是分開的事情」。改前備份 scratchpad v17-proposal.pre-playstop.html |
@@ -152,3 +161,4 @@
 | 2026-10-23 | 第三輪：題數預設改回全 0 | 使用者問「預設的數字是怎麼來的」。第一輪的 3/3/0/0/2/2/2 是我為 demo 編的；產品題庫頁每類預設 0、老師自己填（step2-configure-generate.js DEFAULT_CONFIG）。改成全 0，Generate 灰著、底列寫「Ask for at least one question」；demo 用的那組改掛 `&filled=1`，第二步以後自動帶 |
 | 2026-10-23 | 第四輪：底列加「Not sure? Use a suggested mix」一鍵帶入 | 使用者「好」。總數 0 時底列多一顆連結字，按了帶入 3/3 Comprehension、2 Pinyin、2 Meaning、2 Fill in blank；不預填 |
 | 2026-10-23 | 第五輪：那句縮成「Use a suggested mix」 | 使用者「有更簡短的說法嗎」。數字拿掉，按了格子自己會填；hover 的 title 留完整說明 |
+| 2026-12-02 | **Open answer 三關檢查（只在 Timer）**：第三步 Timer 卡 Part 2 加 *Redo score up to [90] points*（50–100、一格 5）；第二步 Open answer 題卡 Suggested answer 必填（紅框＋Add a suggested answer、Save 與 Next 不能按）。學生端畫在 v26 timer-proposal／result-proposal，老師 Results 畫在 v23（`?type=quiz&timer=1`） | 使用者貼需求「需要加入一個機制」→ 一題一題定八題 |

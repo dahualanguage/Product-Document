@@ -622,6 +622,8 @@ body{ padding-bottom:48px; }
 .pv-pick{ position:relative; z-index:5; display:inline-block; text-align:left; }
 .pv-pick .sdd-menu{ position:absolute; left:50%; transform:translateX(-50%); top:40px; width:440px; max-height:360px; margin-top:0; box-shadow:0 12px 32px rgba(33,43,54,.18); }   /* 2026-11-19 */
 .win{ border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 16px 40px rgba(33,43,54,.18), 0 0 0 1px rgba(33,43,54,.06); }
+.stu-embed{ position:relative; height:553px; overflow:hidden; background:#E8EEF4; } .stu-embed iframe{ position:absolute; top:0; left:0; width:1400px; height:860px; border:0; transform:scale(.643); transform-origin:0 0; }
+.win-bar{ position:relative; } .win-bar .svopen{ position:absolute; right:12px; top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary-dark,#007B55); text-decoration:none; } .win-bar .svopen .mi{ font-size:15px; position:static; transform:none; }
 .stu-screen{ background:#fff; border:0; border-radius:0 0 16px 16px; overflow:hidden; }
 .canvas .stu-foot{ display:flex; align-items:center; justify-content:space-between; padding:10px 16px; font-size:12px; color:var(--text3); border-top:1px solid var(--divider); }
 .mp{ display:flex; min-height:380px; }
@@ -976,6 +978,12 @@ body{ padding-bottom:48px; }
 .qt-bar .cstp input{ width:44px; height:36px; border:0; border-left:1px solid var(--divider); border-right:1px solid var(--divider); border-radius:0; padding:0; font-family:inherit; font-size:16px; font-weight:800; text-align:center; -moz-appearance:textfield; }
 .qt-bar .cstp input::-webkit-outer-spin-button, .qt-bar .cstp input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
 .qt-bar .cstp input:focus{ outline:0; box-shadow:none; background:rgba(0,203,97,.06); }
+/* 2026-12-02 Suggested answer 必填 */
+.inp.err{ border-color:#FF5630 !important; box-shadow:0 0 0 3px rgba(255,86,48,.12); }
+.qf-err{ display:flex; align-items:center; gap:4px; margin-top:6px; font-size:12px; font-weight:600; color:#B71D18; } .qf-err .mi{ font-size:16px; }
+.rtip{ position:relative; display:inline-flex; vertical-align:-3px; margin-left:2px; outline:none; cursor:help; } .rtip .mi{ font-size:14px; }
+.rtip .rtipbox{ display:none; position:absolute; top:calc(100% + 6px); right:-8px; z-index:30; width:max-content; max-width:260px; padding:6px 10px; border-radius:8px; background:#212B36; color:#fff; font-size:12px; font-weight:500; letter-spacing:0; line-height:1.45; text-transform:none; white-space:normal; }
+.rtip:hover .rtipbox, .rtip:focus .rtipbox{ display:block; }
 </style>
 </head>
 <body>
@@ -1044,7 +1052,8 @@ const S = {
   counts:null, genCounts:null, more:false, moreCounts:null,
   exam:false, secs:{ tf:30, mc:30, oe:30 }, plays:{ art:2, q:2 },   // 2026-11-19：plays＝Test Mode 每段音檔最多播幾次（含第一次），老師設
   startPage:false, questions:[], artUsed:0, qUsedMap:{},
-  oeT:{ prep:15, rec:45 }, part:1, sIdx:0, sPh:'prep', sTake:0, sDone:0,   // 2026-11-26：Timer 分兩段——Part 1 閱讀考卷、Part 2 口說每題準備＋錄音   // 2026-11-12：secs＝每種題型每題幾秒；2026-11-19 每題各自倒數，Open answer 預設改 30（PM 會議）；startPage＝預覽開始頁
+  oeT:{ prep:15, rec:45 }, redoCap:[80, 85, 90, 95, 100].includes(+new URLSearchParams(location.search).get('redomax')) ? +new URLSearchParams(location.search).get('redomax') : 90,   // 2026-12-02 Open answer 三關檢查：Redo／跟讀通過最多幾分（預設 90，50–100、一格 5）
+  part:1, sIdx:0, sPh:'prep', sTake:0, sDone:0,   // 2026-11-26：Timer 分兩段——Part 1 閱讀考卷、Part 2 口說每題準備＋錄音   // 2026-11-12：secs＝每種題型每題幾秒；2026-11-19 每題各自倒數，Open answer 預設改 30（PM 會議）；startPage＝預覽開始頁
   audio:false, artMode:'text', pinyin:'shown', artPinyin:'shown', speed:'0.8', voice:'Xiaorou (Female)', stuPy:true, stuArtPy:true, playing:null, voiceOpen:false, settingsOpen:false, listOpen:false, idx:0,   // 2026-11-11：Settings & Preview（照 v18） expanded:new Set(), dragIdx:null, overIdx:null, seq:0,
   picked:null, sel:null, done:null, start:'2026-10-19T08:00', due:'2026-10-26T23:59',
   kind:'mandatory', perClass:false, perDates:{}, roster:null, justAssigned:false, review:false,
@@ -1504,7 +1513,7 @@ function renderQCard(q, i){
     const roOe = q.ph || !(q.sa || '').trim() ? '' : `<div class="mcq-bd ro"><div class="qa-ro"><span class="lbl">Suggested answer</span><span>${esc(q.sa)}</span></div>${renderConds(q, false)}</div>`;
     const bodyOe = !open ? roOe : `<div class="mcq-bd">${qInput}
       <label class="qf-lbl" for="a-${i}" style="margin-top:12px">Suggested answer ${q.own ? '' : '<span class="qf-sub">· the AI compares the student’s spoken answer against this</span>'}</label>
-      ${q.gen && !(q.sa || '').trim() ? '<span class="skel" style="display:block;width:100%;height:40px"></span>' : `<input class="inp" id="a-${i}" type="text" value="${esc(q.sa || '')}" data-sa="${i}" ${q.ph ? 'placeholder="Written by AI once generated"' : q.own ? 'placeholder="What a good answer looks like"' : ''} ${q.gen ? 'disabled' : ''}>`}
+      ${q.gen && !(q.sa || '').trim() ? '<span class="skel" style="display:block;width:100%;height:40px"></span>' : `<input class="inp ${!q.ph && !(q.sa || '').trim() ? 'err' : ''}" id="a-${i}" type="text" value="${esc(q.sa || '')}" data-sa="${i}" aria-invalid="${!q.ph && !(q.sa || '').trim()}" ${q.ph ? 'placeholder="Written by AI once generated"' : q.own ? 'placeholder="What a good answer looks like"' : ''} ${q.gen ? 'disabled' : ''}>${!q.ph && !q.gen && !(q.sa || '').trim() ? '<span class="qf-err"><span class="mi">error</span>Add a suggested answer</span>' : ''}`}
       ${saveBtn(q, i)}
       ${q.gen && !(q.rc || []).some(c => c.trim()) && !(q.nr || []).some(c => c.trim()) ? '<span class="skel" style="display:block;width:100%;height:110px;margin-top:12px"></span>' : renderConds(q, true, i)}</div>`;   /* 2026-11-23：同 v18——建議答案 optional、Save 在答案底下、AI 只補空的；拿掉「AI writes the suggested answer」鈕 */
     return qShell(q, i, open, over, dragging, last, title, bodyOe);
@@ -1544,7 +1553,8 @@ function aiFillRow(q, i){
   </div>`;
 }
 /* 2026-11-23：Save（同 v18）——題目要有字（選擇題還要有正解那格）才能按；手寫題留空的格子 AI 補、補完收起；沒有要補的直接收起 */
-const saveBtn = (q, i) => { const okText = q.f === 'mc' ? String(q.choice[q.answer] || '').trim() : 'x', dis = q.gen || !q.question.trim() || !okText;
+/* 2026-12-02 使用者定：Open answer 一定要有 Suggested answer 才能存（Timer 開不開都擋） */
+const saveBtn = (q, i) => { const okText = q.f === 'mc' ? String(q.choice[q.answer] || '').trim() : q.f === 'oe' ? String(q.sa || '').trim() : 'x', dis = q.gen || !q.question.trim() || !okText;
   return `<div class="qsave-ft"><button type="button" class="btn contained" data-act="qsave" data-i="${i}" ${dis ? 'disabled' : ''}>${q.gen ? '<span class="mi spin">autorenew</span>Saving' : 'Save'}</button></div>`; };
 const ownCondsFor = (qt) => { const hit = ART_OE.find(([aq]) => aq === qt); return hit ? { rc:[...hit[2].rc], nr:[...hit[2].nr] } : { rc:['回答题目问的内容'], nr:['用完整的句子回答'] }; };
 function saveQ(i){ const q = S.questions[i]; if (!q || !q.question.trim()) return;
@@ -1641,6 +1651,8 @@ function renderSettings(){
   const playCtl = (k, label) => `<div class="cstp"><button type="button" data-pstep="${k}" data-d="-1" aria-label="One play fewer" ${S.plays[k] <= 1 ? 'disabled' : ''}><span class="mi">remove</span></button><input type="number" min="1" max="5" value="${S.plays[k]}" data-plays="${k}" aria-label="${label}"><span class="unit">${S.plays[k] === 1 ? 'play' : 'plays'}</span><button type="button" data-pstep="${k}" data-d="1" aria-label="One play more" ${S.plays[k] >= 5 ? 'disabled' : ''}><span class="mi">add</span></button></div>`;
   /* 2026-11-26：使用者「把 Open answer 跟其他題型分開，因為口說跟閱讀計算時間方式不同」——卡上分 Part 1 Reading（每題秒數加總）／Part 2 Speaking（Prepare＋Record，一格 5 秒） */
   const oeCtl = (k, label) => `<div class="cstp"><button type="button" data-ostep="${k}" data-d="-5" aria-label="5 seconds fewer" ${S.oeT[k] <= 5 ? 'disabled' : ''}><span class="mi">remove</span></button><input type="number" min="5" step="5" value="${S.oeT[k]}" data-oet="${k}" aria-label="${label}"><span class="unit">s</span><button type="button" data-ostep="${k}" data-d="5" aria-label="5 seconds more"><span class="mi">add</span></button></div>`;
+  /* 2026-12-02 使用者定：Timer 卡 Part 2 底下一行 Redo score up to [90]（50–100、一格 5） */
+  const capCtl = () => `<div class="cstp"><button type="button" data-cstep="-5" aria-label="5 points fewer" ${S.redoCap <= 50 ? 'disabled' : ''}><span class="mi">remove</span></button><input type="number" min="50" max="100" step="5" value="${S.redoCap}" data-cap="1" aria-label="Highest score for a redo"><span class="unit">points</span><button type="button" data-cstep="5" aria-label="5 points more" ${S.redoCap >= 100 ? 'disabled' : ''}><span class="mi">add</span></button></div>`;
   const two = twoParts(), nOe = typeCount('oe');
   /* 2026-11-26 第二輪：使用者「重新整理欄位、好閱讀」選左名稱／右控制——一列一種題型、小計在段標題那行（灰）、Total 是唯一的綠字；播放次數搬到 Settings 工具列 */
   const tmRow = (name, ctlHtml, sub) => `<div class="tm-row ${sub ? 'sub' : ''}"><span class="nm">${name}</span>${ctlHtml}</div>`;
@@ -1787,11 +1799,24 @@ function renderSettings(){
         ${S.listOpen ? `<div class="sdd-menu" role="listbox">${qMenu}</div>` : ''}</div>` : ''}
     </div></div></div>`}`;
   /* 2026-11-12：使用者「setting → test mode → preview」三塊分開：工具列一張、Test Mode 一張、Student view 一張，各隔 32px */
+  /* 2026-12-02 使用者「Comprehension Quiz 照剛剛結果頁的修改」：Timer 卡裡的 Redo score up to 拿掉，改成跟 Content Mirroring 同一張 Practice from results 卡（80–100、預設 90）；有 Open answer 才出現 */
+  const redoCard = nOe ? `<div class="card exam-card" style="padding:16px 20px"><div class="row">
+      <div style="display:flex; align-items:center; gap:12px; min-width:0"><span class="exam-ic"><span class="mi">trending_up</span></span>
+        <div><div class="sub2">Practice from results</div><div class="cap">Students can redo Open answer questions to raise their score.</div></div></div>
+      <div class="tb-ctl"><span class="tl">Max score <span class="rtip" tabindex="0" role="button" aria-label="Highest score a redo can reach (default 90)."><span class="mi">info</span><span class="rtipbox" role="tooltip">Highest score a redo can reach (default 90).</span></span></span>${seg('redoCap', String(S.redoCap), [['80','80'],['85','85'],['90','90'],['95','95'],['100','100']])}</div>
+    </div></div>` : '';
+  /* 2026-12-03 使用者「學生端改成可愛版，老師端 preview 也一起連動」：Timer 開著（學生端已有可愛版 timer-proposal）時，Student view 直接嵌學生端原型
+     （iframe name="embed" 藏側欄），老師的設定帶成網址參數；上面的畫面切換照舊。Timer 關著的一般版作答頁學生端還沒可愛版，維持舊預覽 */
+  const SCR_MAP = { start: 'screen=intro', p1: 'screen=paper', mid: 'screen=mid&ans=1', p2: 'screen=speak' };
+  const stuUrl = () => { const k = pvCur(); const extra = `${artAud ? '&art=listen' : ''}${audio ? '&audio=1' : ''}&cap=${S.redoCap}`;
+    if (!S.exam) return `../v26-student-screens/timer-proposal.html?screen=practice&qi=${S.idx + 1}${extra}`;   // 2026-12-03 一般版也有可愛版了：Timer 關著嵌一般版作答頁，換題列切哪一題就顯示哪一題
+    return k === 'done' ? `../v26-student-screens/result-proposal.html?type=cq&timer=1&cap=${S.redoCap}` : `../v26-student-screens/timer-proposal.html?${SCR_MAP[k]}${extra}`; };
+  const stuScreen = true ? `<div class="stu-embed"><iframe name="embed" src="${stuUrl()}" title="Student view" loading="lazy"></iframe></div>` : screen;
   return `<div class="canvas tb-only">${ctrl}</div>
-    <div style="margin-top:32px">${examCard}</div>   <!-- 2026-11-19 晚：使用者「改回在第二列 setting 下」——Settings 工具列 → Test Mode → Preview -->
+    <div style="margin-top:32px">${examCard}</div>${redoCard ? `<div style="margin-top:12px">${redoCard}</div>` : ''}   <!-- 2026-11-19 晚：使用者「改回在第二列 setting 下」——Settings 工具列 → Test Mode → Preview -->
     <div style="margin-top:32px; text-align:center">${pvPick}</div>
     <div class="canvas pv" style="margin-top:${pvPick ? 12 : 32}px">
-      <div class="stu-ground"><div class="winwrap"><div class="win"><div class="win-bar"><span class="mi">desktop_windows</span>Student view</div><div class="stu-screen">${screen}</div></div></div></div>
+      <div class="stu-ground"><div class="winwrap"><div class="win"><div class="win-bar"><span class="mi">desktop_windows</span>Student view${true ? `<a class="svopen" href="${stuUrl()}" target="_blank" rel="noopener">Open<span class="mi">open_in_new</span></a>` : ''}</div><div class="stu-screen">${stuScreen}</div></div></div></div>
       <div class="stu-foot"><span>${list.length} ${list.length === 1 ? 'question' : 'questions'}${audio ? (artAud ? ' · Audio only · article audio only' : ' · Audio only') : S.pinyin === 'hidden' ? ' · pinyin hidden' : ''}${S.exam ? ` · Timer about ${fmtDur(total)}` : ''}</span></div>
     </div>`;
 }
@@ -1891,7 +1916,7 @@ function render(){
     ? (S.justAssigned ? 'Assigned ✓' : n4 ? `Assign to ${n4} ${n4 === 1 ? 'class' : 'classes'}` : (S.done.length ? 'Done' : 'Skip for now'))
     : (S.step === 2 ? 'Save' : S.step === 1 ? 'Next' : (S.loaded || !aiCount(S.counts || ZERO_COUNTS()) ? 'Next' : 'Generate'));   // 2026-11-11：Save 搬到第三步   // 2026-11-09：只有手寫題＝Next，不是 Generate
   const blocked = (S.step === 0 && (S.gen || Boolean(blockReason(S.counts || ZERO_COUNTS()))))
-    || (S.step === 1 && S.questions.some(ownIncomplete));   // 2026-11-09：手寫題沒寫完不能 Save
+    || (S.step === 1 && (S.questions.some(ownIncomplete) || S.questions.some(q => q.f === 'oe' && !q.ph && !String(q.sa || '').trim())));   // 2026-12-02：Open answer 沒有建議答案不能往下   // 2026-11-09：手寫題沒寫完不能 Save
   el('next').className = 'btn contained' + (S.justAssigned || blocked ? ' dis' : '');
   ['l0n','l0','l0f','l0d','l0g','l0b','l1','l1o','l1m','l1w','l2','l2a','l2x','l3'].forEach(id => el(id)?.classList.remove('cur'));
   const key = S.step === 0 ? (S.proj === null ? 'l0n' : S.gen ? 'l0g' : S.ddOpen ? 'l0d' : S.loaded ? 'l0b' : sumCounts(S.counts) ? 'l0f' : 'l0')
@@ -1973,6 +1998,8 @@ document.addEventListener('click', (e) => {
   }
   const ps = e.target.closest('[data-pstep]');   // 2026-11-19：播放次數 −／+（1–5）
   if (ps){ if (ps.disabled) return; const k = ps.dataset.pstep; S.plays[k] = Math.min(5, Math.max(1, S.plays[k] + +ps.dataset.d)); render(); return; }
+  const capS = e.target.closest('[data-cstep]');   // 2026-12-02 Redo 上限 −5／+5
+  if (capS){ if (capS.disabled) return; S.redoCap = Math.min(100, Math.max(50, S.redoCap + +capS.dataset.cstep)); render(); return; }
   const os = e.target.closest('[data-ostep]');   // 2026-11-26：口說 Prepare／Record −5／+5
   if (os){ if (os.disabled) return; const k = os.dataset.ostep; S.oeT[k] = Math.max(5, S.oeT[k] + +os.dataset.d); render(); return; }
   const ss = e.target.closest('[data-sstep]');   // 2026-11-12：每題幾秒 −10／+10
@@ -2034,6 +2061,7 @@ document.addEventListener('input', (e) => {
   if (t.id === 'pname'){ S.practiceName = t.value; S.nameTouched = true; return; }
   if (t.dataset.custom){ S.custom = t.value; return; }
   if (t.dataset.plays){ const k = t.dataset.plays; S.plays[k] = Math.min(5, Math.max(1, parseInt(t.value, 10) || 1)); render(); return; }
+  if (t.dataset.cap){ S.redoCap = Math.min(100, Math.max(50, Math.round((parseInt(t.value, 10) || 90) / 5) * 5)); render(); return; }   // 2026-12-02
   if (t.dataset.oet){ const k = t.dataset.oet; S.oeT[k] = Math.max(5, parseInt(t.value, 10) || 5); render(); const i2 = document.querySelector(`[data-oet="${k}"]`); if (i2){ i2.focus(); i2.select(); } return; }   // 2026-11-26
   if (t.dataset.secs){ const f = t.dataset.secs; S.secs[f] = Math.max(10, parseInt(t.value, 10) || 10); render(); const i2 = document.querySelector(`[data-secs="${f}"]`); if (i2){ i2.focus(); i2.select(); } return; }   // 2026-11-12：每題幾秒直接打
   if (t.dataset.cnt){ const [id, f, c] = t.dataset.cnt.split('|'); const n = Math.max(0, parseInt(t.value, 10) || 0);   // 2026-11-04：每種 10 題的上限拿掉（使用者「up to 10 of each 這個限制可以拿掉嗎」；10 是題庫頁前端擋的，後端上限待問工程）
@@ -2043,7 +2071,7 @@ document.addEventListener('input', (e) => {
   if (t.dataset.qf !== undefined || t.dataset.opt){ const qi = t.dataset.qf ?? t.dataset.opt.split('|')[0]; setTimeout(() => { const q = S.questions[+qi], b = document.querySelector(`[data-act="qsave"][data-i="${qi}"]`); if (b && q) b.disabled = !q.question.trim() || (q.f === 'mc' && !String(q.choice[q.answer] || '').trim()); const ai = document.querySelector(`[data-act="aiall"][data-i="${qi}"]`); if (ai && q && q.f === 'mc') ai.disabled = !String(q.choice[q.answer] || '').trim(); }); }   // 2026-11-26：正解那格有字，Write the wrong answers with AI 才能按   // 2026-11-23：Save 鈕跟著題目／正解有沒有字
   if (t.dataset.qf !== undefined){ const q = S.questions[+t.dataset.qf]; q.question = t.value; if (!q.own) q.edited = true; q.ph = false; return; }   // 2026-11-09：手寫題不掛 Edited（本來就是老師寫的）
   if (t.dataset.opt){ const [i, k] = t.dataset.opt.split('|'); const q = S.questions[+i]; q.choice[k] = t.value; if (!q.own) q.edited = true; return; }
-  if (t.dataset.sa !== undefined){ const q = S.questions[+t.dataset.sa]; q.sa = t.value; if (!q.own) q.edited = true; q.ph = false; return; }   // 2026-11-11：Open-ended 的建議答案
+  if (t.dataset.sa !== undefined){ const q = S.questions[+t.dataset.sa]; const was = !!String(q.sa || '').trim(); q.sa = t.value; if (!q.own) q.edited = true; q.ph = false; if (was !== !!t.value.trim()){ const pos = t.selectionStart; render(); const el2 = document.querySelector(`[data-sa="${t.dataset.sa}"]`); if (el2){ el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (e) {} } } return; }   // 2026-12-02：空↔有字時重畫（紅框、Save、Next）   // 2026-11-11：Open-ended 的建議答案
   if (t.dataset.cond !== undefined){ const [i, g, k] = t.dataset.cond.split('|'); const q = S.questions[+i]; q[g][+k] = t.value; if (!q.own) q.edited = true; return; }   // 2026-11-16：改 Answer condition 的字
 });
 document.addEventListener('mousedown', (e) => { if (e.target.closest?.('[data-act="qsave"]')) e.preventDefault(); });   // 2026-11-23：按 Save 時不讓輸入框先失焦重畫

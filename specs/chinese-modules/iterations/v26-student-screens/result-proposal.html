@@ -53,6 +53,7 @@
 .rback{ all:unset; cursor:pointer; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#fff; color:var(--ink-soft); box-shadow:inset 0 0 0 1.5px var(--line); flex:none; } .rback .mi{ font-size:20px; } .rback:hover{ color:var(--ink); background:#F7FAF8; }
 .rback:focus-visible{ outline:3px solid rgba(18,161,80,.45); outline-offset:2px; }
 .list h6 .hl{ display:flex; align-items:center; gap:10px; }
+.rnoisy{ display:flex; gap:10px; align-items:center; padding:8px 14px; margin-bottom:8px; border-radius:12px; background:#FFFBEB; box-shadow:inset 0 0 0 1.5px #FDE68A; color:#7A4100; font-size:13.5px; font-weight:800; } .rnoisy .mi{ color:#F59E0B; font-size:20px; }
 .lvscrim{ position:absolute; inset:0; z-index:20; border-radius:20px; background:rgba(36,59,46,.45); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; }
 .lvbox{ width:min(380px,calc(100% - 40px)); border-radius:24px; background:#fff; padding:24px 22px 20px; text-align:center; box-shadow:0 30px 70px -26px rgba(11,60,35,.7); animation:pop .4s cubic-bezier(.34,1.56,.64,1) both; }
 .lvbox h3{ font-family:var(--font-d); font-weight:600; font-size:20px; line-height:1.3; color:var(--ink); }
@@ -394,8 +395,10 @@ const tier = (s) => s >= 80 ? 'good' : s >= 60 ? 'mid' : 'low';
 /* ===== 2026-12-02 Comprehension Quiz Timer：Open answer 改成三關檢查（Answer → Grammar → Pronunciation，照順序、哪關沒過就停）
    通過 100、沒過 0；Redo／跟讀通過最多 90（老師在 Timer 卡設，預設 90），保留最高分。只顯示第一個沒過的那關。
    demo：&fail=answer|grammar|pron 第 9 題沒過在哪一關（預設 grammar）；&redo=pass 第 9 題重做通過（90） ===== */
-const CHECKS = type === 'cq' && qs.get('timer') === '1';
-const CAP = 90, T = '../v26-student-screens/timer-proposal.html';
+const CHECKS = type === 'cq';   // 2026-12-02 使用者「兩版都用 Timer 那套」：一般版 Open answer 也是三關檢查
+const CAP = [80, 85, 90, 95, 100].includes(+qs.get('cap')) ? +qs.get('cap') : 90, T = '../v26-student-screens/timer-proposal.html';   // 2026-12-02 重練最高分＝老師的 Max score（預設 90）
+/* 重練連結帶著：一般版／Timer 版、已練過的、老師設的最高分 */
+const tq = (p) => `${T}?${p}${qs.get('timer') === '1' ? '' : '&timer=0'}${qs.get('fixed') ? `&fixed=${qs.get('fixed')}` : ''}${qs.has('cap') ? `&cap=${CAP}` : ''}`;
 /* 2026-12-02 使用者「三種沒過的情境都要在 demo 出現」：Open answer 四題——Q8 通過、Q9 Answer 沒過、Q10 Grammar 沒過、Q11 Pronunciation 沒過；
    &fixed=answer|grammar|pron（可多個，逗號）＝那題跟讀／Redo 通過，換成 Pass 90 */
 const OEQ = [
@@ -416,23 +419,27 @@ const pipe = (v) => { const f = v.pass ? -1 : CHK.findIndex(([k]) => k === v.fai
 const checkDetail = (r) => { const v = r.v, o = v.o;
   const said = v.redo ? (o.fail === 'pron' ? o.said : o.ok.replace(/<\/?b>/g, '')) : o.said;
   const chart = (np) => SAID_SEG[said] ? `<div style="margin-top:10px">${spokenDetail({ k: r.k, v: np ? 55 : 95, np }, SAID_SEG[said].split(' '), SAID_PY[said])}</div>` : '';
-  const say = (kind) => `<a class="mini pri" href="${T}?screen=shadow&kind=${kind}"><span class="mi">record_voice_over</span>Say the correct sentence</a>`;   // 2026-12-02 使用者「正確答案出來了就只給 Say the correct sentence」
+  /* 2026-12-02 使用者「統一三種 fail 的 redo 按鈕」：三種沒過都只有一顆 Try again（進同一個重答頁，提示照沒過的關卡）；拿掉 Practice with mirroring、Try the right answer */
+  const tryBtn = (kind) => `<div class="acts2"><a class="mini pri" href="${tq(`screen=redo&kind=${kind}`)}"><span class="mi">replay</span>Try again</a></div>`;
   let body = '';
-  if (v.pass) body = `<div class="lb">You said</div><div class="said">${said}</div>${chart(false)}${v.redo ? `<div class="note ok"><span class="mi">north</span>${o.fail === 'pron' ? 'Redo passed' : 'Correct sentence passed'}</div>` : ''}`;
+  if (v.pass) body = `<div class="lb">You said</div><div class="said">${said}</div>${chart(false)}${v.redo ? `<div class="note ok"><span class="mi">north</span>Passed on try again</div>` : ''}`;
+  /* Answer：第一次只給 Your answer needs to；Try again 又沒過（&afail=2）才多 Suggested answer */
   else if (o.fail === 'answer') body = `<div class="lb">You said</div><div class="said">${o.said}</div>
     <div class="lb">Your answer needs to</div><ul class="chk">${o.need.map((n) => `<li class="cn"><span class="mi">cancel</span>${n}</li>`).join('')}</ul>
-    <div class="lb">Suggested answer</div><div class="said">${o.ok}<small>${o.okpy}</small></div><div class="acts2">${say('answer')}</div>`;
+    ${qs.get('afail') === '2' ? `<div class="lb">Suggested answer</div><div class="said">${o.ok}<small>${o.okpy}</small></div>` : ''}${tryBtn('answer')}`;
   else if (o.fail === 'grammar') body = `<div class="lb">You said</div><div class="said">${o.wrong}</div>
     <div class="lb">What to fix · in English</div><div class="expl">${o.expl}</div>
-    <div class="lb">Correct sentence</div><div class="said fix">${o.ok}<small>${o.okpy}</small></div><div class="acts2">${say('grammar')}</div>`;
-  else body = `<div class="lb">You said</div><div class="said">${o.said}</div>${chart(true)}
-    <div class="acts2"><a class="mini sec" href="${T}?screen=shadow&kind=pron"><span class="mi">record_voice_over</span>Practice with mirroring</a><a class="mini pri" href="${T}?screen=redo"><span class="mi">replay</span>Redo</a></div>`;
+    <div class="lb">Correct sentence</div><div class="said fix">${o.ok}<small>${o.okpy}</small></div>${tryBtn('grammar')}`;
+  else body = `<div class="lb">You said</div><div class="said">${o.said}</div>${chart(true)}${tryBtn('pron')}`;
   return `${pipe(v)}${body}`; };
 /* 2026-12-02 Improve my score：依序只練 Need practice 的項目。Content Mirroring（Sentence 模式）→ mirroring-sentence-proposal 的 Improve 模式；
    這頁的 10 句照文字對到 Sentence 模式 18 句的句號。其他練習的重做流程下一輪畫（先停在這頁） */
 const RCAP = [80, 85, 90, 95, 100].includes(+qs.get('cap')) ? +qs.get('cap') : 90;   // 2026-12-02 老師設的重練最高分（預設 90）
 const CM_SENT_NO = [2, 3, 4, 5, 6, 7, 10, 11, 12, 17];
-const improveHref = (needs) => type === 'cm' ? `mirroring-sentence-proposal.html?screen=practice&state=playing&sent=${CM_SENT_NO[needs[0].k]}&improve=${needs.map(r => CM_SENT_NO[r.k]).join(',')}` : '#improve-next-round';
+/* 2026-12-02 CQ：Improve 只練沒過的 Open answer，照題號；三種沒過都進 Try again 重答頁 */
+const cqFails = () => OEQ.filter((o) => !o.pass && !(qs.get('fixed') || '').split(',').includes(o.fail)).map((o) => o.fail);
+const cqImproveHref = () => { const q = cqFails(); return q.length ? tq(`screen=redo&kind=${q[0]}&improve=${q.join(',')}`) : '#'; };   // Answer、Pronunciation 沒過進 Redo；Grammar 進 Try the right answer
+const improveHref = (needs) => type === 'cq' ? cqImproveHref() : type === 'cm' ? `mirroring-sentence-proposal.html?screen=practice&state=playing&sent=${CM_SENT_NO[needs[0].k]}&improve=${needs.map(r => CM_SENT_NO[r.k]).join(',')}` : '#improve-next-round';
 const plural = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`;
 const render = () => {
   const p = P[type], [bg, fg, ic] = TAG[p.tag];
@@ -458,7 +465,7 @@ const render = () => {
       ${open ? `<div class="det">${detail(r)}</div>` : ''}</div>`; };
   const list = (needs.length ? `<div class="grp">${p.quiz ? 'Wrong' : 'Need practice'}</div>${needs.map(row).join('')}` : '') + (goods.length ? `<div class="grp">${p.quiz ? 'Correct' : 'Done well'}</div>${goods.map(row).join('')}` : '');
   const okLbl = p.quiz ? 'Correct' : 'Done well', npLbl = p.quiz ? 'Wrong' : 'Need practice';
-  const canImp = nNp > 0 && type === 'cm';   // 2026-12-02 PM 題 14：先只開 Content Mirroring；其他練習的重做錯題還沒設計，先不出現
+  const canImp = type === 'cq' ? cqFails().length > 0 : nNp > 0 && type === 'cm';   // 2026-12-02 CQ 只算沒過的 Open answer   // 2026-12-02 PM 題 14：先只開 Content Mirroring；其他練習的重做錯題還沒設計，先不出現
   document.getElementById('area').innerHTML = `<section class="rc" aria-labelledby="rc-t"><div class="grid"><div class="sum">
     <div class="top">
       <img class="mascot-r" src="../../assets/game/v2/moscot/4.webp" alt="">   <!-- 2026-11-26 使用者「放上這隻 Panda · Starry eyes」（4.webp，從 dahua-dash develop 抓）——取代 11/24「最後不用熊貓」 -->
@@ -476,6 +483,7 @@ const render = () => {
     </div></div>
     <div class="list" style="margin-top:0">
       <h6><span class="hl"><button class="rback" type="button" data-act="leave" aria-label="Back to Assignment List"><span class="mi">arrow_back</span></button>Results</span><span>${n} ${p.unit}s</span></h6>
+      ${qs.get('noisy') === '1' ? '<div class="rnoisy" role="status"><span class="mi">hearing_disabled</span>The recording environment is noisy. Scores may be less accurate.</div>' : ''}
       <div class="rows">${list}</div>
     </div>
   </div>
@@ -496,7 +504,7 @@ document.addEventListener('click', (e) => {
   render(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.leave){ S.leave = false; render(); } });
 
-const links = [['?type=cm', 'Content Mirroring'], ['?type=vm', 'Vocabulary Mirroring'], ['?type=vq', 'Vocabulary Quiz'], ['?type=ss', 'Scramble'], ['?type=sc', 'Cloze'], ['?type=sb', 'Building'], ['?type=sr', 'Response'], ['?type=cq', 'Comprehension Quiz'], ['?type=cq&timer=1', 'CQ＋Timer（已交）'], ['?type=oe', 'Open-ended'], ['?type=cm&open=all', '全部展開'], ['?type=cm&perfect=1', '全部通過'], ['?type=cm&submitted=1', '已交'], ['?type=cm&leave=1', '返回·提醒框'], ['?type=cm&improved=1', 'Improve 練完回來']];
+const links = [['?type=cm', 'Content Mirroring'], ['?type=vm', 'Vocabulary Mirroring'], ['?type=vq', 'Vocabulary Quiz'], ['?type=ss', 'Scramble'], ['?type=sc', 'Cloze'], ['?type=sb', 'Building'], ['?type=sr', 'Response'], ['?type=cq', 'Comprehension Quiz'], ['?type=cq&timer=1', 'CQ＋Timer（已交）'], ['?type=cq&fixed=answer,grammar', 'CQ 一般·練過兩題（要再交）'], ['?type=cq&noisy=1', 'CQ·吵雜提醒'], ['?type=cq&afail=2', 'CQ·Answer Redo 又沒過'], ['?type=oe', 'Open-ended'], ['?type=cm&open=all', '全部展開'], ['?type=cm&perfect=1', '全部通過'], ['?type=cm&submitted=1', '已交'], ['?type=cm&leave=1', '返回·提醒框'], ['?type=cm&improved=1', 'Improve 練完回來']];
 document.getElementById('devbar').innerHTML = links.map(([h, l]) => `<a href="${h}" class="${location.search === h ? 'cur' : ''}">${l}</a>`).join(' · ');
 /* 需要練習的預設展開；&open=all 全部展開 */
 (() => { const p = P[type]; p.items.forEach(([, , v], k) => { const np = S.perfect ? false : (typeof v === 'boolean' ? !v : typeof v === 'object' ? !v.pass : v < 80); if (np || qs.get('open') === 'all') S.open.add(k); }); })();

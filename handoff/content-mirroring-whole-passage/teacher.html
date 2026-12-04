@@ -126,6 +126,11 @@ button{ font-family:inherit; cursor:pointer; }
 .mt span{ width:40px; line-height:28px; text-align:center; font-size:13px; font-weight:700; border-left:1px solid var(--divider); border-right:1px solid var(--divider); }
 
 /* ---------- Student view 視窗（student-view-window.js） ---------- */
+.svbar{ display:flex; align-items:center; gap:4px; padding:8px 12px; border-bottom:1px solid var(--divider); background:#fff; }
+.svbar button{ height:28px; padding:0 12px; border:0; border-radius:8px; background:transparent; font-size:12px; font-weight:700; color:var(--text2); cursor:pointer; }
+.svbar button.on{ background:var(--grey200); color:var(--text); }
+.svbar .svopen{ margin-left:auto; display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--primary-dark); text-decoration:none; } .svbar .svopen .mi{ font-size:15px; }
+.svf{ position:relative; height:553px; overflow:hidden; background:#E8EEF4; } .svf iframe{ position:absolute; top:0; left:0; width:1400px; height:860px; border:0; transform:scale(.643); transform-origin:0 0; }
 .floor{ background:#DFE5EC; padding:24px; border-top:1px solid var(--divider); }
 .win{ max-width:900px; margin:0 auto; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 16px 40px rgba(33,43,54,.18), 0 0 0 1px rgba(33,43,54,.06); }
 .winbar{ position:relative; height:34px; display:flex; align-items:center; justify-content:center; border-bottom:1px solid var(--divider); font-size:12px; font-weight:700; letter-spacing:.2px; color:var(--text2); }
@@ -287,7 +292,7 @@ const U = {   // 畫面狀態
   list: qs.get('list') === '1', gear: qs.get('gear') === '1', voiceMenu: false,
   sent: Math.min(N, Math.max(1, parseInt(qs.get('sent') || '1', 10) || 1)),
   // 學生那一側的開關（Choice by student 時）
-  stuPinyin: true, stuTranslation: false, stuTfirst: false,
+  stuPinyin: true, stuTranslation: false, stuTfirst: false, pv: qs.get('pv') || '',   // 2026-12-03 Student view 切哪個學生畫面
   playing: false, phase: 'idle', playSi: -1, playingRow: -1,
 };
 const whole = () => T.unit === 'whole' && !T.audio;
@@ -391,7 +396,25 @@ const sentenceCard = () => {
 };
 const wholeCard = () => `<div class="pcard ${U.playing ? (U.phase === 'translation' ? 'listen' : 'repeat') : ''}"><div class="meta"><div class="l"><span class="ic"><span class="mi">${U.playing ? (U.phase === 'translation' ? 'translate' : 'headphones') : 'record_voice_over'}</span></span><div><div class="lbl">${U.playing ? (U.phase === 'translation' ? 'Meaning' : 'Listen') : 'Your turn'}</div><div class="hlp">${U.playing ? (U.phase === 'translation' ? 'Listen to the English meaning first — the Chinese passage plays next.' : 'Follow along — the highlight shows where the reader is.') : `Read the whole passage aloud. The highlight moves one sentence at a time at ${T.speed} speed.`}</div></div></div><span class="cnt">${U.playing ? `Sentence <b>${U.playSi + 1}</b> of ${N}` : `${N} sentences · ~${M.mmss(M.TOTAL_DUR)}`}</span></div><div class="passage">${passageHtml()}</div></div>`;
 
-const studentView = () => {
+/* 2026-12-03 使用者「學生端改成可愛版（熊貓版），老師端 preview 也一起連動」：Student view 直接嵌學生端原型（v26，iframe name="embed" 藏側欄），
+   老師的設定帶成網址參數；上面一排切學生會看到的畫面。學生端之後再改，這裡自動同步。舊的手刻預覽留在 studentViewOld */
+const PV_W = [['start', 'Start'], ['listen', 'Listen'], ['ready', 'Read'], ['result', 'Result']];
+const PV_S = [['start', 'Start'], ['practice', 'Practice'], ['result', 'Result']];
+const stuUrl = () => {
+  const base = 'https://project-logeg.vercel.app/specs/chinese-modules/iterations/v26-student-screens/';
+  const tr = T.translation === 'Shown' || (T.translation === CHOICE && U.stuTranslation);
+  const py = T.pinyin !== 'Hidden' && !(T.pinyin === CHOICE && !U.stuPinyin);
+  const tf = effTfirst();
+  if (whole()) { const v = PV_W.some(([k]) => k === U.pv) ? U.pv : 'ready';
+    return `${base}mirroring-proposal.html?screen=${v}&tts=0${v === 'listen' ? '&t=20' : ''}${tr ? '&tr=1' : ''}${py ? '' : '&py=0'}${tf ? '&tfirst=1' : ''}${tf && v === 'listen' ? '&phase=meaning&t=14' : ''}&cap=${T.redoMax}`; }
+  const v = PV_S.some(([k]) => k === U.pv) ? U.pv : 'practice';
+  if (v === 'result') return `${base}result-proposal.html?type=cm&cap=${T.redoMax}`;
+  return `${base}mirroring-sentence-proposal.html?screen=${v}${v === 'practice' ? '&state=idle' : ''}${tr ? '&tr=1' : ''}${tf ? '&tf=1' : ''}${T.audio ? '&audio=1' : ''}`;
+};
+const studentView = () => { const opts = whole() ? PV_W : PV_S, cur = opts.some(([k]) => k === U.pv) ? U.pv : (whole() ? 'ready' : 'practice');
+  return `<div class="svbar">${opts.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" data-act="pv" data-val="${k}">${l}</button>`).join('')}<a class="svopen" href="${stuUrl()}" target="_blank" rel="noopener">Open<span class="mi">open_in_new</span></a></div>
+    <div class="svf"><iframe name="embed" src="${stuUrl()}" title="Student view" loading="lazy"></iframe></div>`; };
+const studentViewOld = () => {
   const rows = gearRows();
   const hasGear = rows.length > 0 || T.speedChoice;
   const playLabel = ['Play', effTfirst() && 'English first', T.speed, T.voice].filter(Boolean).join(' · ');
@@ -457,6 +480,7 @@ document.addEventListener('click', (e) => {
   if (!el) { if (U.voiceMenu) { U.voiceMenu = false; render(); } return; }
   const act = el.dataset.act, val = el.dataset.val;
   if (act === 'tip') { el.classList.toggle('on'); return; }
+  if (act === 'pv') { U.pv = val; render(); return; }
   if (act === 'gear') { U.gear = !U.gear; render(); }
   else if (act === 'list') { U.list = !U.list; render(); }
   else if (act === 'pick') { if (e.target.closest('[data-act="playrow"]')) return; stopAll(); U.sent = +val; U.list = false; render(); }

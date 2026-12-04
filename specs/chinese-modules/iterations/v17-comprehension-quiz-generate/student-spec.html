@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>v17 — Comprehension Quiz 學生作答流程 · Chinese Modules</title>
+  <!-- 2026-12-03 學生端 Comprehension Quiz 從起始頁到交卷：一般版＋Timer 版；格式照 results-spec 七節；Timer 版內容併自 timer-spec 3.2–3.9；學生端嵌 v26 start-proposal、timer-proposal，一般版作答頁嵌 v17 student-baseline 與 proposal.html 第三步的學生視窗 -->
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1e293b; background: #f8fafc; line-height: 1.7; font-size: 14px; }
+    .topbar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 14px 40px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+    .topbar a { color: #64748b; text-decoration: none; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .topbar a:hover { color: #1e293b; }
+    .topbar .sep { color: #cbd5e1; }
+    .topbar .current { color: #059669; font-weight: 700; font-size: 13px; }
+    .topbar .num { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 7px; border-radius: 5px; }
+    .page-layout { display: flex; min-height: calc(100vh - 49px); }
+    .sidebar { width: 240px; flex-shrink: 0; background: #fff; border-right: 1px solid #e2e8f0; position: sticky; top: 49px; height: calc(100vh - 49px); overflow-y: auto; padding: 24px 0; }
+    .sidebar-title { font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: .5px; text-transform: uppercase; padding: 0 20px; margin-bottom: 12px; }
+    .sidebar ol { list-style: none; margin: 0; }
+    .sidebar li { margin: 0; }
+    .sidebar a { display: block; padding: 6px 20px; color: #64748b; text-decoration: none; font-size: 13px; font-weight: 500; border-left: 3px solid transparent; }
+    .sidebar a.sub { padding-left: 34px; font-size: 12px; }
+    .sidebar a:hover { color: #0f172a; background: #f8fafc; }
+    .main-content { flex: 1; min-width: 0; max-width: 1080px; padding: 40px 48px 80px; }
+    .doc-header { margin-bottom: 36px; padding-bottom: 24px; border-bottom: 2px solid #e2e8f0; }
+    .doc-header h1 { font-size: 28px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .doc-header .subtitle { color: #64748b; font-size: 14px; }
+    .doc-header .meta { margin-top: 12px; display: flex; gap: 10px; font-size: 12px; color: #94a3b8; flex-wrap: wrap; }
+    .doc-header .meta span { background: #f1f5f9; padding: 3px 10px; border-radius: 4px; }
+    h2 { font-size: 18px; font-weight: 800; color: #0f172a; margin: 40px 0 16px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px; }
+    h2 .num { font-size: 11px; font-weight: 700; color: #fff; background: #00A749; padding: 2px 8px; border-radius: 4px; }
+    h3 { font-size: 15px; font-weight: 700; color: #334155; margin: 24px 0 10px; }
+    h4 { font-size: 13px; font-weight: 800; color: #0f172a; margin: 18px 0 6px; }
+    p { margin-bottom: 10px; }
+    ul, ol { margin: 0 0 12px 20px; }
+    li { margin-bottom: 4px; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 3px; font-size: 12px; font-family: "SF Mono", "Fira Code", monospace; }
+    strong { color: #0f172a; }
+    a.inline { color: #00A749; font-weight: 600; text-decoration: none; }
+    a.inline:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border: 1px solid #e2e8f0; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; font-size: 12px; }
+    td { color: #475569; background: #fff; }
+    .callout { border-radius: 8px; padding: 14px 18px; margin: 12px 0 16px; font-size: 13px; line-height: 1.6; }
+    .callout-info { background: #eff6ff; border-left: 4px solid #3b82f6; color: #1e40af; }
+    .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; color: #92400e; }
+    .preview { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin: 14px 0 6px; background: #eef0f3; height: 540px; position: relative; }
+    .preview iframe { width: 1400px; height: 860px; border: 0; transform: scale(.685); transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+    /* 老師端：嵌整頁中段（--y＝原始像素） */
+    .preview.at iframe { width: 1440px; height: 1900px; transform: scale(.685) translateY(calc(var(--y) * -1px)); }
+    .preview-cap { font-size: 12px; color: #94a3b8; margin: 0 0 20px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .preview-cap a { color: #00A749; font-weight: 600; text-decoration: none; }
+    .now { color:#64748b; } .to { color:#0f172a; }
+    table.fix { table-layout: fixed; } table.fix code { word-break: break-all; }
+    .part { display:inline-block; font-size:11px; font-weight:800; padding:1px 8px; border-radius:6px; margin-right:6px; vertical-align:middle; }
+    .pt { background:#dbeafe; color:#1e40af; } .ps { background:#dcfce7; color:#166534; }
+    .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; border:1px solid rgba(0,0,0,.08); }
+    /* 流程：一格一格 */
+    .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0 16px; font-size:12px; }
+    .flow span { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:4px 10px; font-weight:700; color:#334155; }
+    .flow span.r { border-color:#93c5fd; background:#eff6ff; } .flow span.s { border-color:#86efac; background:#f0fdf4; }
+    .flow i { font-style:normal; color:#94a3b8; }
+    footer { text-align: center; padding: 24px 0; color: #94a3b8; font-size: 12px; border-top: 1px solid #e2e8f0; margin-top: 40px; }
+    @media (max-width: 860px) { .page-layout { flex-direction: column; } .sidebar { width: 100%; position: static; height: auto; border-right: none; border-bottom: 1px solid #e2e8f0; } .main-content { padding: 24px; } }
+      .pgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:14px 0 18px; }
+    .pgrid figure { margin:0; }
+    .preview.sm { height:301px; margin:0 0 6px; } .preview.sm iframe { transform:scale(.35); pointer-events:none; }
+    .pgrid figcaption { font-size:12px; color:#64748b; display:flex; justify-content:space-between; gap:8px; }
+    .pgrid figcaption a { color:#00A749; font-weight:600; text-decoration:none; white-space:nowrap; }
+    .tag { display:inline-block; font-size:11px; font-weight:800; padding:1px 7px; border-radius:6px; }
+    .t-a { background:#fee2e2; color:#b91c1c; } .t-g { background:#fef3c7; color:#92400e; } .t-p { background:#e0e7ff; color:#3730a3; }
+    /* 版本標：一般版／Timer 版 */
+    .vn { background:#f1f5f9; color:#334155; } .vt { background:#fef3c7; color:#92400e; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="../../../../index.html">Home</a><span class="sep">/</span>
+    <a href="../index.html"><span class="num">2.4</span> Versions &amp; Iteration</a><span class="sep">/</span>
+    <span class="current">v17 · Comprehension Quiz 學生作答流程</span>
+  </div>
+  <div class="page-layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">目錄</div>
+      <ol>
+        <li><a href="#files">1 原型與檔案</a></li>
+        <li><a href="#scope">2 範圍</a></li>
+        <li><a href="#spec">3 設計規格</a></li>
+        <li><a class="sub" href="#n-start">3.1 一般版：起始頁</a></li>
+        <li><a class="sub" href="#n-page">3.2 一般版：作答頁版面</a></li>
+        <li><a class="sub" href="#n-choice">3.3 一般版：選擇題</a></li>
+        <li><a class="sub" href="#n-oe">3.4 一般版：Open answer</a></li>
+        <li><a class="sub" href="#n-listen">3.5 一般版：只聽、拼音、速度</a></li>
+        <li><a class="sub" href="#n-submit">3.6 一般版：交卷</a></li>
+        <li><a class="sub" href="#t-start">3.7 Timer：起始頁</a></li>
+        <li><a class="sub" href="#t-p1">3.8 Timer：Part 1 考卷</a></li>
+        <li><a class="sub" href="#t-warn">3.9 Timer：剩 30 秒、時間到</a></li>
+        <li><a class="sub" href="#t-mid">3.10 Timer：中間頁</a></li>
+        <li><a class="sub" href="#t-p2">3.11 Timer：Part 2 口說</a></li>
+        <li><a class="sub" href="#t-noisy">3.12 Timer：收音不佳提醒</a></li>
+        <li><a class="sub" href="#t-plays">3.13 Timer：只聽與播放次數</a></li>
+        <li><a class="sub" href="#t-done">3.14 Timer：交卷、評分中</a></li>
+        <li><a class="sub" href="#t-one">3.15 Timer：只有一種題型</a></li>
+        <li><a class="sub" href="#cases">3.16 兩版對照總表</a></li>
+        <li><a href="#changes">4 要改的地方</a></li>
+        <li><a href="#open">5 要問工程</a></li>
+        <li><a href="#accept">6 驗收</a></li>
+        <li><a href="#terms">7 名詞對照</a></li>
+      </ol>
+    </aside>
+    <main class="main-content">
+      <div class="doc-header">
+        <h1>Comprehension Quiz · 學生作答流程</h1>
+        <p class="subtitle">學生從起始頁開始作答、到交卷為止的畫面與規則。老師沒開 Timer 是一般版；開了是 Timer 版（閱讀題跟口說題分兩段）。交卷之後都進統一結果頁，結果頁另見 results-spec。</p>
+        <div class="meta"><span>v26（學生端畫面）＋ v17（學生端基準、老師端預覽）</span><span>2026-12-03</span><span>狀態：Timer 版設計定案；一般版作答頁還沒有學生端設計系統版</span><span>結果頁：results-spec.html</span></div>
+      </div>
+      <p>段落前面標 <span class="part vn">一般版</span> 的是老師沒開 Timer，標 <span class="part vt">Timer 版</span> 的是老師開了 Timer。題型：True/False、Multiple choice 合稱「選擇題」（也叫閱讀題）；<strong>Open answer</strong> 是看課文、用說的回答的口說題。</p>
+
+      <h2 id="files"><span class="num">1</span> 原型與檔案</h2>
+      <table>
+        <tr><th>檔案</th><th>是什麼</th><th>看什麼</th></tr>
+        <tr><td><span class="part vt">Timer 版</span><a class="inline" href="../v26-student-screens/timer-proposal.html?screen=intro">v26 timer-proposal.html</a></td><td>Timer 版學生端，套學生端設計系統（<strong>Timer 版以這份為準</strong>）</td><td><code>?screen=intro|listen|paper|mid|speak|grading</code>；<code>&amp;ans=1</code> 答了一部分；<code>&amp;tst=urgent|over</code> 剩 30 秒／時間到；<code>&amp;si=N&amp;sph=play|prep|rec|recd</code> Part 2 第幾題、哪一步；<code>&amp;noisy=1</code> 收音不佳；<code>&amp;art=listen</code> 課文只聽；<code>&amp;audio=1</code> 題目只聽。深綠條的 Demo「一般／只有聽力」指的是看得到字／只能聽，不是一般版</td></tr>
+        <tr><td><span class="part vt">Timer 版</span><a class="inline" href="../v26-student-screens/timer-flow.html">v26 timer-flow.html</a></td><td>Timer 版從起始頁到結果頁一格一格排好</td><td>先看這頁，一眼看完整條路</td></tr>
+        <tr><td><span class="part vn">一般版</span><a class="inline" href="../v26-student-screens/start-proposal.html?type=cq">v26 start-proposal.html</a></td><td>統一起始卡（九種練習共用），套學生端設計系統</td><td><code>?type=cq</code> 一般版；<code>&amp;audio=1</code> 只聽；<code>&amp;choice=0</code> 老師沒開學生自選拼音（開關不出現）。<code>&amp;timer=1</code> 會直接轉到 timer-proposal 的起始頁</td></tr>
+        <tr><td><span class="part vn">一般版</span><a class="inline" href="student-baseline.html">student-baseline.html</a></td><td>現行產品的作答頁複刻（原本產品樣式）</td><td>一般版作答頁目前<strong>只有這個樣式</strong>：版面、選擇題、換題照這份。<code>?i=N</code> 第幾題；<code>&amp;sel=A</code> 選了 A</td></tr>
+        <tr><td><span class="part vn">一般版</span><a class="inline" href="proposal.html?step=3&amp;proj=0">proposal.html</a> 第三步</td><td>老師出題第三步 Settings &amp; Preview 裡的 <strong>Student view</strong>（學生視窗）</td><td>一般版新加的東西只畫在這裡：Open answer 題卡、課文／題目只聽、兩組拼音、齒輪設定。<code>&amp;qi=N</code> 第幾題（從 0 數，8＝Q9 Open answer）；<code>&amp;audio=1&amp;artaudio=1</code> 題目、課文都只聽；<code>&amp;py=choice&amp;apy=choice&amp;settings=1</code> 學生自選拼音、齒輪打開</td></tr>
+        <tr><td><a class="inline" href="results-spec.html">results-spec.html</a></td><td>交卷之後：統一結果頁、Open answer 三關檢查、Try again、Improve my score</td><td>這份寫到交卷為止，之後看那份</td></tr>
+        <tr><td><a class="inline" href="timer-spec.html">timer-spec.html</a></td><td>Timer 分兩段的 spec（含老師 Timer 卡）</td><td>學生端 3.2–3.9 已併進這份 3.7–3.15；老師 Timer 卡看那份 3.1</td></tr>
+      </table>
+      <div class="callout callout-info">一般版作答頁的可愛版跟 Timer 版在同一個原型檔（<code>timer-proposal.html?screen=practice</code>）；老師端 Student view 預覽直接嵌這兩個畫面。</div>
+
+      <h2 id="scope"><span class="num">2</span> 範圍</h2>
+      <h4><span class="part vn">一般版</span>老師沒開 Timer</h4>
+      <div class="flow"><span>起始卡</span><i>→</i><span>作答頁（一題一頁，選擇題和 Open answer 照老師排的順序）</span><i>→</i><span>Finish</span><i>→</i><span>統一結果頁（Submit to Teacher）</span></div>
+      <h4><span class="part vt">Timer 版</span>老師開了 Timer，有選擇題也有 Open answer</h4>
+      <div class="flow"><span>起始頁</span><i>→</i><span class="r">Part 1 · Reading（一個總倒數）</span><i>→</i><span>中間頁</span><i>→</i><span class="s">Part 2 · Speaking（不限時，每次錄音最長 45 秒）</span><i>→</i><span>評分中</span><i>→</i><span>統一結果頁（Sent to your teacher）</span></div>
+      <table>
+        <tr><th style="width:150px"></th><th>一般版</th><th>Timer 版</th></tr>
+        <tr><td>起始</td><td>統一起始卡（3.1）</td><td>TIMED QUIZ 起始頁（3.7）</td></tr>
+        <tr><td>題目怎麼出</td><td>一題一頁，選擇題和 Open answer 混在一起、照老師排的順序</td><td>Part 1 選擇題一頁考卷；Part 2 Open answer 一題一頁</td></tr>
+        <tr><td>時間</td><td>不計時</td><td>Part 1 一個總倒數；Part 2 只限每次錄音長度</td></tr>
+        <tr><td>選擇題對錯</td><td>選了立刻顯示，不能改（照現在）</td><td>不顯示，交卷前隨時可改</td></tr>
+        <tr><td>只聽時的播放次數</td><td>不限</td><td>老師設（1–5 次，含第一次）</td></tr>
+        <tr><td>交卷</td><td>Finish → 結果頁按 Submit to Teacher 才交給老師</td><td>最後一題 Submit answer 就交給老師</td></tr>
+        <tr><td>Open answer 評分</td><td colspan="2">兩版都用三關檢查（Answer → Grammar → Pronunciation），規則見 <a class="inline" href="results-spec.html#checks">results-spec 3.3</a></td></tr>
+      </table>
+      <h4>哪個老師設定會讓學生端不一樣</h4>
+      <p>老師端怎麼設不在這份，只列學生端跟著變的地方：</p>
+      <table>
+        <tr><th style="width:230px">老師設定</th><th>學生端</th></tr>
+        <tr><td>Timer 開／關</td><td>開＝Timer 版（3.7–3.15）；關＝一般版（3.1–3.6）</td></tr>
+        <tr><td>練習裡有沒有 Open answer</td><td>有才要麥克風（起始頁 You’ll need Microphone）；Timer 版只有一種題型時不分段（3.15）</td></tr>
+        <tr><td>Article：Show｜Listen only</td><td>Listen only 時左欄課文換成播放鈕（3.5、3.13）</td></tr>
+        <tr><td>Questions：Show｜Listen only</td><td>Listen only 時題目文字換成播放鈕（3.5、3.13）</td></tr>
+        <tr><td>Article pinyin、Questions pinyin：Shown｜Hidden｜Choice by student</td><td>Shown／Hidden 照老師設；Choice by student 時學生在起始卡或齒輪自己開關（3.1、3.5）</td></tr>
+        <tr><td>Speed：Choice by student</td><td>齒輪裡有 Speed 讓學生選（3.5）</td></tr>
+        <tr><td>Timer 卡：每種題型秒數</td><td>Part 1 總倒數＝每種題型秒數 × 題數（3.8）</td></tr>
+        <tr><td>Timer 卡：Each recording up to</td><td>Part 2 每次錄音最長幾秒，預設 45（3.11）</td></tr>
+        <tr><td>Timer 卡：Number of plays</td><td>Timer 版課文、每題能播幾次（3.13）</td></tr>
+      </table>
+
+      <h2 id="spec"><span class="num">3</span> 設計規格</h2>
+
+      <h3 id="n-start"><span class="part vn">一般版</span>3.1 起始頁</h3>
+      <div class="preview"><iframe src="../v26-student-screens/start-proposal.html?type=cq" title="一般版起始卡" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>統一起始卡：熊貓從卡上緣探出、專案名大、練習名小</span><a href="../v26-student-screens/start-proposal.html?type=cq" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/start-proposal.html?type=cq&amp;audio=1" title="只聽：多 Headphones" loading="lazy"></iframe></div><figcaption><span>只聽：You’ll need 多 Headphones</span><a href="../v26-student-screens/start-proposal.html?type=cq&amp;audio=1" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/start-proposal.html?type=cq&amp;choice=0" title="老師沒開學生自選：沒有 Show Pinyin" loading="lazy"></iframe></div><figcaption><span>老師沒開學生自選：沒有 Show Pinyin</span><a href="../v26-student-screens/start-proposal.html?type=cq&amp;choice=0" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>外框</td><td>不要頁首、不要進度條；白卡置中，浮在圖示花紋底上；熊貓 <code>v2/moscot/1.webp</code>（Waving）從卡上緣探出。</td></tr>
+        <tr><td>上半</td><td>紫色標籤 <strong>COMPREHENSION QUIZ</strong> → 專案名（大字，例：我的一天）→ <i>Read the article, then answer the questions</i> → 一格題數 <code>9 questions</code>。</td></tr>
+        <tr><td>Show Pinyin</td><td>開關一列：<strong>Show Pinyin</strong>＋ <i>Show Chinese pronunciation (Pinyin)</i>。老師拼音設 Choice by student 才出現；沒開自選就整列不出現。</td></tr>
+        <tr><td>You’ll need</td><td>有 Open answer 時 Microphone；有只聽時再加 Headphones。</td></tr>
+        <tr><td>按鈕</td><td>綠色 <strong>Start →</strong> 進作答頁；底下文字鈕 <i>Back to Assignment List</i>。</td></tr>
+        <tr><td>沒有</td><td>一般版沒有 Before you start 那一塊（那是 Timer 版的規則說明）。</td></tr>
+      </table>
+
+      <h3 id="n-page"><span class="part vn">一般版</span>3.2 作答頁版面</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice" title="一題一頁：左課文、右一題；頂列題號方塊" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>一題一頁：左課文、右一題；頂列題號方塊</span><a href="../v26-student-screens/timer-proposal.html?screen=practice" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>頂列</td><td>紫色 <strong>COMPREHENSION QUIZ</strong> 標籤＋練習名；右邊題號方塊 1–N（可以點，跳到那題）＋熊貓。方塊：目前那題白底綠框、答對淡綠、答錯淡紅、還沒答白底。不計時。</td></tr>
+        <tr><td>左欄：課文</td><td>整篇課文，自己捲；右上 Pinyin 開關（3.5）。</td></tr>
+        <tr><td>右欄：一題</td><td>題號、題型標籤、題目（拼音照設定）；底下選項或錄音（3.3、3.4）。</td></tr>
+        <tr><td>換題</td><td><strong>固定在右欄最下方</strong>（內容多、要捲動時也一直在）：<strong>Previous</strong>（第一題灰）｜<strong>Next</strong>；最後一題 Next 變 <strong>Finish</strong> → 結果頁（3.6）。不用全部答完才能 Finish。</td></tr>
+      </table>
+
+      <h3 id="n-choice"><span class="part vn">一般版</span>3.3 True/False、Multiple choice</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice" title="還沒選" loading="lazy"></iframe></div><figcaption><span>還沒選</span><a href="../v26-student-screens/timer-proposal.html?screen=practice" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=3&amp;ans=1" title="前面的題答過：方塊綠／紅" loading="lazy"></iframe></div><figcaption><span>前面的題答過：方塊綠／紅</span><a href="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=3&amp;ans=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>選項</td><td>True/False 兩個、Multiple choice A–D 四個，一個一列（可愛版選項卡）。</td></tr>
+        <tr><td>對錯</td><td><strong>選了立刻顯示對錯、不能改</strong>：正解那格綠框＋綠勾；選錯的那格紅框＋紅叉；其他變淡。題號方塊跟著變綠／紅。</td></tr>
+        <tr><td>交卷後</td><td>結果頁答錯的只顯示正確答案，不能重做（<a class="inline" href="results-spec.html#result">results-spec 3.2</a>）。</td></tr>
+      </table>
+
+      <h3 id="n-oe"><span class="part vn">一般版</span>3.4 Open answer</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=8&amp;ans=1" title="還沒錄：Tap to record" loading="lazy"></iframe></div><figcaption><span>還沒錄：Tap to record</span><a href="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=8&amp;ans=1" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=8&amp;ans=1&amp;oe=recd" title="錄好：回聽、Re-record、Submit answer" loading="lazy"></iframe></div><figcaption><span>錄好：回聽、Re-record、Submit answer</span><a href="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=8&amp;ans=1&amp;oe=recd" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=8&amp;ans=1&amp;oe=result&amp;ores=pass" title="送出馬上評：通過 Pass · 100" loading="lazy"></iframe></div><figcaption><span>送出馬上評：通過 Pass · 100</span><a href="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=8&amp;ans=1&amp;oe=result&amp;ores=pass" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=9&amp;ans=1&amp;oe=result&amp;ores=fail" title="沒過：提示＋Try again，也可以直接 Finish／Next" loading="lazy"></iframe></div><figcaption><span>沒過：提示＋Try again，也可以直接 Finish／Next</span><a href="../v26-student-screens/timer-proposal.html?screen=practice&amp;qi=9&amp;ans=1&amp;oe=result&amp;ores=fail" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>錄音</td><td><i>Tap to record</i> → 錄音中＋Stop → 回聽＋ <i>Re-record</i>（不限次）／<strong>Submit answer</strong>。</td></tr>
+        <tr><td>送出馬上評</td><td>Submit answer 後 <i>Scoring…</i>，接著在同一頁出結果（三關檢查，<a class="inline" href="results-spec.html#checks">results-spec 3.3</a>）。</td></tr>
+        <tr><td>評完</td><td>跟重答頁一樣（<a class="inline" href="results-spec.html#redo">results-spec 3.4</a>）：最上面三關 chip（Answer → Grammar → Pronunciation）＋ <i>You said</i>。通過＝綠框 <i>Pass · 100</i>。沒過＝照沒過的關卡給提示（Answer：Your answer needs to；Grammar：What to fix＋修正句；Pronunciation：You said＋音高圖）＋紅框 <i>Fail · 關卡</i>＋ <strong>Try again</strong>。</td></tr>
+        <tr><td>Try again</td><td>當下就能重答，不限次；算重練，通過的分數最高到老師設的 Max score（預設 90）。不想練可以直接 Next／Finish，之後在結果頁練。</td></tr>
+        <tr><td>按鈕主次</td><td>Open answer 還沒評完（還沒錄、錄好還沒送）時，底下 Next／Finish 是白底次按鈕，綠色只給 <strong>Submit answer</strong>；評完才變回綠色。</td></tr>
+        <tr><td>順序</td><td>跟選擇題混在一起，照老師排的順序；一般版不分段。</td></tr>
+      </table>
+
+      <h3 id="n-listen"><span class="part vn">一般版</span>3.5 課文與題目只聽、拼音</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=practice&amp;art=listen&amp;audio=1" title="課文、題目都只聽" loading="lazy"></iframe></div><figcaption><span>課文、題目都只聽</span><a href="../v26-student-screens/timer-proposal.html?screen=practice&amp;art=listen&amp;audio=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>課文 Listen only</td><td>左欄換成藍色耳機播放鈕＋ <i>Listen to the article</i>；<strong>不限播放次數</strong>，不顯示剩幾次。</td></tr>
+        <tr><td>題目 Listen only</td><td>題目文字換成綠色 <i>Play question</i>；不限次數。</td></tr>
+        <tr><td>拼音</td><td>課文右上 Pinyin 開關；老師設 Choice by student 時學生自己開關。</td></tr>
+      </table>
+
+      <h3 id="n-submit"><span class="part vn">一般版</span>3.6 交卷</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq" title="一般版結果頁：Submit to Teacher" loading="lazy"></iframe></div><figcaption><span>按 Finish 後到統一結果頁（一般版）</span><a href="../v26-student-screens/result-proposal.html?type=cq" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>Finish</td><td>最後一題的 <strong>Finish</strong>；照現在，全部答完才能按。</td></tr>
+        <tr><td>之後</td><td>到統一結果頁，取代現在的 Practice Complete! 完成卡。這時候<strong>還沒交給老師</strong>，要在結果頁按 <strong>Submit to Teacher</strong>。結果頁、重練、再交都照 <a class="inline" href="results-spec.html">results-spec</a>。</td></tr>
+      </table>
+
+      <h3 id="t-start"><span class="part vt">Timer 版</span>3.7 起始頁</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=intro" title="起始頁：揮手熊貓、兩段、Before you start" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>一屏看完不用捲；熊貓 Waving 從卡上緣探出</span><a href="../v26-student-screens/timer-proposal.html?screen=intro" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=intro&amp;art=listen&amp;audio=1" title="課文、題目都只聽：多兩條規則、Headphones" loading="lazy"></iframe></div><figcaption><span>課文、題目都只聽：多兩條規則＋ Headphones</span><a href="../v26-student-screens/timer-proposal.html?screen=intro&amp;art=listen&amp;audio=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>上半</td><td><strong>TIMED QUIZ</strong> 標籤 → 練習名 → <code>N questions</code>。</td></tr>
+        <tr><td>兩段</td><td>兩列：<strong>Part 1 · Reading</strong>　<code>7 questions · Finish in 4 minutes</code>；<strong>Part 2 · Speaking</strong>　<code>2 questions · No time limit</code>。</td></tr>
+        <tr><td>Before you start</td><td>照順序，有條件的才出現：
+          <ol>
+            <li>一直有：<i>Your answers go to your teacher when you submit</i></li>
+            <li>課文只聽時：<i>The article plays once at the start. You can play it N more times</i>（老師設 1 次時只寫前半句）</li>
+            <li>題目只聽時：<i>Each question can be played N times</i></li>
+            <li>有 Open answer：<i>Each recording can be up to 45 seconds. You can listen and re-record</i>（45 跟老師設的走）</li>
+            <li>兩段時：<i>You can’t go back to Part 1 after you submit it</i></li>
+          </ol></td></tr>
+        <tr><td>You’ll need</td><td>有 Open answer 時 Microphone；有只聽時 Headphones。</td></tr>
+        <tr><td>按鈕</td><td><strong>Start</strong>；底下文字鈕 <i>Back to Practice List</i>。按 Start 才開始倒數（課文只聽時要等開頭那次播完，3.13）。</td></tr>
+        <tr><td>熊貓</td><td><code>v2/moscot/1.webp</code>（Waving），從卡上緣探出。</td></tr>
+      </table>
+
+      <h3 id="t-p1"><span class="part vt">Timer 版</span>3.8 Part 1 考卷</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=paper&amp;ans=1" title="Part 1 考卷：頂列、課文 6、題目 4" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>頂列＋課文＋題目是一張霧白大面板；課文:題目＝6:4</span><a href="../v26-student-screens/timer-proposal.html?screen=paper&amp;ans=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>外框</td><td>練習區是場景底圖，上面一張霧白大面板（白 .95＋blur 6px、20px 圓角）；頂列、課文、題目在同一張面板裡，用細線分開，不是三張卡。</td></tr>
+        <tr><td>頂列</td><td>左：TIMED QUIZ 標籤＋ <strong>Part 1 · Reading</strong>；右：題號方塊（Q1…Qn，答過的變綠，點了捲到那題）→ 倒數膠囊 <code>mm:ss</code>（白底）→ 熊貓 <code>5.webp</code>（Thinking，64px，探出面板上緣）。<strong>不寫「N / M answered」</strong>。</td></tr>
+        <tr><td>課文欄</td><td>左邊，寬度 6；底色 <code>#EEF6F0</code>；字比題目大一號（18px）；右上 Pinyin 開關；整欄自己捲。</td></tr>
+        <tr><td>題目欄</td><td>右邊，寬度 4；只放選擇題，題與題之間細線；題卡左上只有題號＋題型（True / False、Multi-Choice），不放 Comprehension 標籤。選了的選項綠底綠框，<strong>不顯示對錯</strong>，隨時可以改。</td></tr>
+        <tr><td>時間</td><td>一個總倒數＝每種題型秒數 × 題數（老師設，預設每題 30 秒）。</td></tr>
+        <tr><td>底部</td><td>左邊灰字 <code>5 of 7 answered</code>，右邊 <strong>Submit Part 1</strong>。沒答完也能按，按了直接到中間頁（沒有確認框）。</td></tr>
+        <tr><td>窄於 900px</td><td>課文、題目上下疊。</td></tr>
+      </table>
+
+      <h3 id="t-warn"><span class="part vt">Timer 版</span>3.9 剩 30 秒、時間到</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=paper&amp;ans=1&amp;tst=urgent" title="剩 30 秒：倒數變金色、對話框在頂列下方" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>剩 30 秒：倒數變金色，對話框在頂列正下方、靠右</span><a href="../v26-student-screens/timer-proposal.html?screen=paper&amp;ans=1&amp;tst=urgent" target="_blank">開原型 ↗</a></p>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=paper&amp;ans=1&amp;tst=over" title="時間到：考卷蓋一層、Next: Speaking" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>時間到：考卷鎖住、蓋一層，按 Next: Speaking 到中間頁</span><a href="../v26-student-screens/timer-proposal.html?screen=paper&amp;ans=1&amp;tst=over" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">狀態</th><th>規則</th></tr>
+        <tr><td>剩 30 秒</td><td>倒數膠囊變金色 <span class="sw" style="background:#FFC219"></span><code>#FFC219</code>；熊貓換 <code>6.webp</code>（Got it）；頂列正下方、靠右出一個對話框：<b>30 seconds left</b>＋<i>N questions unanswered</i>，一行不換行；右邊 ✕ 可以關掉。</td></tr>
+        <tr><td>時間到</td><td>倒數膠囊變珊瑚色 <span class="sw" style="background:#FF5A6E"></span><code>#FF5A6E</code>、寫 <i>Time’s up</i>；Part 1 <strong>自動交出</strong>，考卷上蓋一層墨綠半透明，中間一張卡：<i>Time’s up</i>＋<i>Part 1 has been submitted. N of M answered.</i>；題目點不動；沒答的題算空白；按 <strong>Next: Speaking</strong> 到中間頁。</td></tr>
+      </table>
+
+      <h3 id="t-mid"><span class="part vt">Timer 版</span>3.10 中間頁</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=mid&amp;ans=1" title="中間頁：Part 1 submitted、Start Part 2" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>自己按 Submit Part 1 或時間到都到這頁；熊貓 Walking</span><a href="../v26-student-screens/timer-proposal.html?screen=mid&amp;ans=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>內容</td><td><strong>Part 1 submitted</strong>＋答了幾題（<code>4 of 7 answered</code>）→ Part 2 那一列（<code>2 questions · No time limit</code>）→ You’ll need Microphone → <strong>Start Part 2</strong>。</td></tr>
+        <tr><td>不能回去</td><td>這頁沒有回 Part 1 的路；瀏覽器上一頁也回不去。</td></tr>
+        <tr><td>樣子</td><td>跟起始頁同一張卡、置中；熊貓 <code>2.webp</code>（Walking）。</td></tr>
+      </table>
+
+      <h3 id="t-p2"><span class="part vt">Timer 版</span>3.11 Part 2 口說</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=speak" title="開始錄：Tap to record" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>題目出來後，學生自己按麥克風；沒有準備時間</span><a href="../v26-student-screens/timer-proposal.html?screen=speak" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=speak&amp;sph=rec&amp;si=2" title="錄音中：倒數、Recording、Stop" loading="lazy"></iframe></div><figcaption><span>錄音中（第 2 題）：頂列錄音倒數、Recording、Stop</span><a href="../v26-student-screens/timer-proposal.html?screen=speak&amp;sph=rec&amp;si=2" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=speak&amp;sph=recd" title="錄好了：聽自己、Re-record、Submit answer" loading="lazy"></iframe></div><figcaption><span>錄好了：聽自己的錄音、Re-record、Submit answer</span><a href="../v26-student-screens/timer-proposal.html?screen=speak&amp;sph=recd" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">狀態</th><th>規則</th></tr>
+        <tr><td>頂列</td><td>左：TIMED QUIZ 標籤＋ <strong>Part 2 · Speaking</strong>＋<code>1 / 2</code>（第幾題）；<strong>沒有總倒數</strong>。題號接著 Part 1 數（Q8、Q9）。</td></tr>
+        <tr><td>題目</td><td>一題一頁，照順序，不能回上一題；課文照樣在左欄（課文只聽時是播放鈕，見 3.13）。</td></tr>
+        <tr><td>開始錄</td><td>大麥克風鈕＋<i>Tap to record</i>。學生自己按才開始；<strong>沒有準備時間、不自動開始錄</strong>。題目只聽時先自動唸一次，唸完這顆才能按。</td></tr>
+        <tr><td>錄音中</td><td>頂列右邊出現錄音倒數膠囊，從老師設的秒數（預設 45）往下數、珊瑚色；題卡裡 <i>Recording</i>＋音量條＋ <strong>Stop</strong> 鈕。按 Stop 或數到 0 就停。</td></tr>
+        <tr><td>錄好了</td><td>三樣：播放自己的錄音（<code>Your recording · 0:32</code>）、<strong>Re-record</strong>（不限次，每次重新一段完整 45 秒，只留最後一次）、<strong>Submit answer</strong>（才進下一題；最後一題按了就交卷）。這時候不計時。</td></tr>
+        <tr><td>指引</td><td>題卡底下一行，照現在這一步換：題目唸的時候 <i>Listen to the question.</i>（藍）→ 可以錄時 <i>Tap the mic to record. Up to 45 seconds.</i>（珊瑚）→ 錄好了 <i>Play it back. Re-record, or tap Submit answer.</i>（綠）。錄音中不出現。</td></tr>
+        <tr><td>不做</td><td>沒有 AI 追問、沒有答題提示、沒有即時分數。</td></tr>
+      </table>
+
+      <h3 id="t-noisy"><span class="part vt">Timer 版</span>3.12 收音不佳提醒</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=speak&amp;sph=recd&amp;noisy=1" title="錄好了、收音不佳：黃色提醒" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>錄好了、Submit 前：錄音上方一條黃色提醒</span><a href="../v26-student-screens/timer-proposal.html?screen=speak&amp;sph=recd&amp;noisy=1" target="_blank">開原型 ↗</a></p>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>條件</td><td>錄好了、按 Submit answer 前，判定這段錄音太小聲或太吵。</td></tr>
+        <tr><td>位置</td><td>題卡裡、<i>Your recording</i> 上方一條淡黃底：hearing_disabled 圖示＋ <i>Your recording is too quiet or noisy. Try recording again.</i></td></tr>
+        <tr><td>學生可以</td><td>按 <strong>Re-record</strong> 重錄（提醒消失），也可以照樣按 <strong>Submit answer</strong>。</td></tr>
+        <tr><td>交卷後</td><td>結果頁的吵雜提醒照 <a class="inline" href="results-spec.html#noisy">results-spec 3.11</a>。</td></tr>
+      </table>
+
+      <h3 id="t-plays"><span class="part vt">Timer 版</span>3.13 只聽與播放次數</h3>
+      <div class="preview"><iframe src="../v26-student-screens/timer-proposal.html?screen=paper&amp;art=listen&amp;audio=1&amp;ans=1" title="課文和題目都只聽：次數圖示、N plays left" loading="lazy"></iframe></div>
+      <p class="preview-cap"><span>課文和題目都只聽：每次一個圖示，綠＝還能聽、灰＝聽過；課文底下有指引</span><a href="../v26-student-screens/timer-proposal.html?screen=paper&amp;art=listen&amp;audio=1&amp;ans=1" target="_blank">開原型 ↗</a></p>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=listen&amp;art=listen&amp;audio=1" title="Start 後先自動播課文、題目鎖住" loading="lazy"></iframe></div><figcaption><span>Start 後先自動播課文、題目鎖住（原型 6 秒後自己進考卷）</span><a href="../v26-student-screens/timer-proposal.html?screen=listen&amp;art=listen&amp;audio=1" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=speak&amp;art=listen&amp;audio=1" title="Part 2 先自動唸題目" loading="lazy"></iframe></div><figcaption><span>Part 2 先自動唸題目、唸完才能錄（原型 3 秒後自己唸完）</span><a href="../v26-student-screens/timer-proposal.html?screen=speak&amp;art=listen&amp;audio=1" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=paper&amp;art=listen&amp;ans=1" title="只有課文只聽、題目有字" loading="lazy"></iframe></div><figcaption><span>只有課文只聽、題目有字</span><a href="../v26-student-screens/timer-proposal.html?screen=paper&amp;art=listen&amp;ans=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">情況</th><th>規則</th></tr>
+        <tr><td>次數怎麼顯示</td><td>老師設幾次就一排幾個圖示：課文是耳機、題目是喇叭；綠 <code>#12A150</code>＝還能聽、灰＝聽過；旁邊綠色膠囊 <code><b>2</b> plays left</code>（數字大一號）；用完變灰 <i>No plays left</i>、播放鈕停用。</td></tr>
+        <tr><td>課文只聽</td><td>左欄一塊：Article 小標、藍色大播放鈕、<i>Listen to the article</i>、次數。按 Start 後先自動播一次（算一次）：這時候左邊寫 <i>Playing the article…</i>、底下指引 <i>Listen to the article. The timer starts when it ends.</i>，右邊考卷看得到但淡掉、不能按，倒數停在總時間（灰）；<strong>播完才開始 Part 1 倒數</strong>。剩下的次數 Part 1、Part 2 都能用，不會因為換段重置。</td></tr>
+        <tr><td>題目只聽</td><td>Part 1：每題一顆綠色 <strong>Play question</strong>＋次數，播的時候總倒數照跑。Part 2：進那題自動唸一次（算一次，按鈕寫 <i>Playing…</i>、麥克風位置寫 <i>Listen to the question</i>＋<i>You can record when it ends</i>），唸完才能錄。</td></tr>
+        <tr><td>只聽時的指引</td><td>課文、題目都只聽時，Part 1 課文播放器底下一行，照進度換：<i>Listen to the article first.</i> → <i>Tap Play question to hear each question.</i> → <i>Choose your answers. You can change them until time is up.</i> → <i>All answered. Tap Submit Part 1 when you’re ready.</i></td></tr>
+        <tr><td>課文有字、題目只聽</td><td>課文照常顯示，只有題目是播放鈕（原型 demo <code>?screen=paper&amp;art=listen&amp;ans=1</code> 是反過來：課文只聽、題目有字）。</td></tr>
+      </table>
+
+      <h3 id="t-done"><span class="part vt">Timer 版</span>3.14 交卷、評分中</h3>
+      <div class="pgrid">
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/timer-proposal.html?screen=grading" title="評分中：三關" loading="lazy"></iframe></div><figcaption><span>評分中（原型 4 秒後自己到結果頁）</span><a href="../v26-student-screens/timer-proposal.html?screen=grading" target="_blank">開 ↗</a></figcaption></figure>
+        <figure><div class="preview sm"><iframe src="../v26-student-screens/result-proposal.html?type=cq&amp;timer=1" title="結果頁：Sent to your teacher" loading="lazy"></iframe></div><figcaption><span>結果頁：Sent to your teacher</span><a href="../v26-student-screens/result-proposal.html?type=cq&amp;timer=1" target="_blank">開 ↗</a></figcaption></figure>
+      </div>
+      <table>
+        <tr><th style="width:170px">部位</th><th>規則</th></tr>
+        <tr><td>交卷</td><td>Part 2 最後一題按 <strong>Submit answer</strong> 就交給老師，<strong>沒有</strong>第二步 Submit to Teacher。</td></tr>
+        <tr><td>評分中</td><td>一張卡置中：熊貓 <code>6.webp</code>、<strong>Scoring your answers…</strong>、三個關卡 Answer／Grammar／Pronunciation（做完＝綠勾、正在跑＝轉圈、還沒＝灰）、底下進度條。評完自動到結果頁。</td></tr>
+        <tr><td>結果頁</td><td>統一結果頁，按鈕寫 <i>Sent to your teacher</i>；之後的重練照 <a class="inline" href="results-spec.html">results-spec</a>。</td></tr>
+      </table>
+
+      <h3 id="t-one"><span class="part vt">Timer 版</span>3.15 只有一種題型</h3>
+      <p>原型沒有這兩種情況的 demo，照下表做。</p>
+      <table>
+        <tr><th style="width:170px">情況</th><th>學生端</th></tr>
+        <tr><td>只有選擇題</td><td>不分段、不標 Part。起始頁題數後面寫 <i>Finish in N minutes</i>，沒有兩段那兩列、沒有 You can’t go back to Part 1；考卷頂列不寫 Part；底部按鈕 <strong>Submit</strong>，交了直接進結果頁（時間到那層寫 <i>Your answers have been submitted.</i>、按鈕是 <strong>See results</strong>）；沒有中間頁。</td></tr>
+        <tr><td>只有 Open answer</td><td>不分段、不標 Part。起始頁寫 No time limit；按 Start 直接進口說，照 3.11；沒有總倒數、沒有中間頁。</td></tr>
+      </table>
+
+      <h3 id="cases">3.16 兩版對照總表</h3>
+      <table>
+        <tr><th style="width:120px">步驟</th><th><span class="part vn">一般版</span></th><th><span class="part vt">Timer 版</span></th></tr>
+        <tr><td>起始</td><td>統一起始卡：題數、Show Pinyin（老師開自選才有）、You’ll need、Start</td><td>TIMED QUIZ 起始頁：兩段、Before you start、You’ll need、Start（按了才倒數）</td></tr>
+        <tr><td>選擇題</td><td>一題一頁；選了立刻顯示對錯、不能改</td><td>Part 1 一頁考卷；不顯示對錯、可跳可改；一個總倒數；剩 30 秒提醒；時間到自動交出</td></tr>
+        <tr><td>Open answer</td><td>跟選擇題混排，一題一頁；麥克風 Tap to record your answer</td><td>Part 2 一題一頁、照順序；每次錄音最長 45 秒、可回聽、不限次重錄；收音不佳提醒</td></tr>
+        <tr><td>只聽</td><td>播放鈕，次數不限</td><td>播放鈕＋次數圖示；課文開頭自動播一次、播完才計時</td></tr>
+        <tr><td>交卷</td><td>Finish → 結果頁 → Submit to Teacher</td><td>最後一題 Submit answer＝交給老師 → 評分中 → 結果頁 Sent to your teacher</td></tr>
+        <tr><td>交卷之後</td><td colspan="2">統一結果頁、三關檢查、Try again、Improve my score：<a class="inline" href="results-spec.html">results-spec</a></td></tr>
+      </table>
+
+      <h2 id="changes"><span class="num">4</span> 要改的地方</h2>
+      <p>「現在」是產品現行學生端（student-baseline、v14 spec 的學生端畫面）。</p>
+      <table class="fix">
+        <tr><th style="width:38px">#</th><th style="width:150px">改什麼</th><th>現在</th><th>改成</th><th style="width:90px">看哪節</th></tr>
+        <tr><td>C1</td><td><span class="part vn">一般版</span><strong>起始頁</strong></td><td class="now">沒有；一進頁面就是第一題</td><td class="to">統一起始卡，按 Start 才進作答頁</td><td>3.1</td></tr>
+        <tr><td>C2</td><td><span class="part vn">一般版</span><strong>Open answer</strong></td><td class="now">Comprehension Quiz 只有 True/False、Multi-Choice</td><td class="to">多 Open answer 題卡（紫標、麥克風），跟選擇題混排</td><td>3.4</td></tr>
+        <tr><td>C3</td><td><span class="part vn">一般版</span><strong>只聽、拼音、速度</strong></td><td class="now">課文一直有字；拼音、翻譯學生自己開；老師沒得設</td><td class="to">照老師設定：課文／題目可只聽（播放鈕、不限次）、兩組拼音各自設、Choice by student 的項目放齒輪</td><td>3.5</td></tr>
+        <tr><td>C4</td><td><span class="part vn">一般版</span><strong>交卷後</strong></td><td class="now">Practice Complete! 完成卡（分數圈、Submit to Teacher、Question Review）</td><td class="to">統一結果頁</td><td>3.6</td></tr>
+        <tr><td>C5</td><td><span class="part vt">Timer 版</span><strong>起始頁</strong></td><td class="now">沒有；一進頁面就開始倒數</td><td class="to">TIMED QUIZ 起始頁，按 Start 才倒數</td><td>3.7</td></tr>
+        <tr><td>C6</td><td><span class="part vt">Timer 版</span><strong>Part 1 考卷</strong></td><td class="now">一題一頁；選了立刻顯示對錯；一個倒數管全部的題，剩 60 秒變紅抖動</td><td class="to">選擇題一頁考卷、可跳可改、不顯示對錯；倒數只算選擇題；剩 30 秒金色＋對話框；時間到自動交出</td><td>3.8、3.9</td></tr>
+        <tr><td>C7</td><td><span class="part vt">Timer 版</span><strong>中間頁</strong></td><td class="now">沒有</td><td class="to">新加</td><td>3.10</td></tr>
+        <tr><td>C8</td><td><span class="part vt">Timer 版</span><strong>Part 2 口說</strong></td><td class="now">沒有口說題</td><td class="to">一題一頁：Tap to record → 錄音中（上限倒數＋Stop）→ 錄好了（回聽、Re-record、Submit answer）；底下一行指引</td><td>3.11</td></tr>
+        <tr><td>C9</td><td><span class="part vt">Timer 版</span><strong>收音不佳</strong></td><td class="now">沒有</td><td class="to">錄好了、Submit 前黃色提醒</td><td>3.12</td></tr>
+        <tr><td>C10</td><td><span class="part vt">Timer 版</span><strong>播放次數</strong></td><td class="now">沒有只聽、沒有次數</td><td class="to">次數圖示＋plays left；課文只聽時先自動播一次、播完才計時</td><td>3.13</td></tr>
+        <tr><td>C11</td><td><span class="part vt">Timer 版</span><strong>交卷</strong></td><td class="now">時間到 Time up! 自動交；完成卡上要再按 Submit to Teacher</td><td class="to">最後一題 Submit answer 就交給老師 → 評分中 → 結果頁 Sent to your teacher</td><td>3.14</td></tr>
+      </table>
+
+      <h2 id="open"><span class="num">5</span> 要問工程</h2>
+      <table>
+        <tr><th style="width:28px">#</th><th style="width:60px">問誰</th><th>問題</th><th style="width:110px">影響</th></tr>
+        <tr><td>1</td><td>後端</td><td>學生端要讀到的新設定：每種題型秒數、每次錄音上限、課文／題目播放次數、Article／Questions 只聽、兩組拼音、Speed、Voice。練習設定現在只有 <code>examMode</code>（Timer 開關）和 <code>timeLimit</code>（分鐘）——加欄位，還是包成一個設定物件？</td><td>C3、C6、C8、C10</td></tr>
+        <tr><td>2</td><td>後端</td><td>Timer 版 Submit answer 直接交給老師。現在 Submit to Teacher 背後有沒有「寫完但還沒交」的狀態？Timer 要跳過它，後端要不要跟著改？</td><td>C11</td></tr>
+        <tr><td>3</td><td>前端／後端</td><td>寫到一半重新整理或關掉再開：現在每題選完會存進度（<code>mcProgress</code>）。Open answer 的錄音要不要也存？Timer 版 Part 1 的倒數要不要接著跑、Part 1 交出後回來進中間頁還是 Part 2 的哪一題、播放次數要不要記住？</td><td>C2、C5–C10。原型沒畫</td></tr>
+        <tr><td>4</td><td>後端</td><td>Timer 版 Part 1 交出時要先存一次（只有選擇題的答案），還是等 Part 2 最後一題一起送？中途離開時 Part 1 的答案會不會不見？</td><td>C6、C7</td></tr>
+        <tr><td>5</td><td>後端</td><td>Timer 版評分在最後一題 Submit answer 後一次跑（原型這樣畫）：Open answer 只送最後一次錄音；評分中要等多久？三關檢查服務出錯時怎麼回？</td><td>C11</td></tr>
+        <tr><td>6</td><td>後端</td><td>一般版 Open answer 送出就評：一題的三關檢查要多久？評分中學生能不能先去下一題？</td><td>C2、C4</td></tr>
+        <tr><td>7</td><td>前端／後端</td><td>收音不佳提醒在錄好、Submit 前就要出現：太小聲／太吵是前端自己判斷，還是要先送後端？</td><td>C9</td></tr>
+        <tr><td>8</td><td>後端</td><td>只聽時課文、題目的聲音：照老師選的 Voice、Speed 用 TTS 現產，還是有存好的音檔？</td><td>C3、C10</td></tr>
+      </table>
+      <div class="callout callout-warn"><strong>還沒畫、還沒定的（設計／PM）：</strong>
+        <ol style="margin:6px 0 0 18px">
+                                        <li>Translation：現行課文、題目都有 Translation 開關；老師 Settings 沒有 Translation。學生端還留不留。</li>
+          <li>一般版起始卡只有一個 Show Pinyin；老師端拼音分 Article、Questions 兩組。兩組都 Choice by student 時起始卡怎麼放。</li>
+          <li>返回文字鈕：一般版起始卡寫 <i>Back to Assignment List</i>，Timer 版起始頁寫 <i>Back to Practice List</i>，要統一哪一個。</li>
+          <li>Timer 版 Part 2 頂列的 <code>1 / 2</code> 要不要留。</li>
+        </ol></div>
+
+      <h2 id="accept"><span class="num">6</span> 驗收</h2>
+      <p>測試用一份 3 題 True/False、4 題 Multiple choice、2 題 Open answer 的練習。</p>
+      <table>
+        <tr><th style="width:28px">#</th><th style="width:300px">做什麼</th><th>畫面應該怎樣</th></tr>
+        <tr><td>1</td><td><span class="part vn">一般版</span>Timer 關，學生開作業</td><td>先看到起始卡：COMPREHENSION QUIZ、專案名、9 questions、You’ll need Microphone、Start；沒有 Before you start</td></tr>
+        <tr><td>2</td><td>老師拼音設 Shown，再開一次</td><td>起始卡沒有 Show Pinyin</td></tr>
+        <tr><td>3</td><td>按 Start</td><td>第一題；頂列 1 / 9，不計時；左課文、右題卡</td></tr>
+        <tr><td>4</td><td>選錯一個選項</td><td>立刻顯示：自己那格紅、正解綠；不能再改；Next 亮</td></tr>
+        <tr><td>5</td><td>走到 Open answer 那題</td><td>紫色 Open answer 標籤、題目、大麥克風＋ Tap to record your answer</td></tr>
+        <tr><td>6</td><td>老師把 Article、Questions 都改 Listen only</td><td>左欄只有 Listen to the article 播放鈕；題目換成 Listen, then answer 播放鈕、選項照常；播放沒有次數限制</td></tr>
+        <tr><td>7</td><td>老師兩組拼音都設 Choice by student，學生按齒輪</td><td>Settings 面板有 Article pinyin、Questions pinyin 兩個開關＋ Speed</td></tr>
+        <tr><td>8</td><td>答完按 Finish</td><td>到統一結果頁；按鈕是 Submit to Teacher（還沒交）</td></tr>
+        <tr><td>9</td><td><span class="part vt">Timer 版</span>Timer 開，學生開作業</td><td>先看到起始頁，倒數還沒開始；列 Part 1 · 7 questions · Finish in 4 minutes、Part 2 · 2 questions · No time limit；有 You can’t go back to Part 1 那條；返回鈕 Back to Practice List</td></tr>
+        <tr><td>10</td><td>按 Start</td><td>考卷一頁：左課文（較寬、淡綠底）右題目；頂列 Part 1 · Reading、Q1–Q7、倒數 03:30；底部 0 of 7 answered＋Submit Part 1；沒有 Open answer 題</td></tr>
+        <tr><td>11</td><td>答 Q1，跳到 Q6 答，再回去改 Q1</td><td>都可以；Q1、Q6 方塊變綠；選項不顯示對錯</td></tr>
+        <tr><td>12</td><td>等到剩 30 秒</td><td>倒數變金色、熊貓換一隻、對話框 30 seconds left · N questions unanswered（N＝還沒答的題數）；可關</td></tr>
+        <tr><td>13</td><td>等到 0</td><td>Time’s up、考卷蓋住點不動，卡上寫 Part 1 has been submitted. N of 7 answered.；Next: Speaking → 中間頁寫同一個 N of 7 answered</td></tr>
+        <tr><td>14</td><td>重來一次，時間內按 Submit Part 1</td><td>一樣到中間頁；按瀏覽器上一頁回不到考卷</td></tr>
+        <tr><td>15</td><td>按 Start Part 2</td><td>Q8 一題一頁，頂列 Part 2 · Speaking、1 / 2，沒有總倒數；麥克風不會自己開始錄；底下指引 Tap the mic to record. Up to 45 seconds.</td></tr>
+        <tr><td>16</td><td>按麥克風，不按 Stop</td><td>頂列錄音倒數 45 → 0，到 0 自動停，進錄好了</td></tr>
+        <tr><td>17</td><td>Re-record 三次</td><td>每次都從 45 開始；回聽聽到的是最後一次</td></tr>
+        <tr><td>18</td><td>在很吵的地方錄一次</td><td>錄好了上方黃色提醒 Your recording is too quiet or noisy. Try recording again.；Re-record 後消失；不重錄也能 Submit answer</td></tr>
+        <tr><td>19</td><td>Submit answer → Q9 錄完 → Submit answer</td><td>評分中（Answer／Grammar／Pronunciation）→ 結果頁寫 Sent to your teacher；沒有 Submit to Teacher 鈕</td></tr>
+        <tr><td>20</td><td>老師改課文只聽、播放 2 次，學生開作業按 Start</td><td>課文先自動播一次，右邊考卷淡掉不能按、倒數停著；播完倒數才開始；課文旁 1 個綠耳機 1 個灰、1 play left；到 Part 2 還是 1 play left</td></tr>
+        <tr><td>21</td><td>題目也只聽，到 Part 2</td><td>題目先自動唸一次（喇叭圖示少一個），唸完麥克風才能按</td></tr>
+        <tr><td>22</td><td>把 Open answer 全刪掉再開</td><td>起始頁不分段、寫 Finish in N minutes；考卷底部是 Submit；交了直接到結果頁，沒有中間頁</td></tr>
+      </table>
+
+      <h2 id="terms"><span class="num">7</span> 名詞對照</h2>
+      <table>
+        <tr><th style="width:170px">用詞</th><th>意思</th></tr>
+        <tr><td>一般版</td><td>老師沒開 Timer 的 Comprehension Quiz</td></tr>
+        <tr><td>Timer 版</td><td>老師開了 Timer（程式裡 <code>examMode</code>，老師卡以前叫 Test Mode）</td></tr>
+        <tr><td>選擇題（閱讀題）</td><td>True/False、Multiple choice（畫面上寫 Multi-Choice）</td></tr>
+        <tr><td>Open answer</td><td>看課文、用說的回答的口說題（從 Open-ended Questions 搬進來的 Content Base 題，程式裡 <code>shortAnswer</code>）</td></tr>
+        <tr><td>Part 1 · Reading</td><td>Timer 版的選擇題段：一頁考卷＋一個總倒數</td></tr>
+        <tr><td>Part 2 · Speaking</td><td>Timer 版的 Open answer 段：一題一頁、不限時</td></tr>
+        <tr><td>中間頁</td><td>Timer 版 Part 1 交出後、Part 2 開始前那一頁</td></tr>
+        <tr><td>Each recording up to</td><td>Timer 版 Open answer 每次錄音最長幾秒，預設 45</td></tr>
+        <tr><td>Re-record</td><td>重錄這一題，不限次，只留最後一次</td></tr>
+        <tr><td>Listen only</td><td>老師設課文或題目不顯示字、只能聽</td></tr>
+        <tr><td>Number of plays</td><td>Timer 版只聽時最多播幾次，含第一次，1–5</td></tr>
+        <tr><td>Choice by student</td><td>老師把拼音或速度交給學生自己選</td></tr>
+        <tr><td>三關檢查</td><td>Open answer 評分：Answer（有沒有回答到）→ Grammar（文法）→ Pronunciation（發音），哪關沒過就停</td></tr>
+        <tr><td>統一起始卡</td><td>九種練習共用的起始卡（v26 start-proposal.html）</td></tr>
+        <tr><td>統一結果頁</td><td>九種練習共用的整頁結果（v26 result-proposal.html）</td></tr>
+        <tr><td>學生視窗</td><td>老師出題第三步 Settings &amp; Preview 裡的 Student view，預覽學生看到的題目</td></tr>
+      </table>
+
+      <footer>DAHUA AI · Product Spec · Chinese Modules · v17 Comprehension Quiz 學生作答流程 · December 2026</footer>
+    </main>
+  </div>
+</body>
+</html>

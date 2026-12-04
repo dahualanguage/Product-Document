@@ -112,7 +112,7 @@
   - Translation first：照舊三選一。整篇模式開著時，學生先聽整篇英文、再聽整篇中文（不是每句交替）；Student view 的 Play 寫 *Play · English first · Normal · Xiaorou (Female)*。
   - Max tries：數字照舊 1–5、預設 3，只管第一輪（第 10 節）。ⓘ 整篇模式改成 *How many times a student may read the whole passage (default 3). Practicing sentences from the results page does not count.*；Sentence 模式照現在的說明，後面加 *Practicing from the results page does not count.*
   - **重練卡（新）**：工具列底下另一張小卡。左邊綠色 trending_up 圖示＋ **Practice from results**，底下一行說明 *Students can redo sentences to raise their score.*；右邊 **MAX SCORE** 五段切換 *80｜85｜90｜95｜100*，預設 90。ⓘ：*Highest score a redo can reach (default 90).* 兩種 Reading unit、Audio only 都有。
-  - Student view：換成整篇課文卡；*Sentence x of N* 選單拿掉；底下計數寫 *6 sentences · read as one passage*。
+  - Student view：**直接用學生端可愛版的畫面**（跟第 3–9 節同一套，不另做一份），老師的 Pinyin、Translation、Translation first、Audio only、Max score 都要反映進去；上面一排切 *Start｜Listen｜Read｜Result*（Sentence 模式 *Start｜Practice｜Result*）。底下計數寫 *6 sentences · read as one passage*。
 - **改哪裡**：`src/sections/practice/view/unified/steps/mirroring-step-two-section.js`、`mirroring-student-preview.js`
 
 ## 3 · 學生端：版面與頂列（兩種模式共用）
